@@ -3,6 +3,7 @@
 import concurrent.futures
 import json
 import os
+import shutil
 import socket
 import sqlite3
 import subprocess
@@ -32,7 +33,8 @@ def port():
 
 class Gateway(unittest.TestCase):
     def setUp(self):
-        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(self._remove_root)
         self.workspace = self.root / "sample-app"
         self.workspace.mkdir()
         (self.workspace / "readme.md").write_text("Only for tests")
@@ -54,6 +56,16 @@ class Gateway(unittest.TestCase):
         self.client = self.enterContext(httpx.Client(trust_env=False, timeout=35))
         self.start()
         self.addCleanup(self.stop)
+
+    def _remove_root(self):
+        # Windows may keep database handles open briefly after termination.
+        for _ in range(50):
+            try:
+                shutil.rmtree(self.root)
+                return
+            except PermissionError:
+                time.sleep(0.1)
+        shutil.rmtree(self.root, ignore_errors=True)
 
     def cli(self, *args):
         return subprocess.check_output(
