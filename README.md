@@ -1,6 +1,7 @@
 # AnywhereMCP
 
 [![Checks](https://github.com/farrashaykar/AnywhereMCP/actions/workflows/checks.yml/badge.svg)](https://github.com/farrashaykar/AnywhereMCP/actions/workflows/checks.yml)
+[![Release](https://img.shields.io/github/v/release/farrashaykar/AnywhereMCP)](https://github.com/farrashaykar/AnywhereMCP/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/rust-stable-orange?logo=rust)](https://www.rust-lang.org/)
 
