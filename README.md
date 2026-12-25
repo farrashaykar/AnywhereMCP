@@ -1,5 +1,9 @@
 # AnywhereMCP
 
+[![Checks](https://github.com/farrashaykar/AnywhereMCP/actions/workflows/checks.yml/badge.svg)](https://github.com/farrashaykar/AnywhereMCP/actions/workflows/checks.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Rust](https://img.shields.io/badge/rust-stable-orange?logo=rust)](https://www.rust-lang.org/)
+
 **Code from anywhere. Stay in control.**
 
 Run a Rust gateway on the desktop, development server or VPS that holds your
