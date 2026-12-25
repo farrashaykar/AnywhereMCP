@@ -1,0 +1,478 @@
+"""Exercise the compiled gateway against disposable state, without a tunnel."""
+
+import concurrent.futures
+import json
+import os
+import socket
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+import httpx
+
+BIN = Path(
+    os.environ.get(
+        "AMCP_BIN",
+        "target/debug/anywheremcp.exe"
+        if os.name == "nt"
+        else "target/debug/anywheremcp",
+    )
+).resolve()
+
+
+def port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+class Gateway(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.workspace = self.root / "sample-app"
+        self.workspace.mkdir()
+        (self.workspace / "readme.md").write_text("Only for tests")
+        self.home = self.root / "state"
+        self.mcp_port, self.owner_port = port(), port()
+        while self.owner_port == self.mcp_port:
+            self.owner_port = port()
+        self.base = f"http://127.0.0.1:{self.owner_port}"
+        self.endpoint = f"http://127.0.0.1:{self.mcp_port}/mcp"
+        self.cli(
+            "init",
+            self.workspace,
+            "--admin-port",
+            self.owner_port,
+            "--mcp-port",
+            self.mcp_port,
+        )
+        self.admin = self.cli("admin-key").strip()
+        self.client = self.enterContext(httpx.Client(trust_env=False, timeout=35))
+        self.start()
+        self.addCleanup(self.stop)
+
+    def cli(self, *args):
+        return subprocess.check_output(
+            [BIN, "--home", self.home, *map(str, args)], text=True, timeout=8
+        )
+
+    def wa_settings(self):
+        # Never send a message. Configure only the local webhook and
+        # toggle routing while the test queue is empty.
+        return {
+            "AMCP_WA_TOKEN": "local-fake-only",
+            "AMCP_WA_APP_SECRET": "test-app-secret",
+            "AMCP_WA_VERIFY_TOKEN": "only-for-the-webhook-fixture",
+            "AMCP_WA_PORT": str(port()),
+            "AMCP_WA_OWNER": "42",
+            "AMCP_WA_PHONE_ID": "99",
+            "AMCP_WA_VERSION": "v23.0",
+        }
+
+    def start(self, settings=None):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("AMCP_")}
+        env.update(settings or {})
+        self.proc = subprocess.Popen(
+            [BIN, "--home", self.home, "start"], stdout=subprocess.DEVNULL, env=env
+        )
+        for _ in range(150):
+            if self.proc.poll() is not None:
+                self.fail("Could not start gateway")
+            try:
+                self.client.get(self.base, timeout=0.5).raise_for_status()
+                return
+            except (httpx.ConnectError, httpx.ReadTimeout):
+                time.sleep(0.02)
+        self.stop()
+        self.fail("Timed out waiting for gateway")
+
+    def stop(self):
+        self.proc.terminate()
+        self.proc.wait(timeout=5)
+
+    def owner(self, op="state", **params):
+        return (
+            self.client.post(
+                self.base + "/api/" + op,
+                json=params,
+                headers={"Authorization": "Bearer " + self.admin},
+            )
+            .raise_for_status()
+            .json()
+        )
+
+    def issue(self, *options):
+        return json.loads(self.cli("issue", "Test", *options))
+
+    def call(self, token, tool, **args):
+        payload = {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": tool, "arguments": args},
+        }
+        response = self.client.post(
+            self.endpoint, json=payload, headers={"Authorization": "Bearer " + token}
+        )
+        return response.raise_for_status().json()["result"]
+
+    def test_revision_protected_recovery(self):
+        import hashlib
+
+        token = self.issue("--write")["token"]
+        self.owner("checkpoints", enabled=True)
+        path = self.workspace / "readme.md"
+        old = path.read_text()
+        request = {
+            "path": path.name,
+            "content": "proposal",
+            "expected_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        }
+
+        def write(args):
+            rid = self.call(token, "write_file", **args)["structuredContent"]["id"]
+            preview = self.owner("preview", id=rid)
+            self.assertEqual(preview["proposed"], args["content"])
+            self.owner("approve", id=rid)
+            self.assertFalse(self.call(token, "approval_resume", id=rid)["isError"])
+            return self.owner()["history"]["checkpoints"][0]["id"]
+
+        c = write(request)
+        path.write_text("concurrent edit")
+        with self.assertRaises(httpx.HTTPStatusError):
+            self.owner("rollback", id=c)
+        self.assertEqual(path.read_text(), "concurrent edit")
+        path.write_text("proposal")
+        self.owner("rollback", id=c)
+        self.assertEqual(path.read_text(), old)
+        c = write({"path": "new.txt", "content": "proposal", "expected_sha256": "new"})
+        self.owner("rollback", id=c)
+        self.assertFalse((self.workspace / "new.txt").exists())
+        write(request)
+        self.owner("checkpoints", enabled=False)
+        info = self.owner()["history"]
+        self.assertEqual(info["checkpoints"], [])
+        self.assertEqual(len(info["runs"]), 3)
+        self.assertNotIn("proposal", json.dumps(info))
+        self.assertNotIn("readme.md", json.dumps(info))
+        self.assertTrue(
+            all(r["ms"] >= 0 and r["outcome"] == "ok" for r in info["runs"])
+        )
+
+    def test_boundary(self):
+        token = self.issue()["token"]
+        for url, key in [
+            (self.endpoint, self.admin),
+            (self.endpoint, ""),
+            (self.base + "/api/state", token),
+        ]:
+            response = self.client.post(
+                url,
+                json={},
+                headers={"Authorization": "Bearer " + key if key else "invalid"},
+            )
+            self.assertEqual(response.status_code, 401)
+        for header in ({"Host": "bad.example"}, {"Origin": "https://bad.example"}):
+            self.assertEqual(
+                self.client.post(self.endpoint, json={}, headers=header).status_code,
+                403,
+            )
+        self.assertEqual(
+            self.client.get(self.endpoint.replace("/mcp", "/")).status_code, 404
+        )
+        self.assertEqual(self.client.post(self.base + "/mcp", json={}).status_code, 404)
+        self.assertNotIn(token, json.dumps(self.owner()))
+        self.assertTrue(self.call(token, "memory_save", body="no")["isError"])
+        self.assertTrue(self.call(token, "list_files", path="../")["isError"])
+        self.assertTrue(self.call(token, "list_files", fake="ignored?")["isError"])
+
+    def test_invalid_requests_stay_out_of_queue(self):
+        token = self.issue("--write")["token"]
+        for tool, args in [
+            (
+                "write_file",
+                {"path": "test", "content": "bad", "expected_sha256": "invalid"},
+            ),
+            ("read_file", {"path": ".env"}),
+            ("read_file", {"path": "../other"}),
+            ("memory_save", {"body": " "}),
+            ("memory_search", {"query": "x" * 129}),
+        ]:
+            self.assertTrue(self.call(token, tool, **args)["isError"])
+        self.assertFalse(self.owner()["approvals"])
+
+    def test_limits_per_token_and_deduplication(self):
+        token = self.issue()["token"]
+        for i in range(8):
+            self.assertFalse(self.call(token, "read_file", path=str(i))["isError"])
+        self.assertTrue(self.call(token, "read_file", path="nine")["isError"])
+        self.assertFalse(self.call(token, "read_file", path="1")["isError"])
+        self.assertFalse(
+            self.call(self.issue()["token"], "read_file", path="nine")["isError"]
+        )
+        self.assertEqual(len(self.owner()["approvals"]), 9)
+
+    def test_channel_permissions(self):
+        flags = json.loads(self.cli("channels"))
+        self.assertFalse(flags["telegram"]["configured"])
+        self.assertFalse(flags["whatsapp"]["enabled"])
+        for channel in ("telegram", "whatsapp", "unknown"):
+            with self.assertRaises(httpx.HTTPStatusError):
+                self.owner("channels", channel=channel, enabled=True)
+        self.stop()
+        settings = self.wa_settings()
+        self.start(settings)
+        hook = "http://127.0.0.1:" + settings["AMCP_WA_PORT"]
+        self.assertEqual(self.client.get(hook + "/").status_code, 404)
+        self.assertEqual(
+            self.client.post(hook + "/api/state", json={}).status_code, 404
+        )
+        self.assertEqual(
+            self.client.post(hook + "/webhooks/whatsapp", json={}).status_code, 403
+        )
+        self.assertEqual(
+            self.client.get(
+                hook
+                + "/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=33"
+            ).status_code,
+            403,
+        )
+        self.assertTrue(
+            json.loads(self.cli("channels", "whatsapp", "on"))["whatsapp"]["enabled"]
+        )
+        info = self.owner()
+        for key in ("AMCP_WA_TOKEN", "AMCP_WA_APP_SECRET", "AMCP_WA_VERIFY_TOKEN"):
+            self.assertNotIn(settings[key], json.dumps(info))
+        self.stop()
+        self.start(settings)
+        self.assertTrue(self.owner()["channels"]["whatsapp"]["enabled"])
+        self.stop()
+        self.start(dict(settings, AMCP_WA_OWNER="43"))
+        self.assertFalse(self.owner()["channels"]["whatsapp"]["enabled"])
+
+    def test_cli_and_dashboard_decide_at_once(self):
+        token = self.issue()["token"]
+        req = self.call(token, "read_file", path="readme.md")["structuredContent"]["id"]
+
+        def ui():
+            return self.client.post(
+                self.base + "/api/approve",
+                headers={"Authorization": "Bearer " + self.admin},
+                json={"id": req},
+            ).is_success
+
+        def cli():
+            return (
+                subprocess.run(
+                    [BIN, "--home", self.home, "reject", req],
+                    check=False,
+                    capture_output=True,
+                    timeout=6,
+                ).returncode
+                == 0
+            )
+
+        with concurrent.futures.ThreadPoolExecutor(2) as pool:
+            winners = list(pool.map(lambda operation: operation(), [ui, cli]))
+        self.assertEqual(sum(winners), 1)
+        reply = self.call(token, "approval_status", id=req)["structuredContent"]
+        self.assertEqual(reply["status"], "approved" if winners[0] else "rejected")
+
+    def test_lease_controls(self):
+        timed = self.issue()
+        self.assertGreater(timed["expires"], time.time())
+        p = self.owner()["policy"]
+        self.owner("policy", **dict(p, no_lease=True, readonly=False))
+        persistent = self.issue()
+        self.assertIsNone(persistent["expires"])
+        self.assertIsNotNone(self.issue("--minutes", "5", "--read-only")["expires"])
+        self.owner("policy", **p)
+        self.assertIsNone(self.issue("--no-lease")["expires"])
+        self.stop()
+        self.start()
+        self.assertFalse(self.call(persistent["token"], "list_files")["isError"])
+        self.owner("revoke", id=persistent["id"])
+        with self.assertRaises(httpx.HTTPStatusError) as err:
+            self.call(persistent["token"], "list_files")
+        self.assertEqual(err.exception.response.status_code, 401)
+        with sqlite3.connect(self.home / "gateway.db") as db:
+            db.execute("UPDATE agents SET expires=0 WHERE id=?", (timed["id"],))
+        with self.assertRaises(httpx.HTTPStatusError):
+            self.call(timed["token"], "list_files")
+
+    def test_one_shot(self):
+        token = self.issue("--write", "--no-lease")["token"]
+        args = {"path": "result.md", "expected_sha256": "new", "content": "approved"}
+        req = self.call(token, "write_file", **args)["structuredContent"]["id"]
+        self.assertFalse((self.workspace / "result.md").exists())
+        self.assertEqual(
+            req, self.call(token, "write_file", **args)["structuredContent"]["id"]
+        )
+        self.assertTrue(
+            self.call(self.issue()["token"], "approval_resume", id=req)["isError"]
+        )
+        self.owner("approve", id=req)
+        with self.assertRaises(httpx.HTTPStatusError):
+            self.owner("reject", id=req)
+        self.assertTrue(
+            self.call(token, "approval_resume", id=req, content="tamper")["isError"]
+        )
+        with concurrent.futures.ThreadPoolExecutor(6) as pool:
+            results = list(
+                pool.map(
+                    lambda _: self.call(token, "approval_resume", id=req), range(6)
+                )
+            )
+        self.assertEqual(sum("sha256" in r["structuredContent"] for r in results), 1)
+        self.assertEqual((self.workspace / "result.md").read_text(), "approved")
+        self.assertNotIn("result.md", json.dumps(self.owner()["events"]))
+
+    def test_decisions(self):
+        token = self.issue("--no-lease")["token"]
+
+        def ask():
+            return self.call(token, "read_file", path="readme.md")["structuredContent"][
+                "id"
+            ]
+
+        req = ask()
+        self.owner("reject", id=req)
+        self.assertEqual(
+            self.call(token, "approval_resume", id=req)["structuredContent"]["status"],
+            "rejected",
+        )
+        req = ask()
+        with sqlite3.connect(self.home / "gateway.db") as db:
+            db.execute("UPDATE approvals SET expires=0 WHERE id=?", (req,))
+        with self.assertRaises(httpx.HTTPStatusError):
+            self.owner("approve", id=req)
+        req = ask()
+        self.owner("approve", id=req)
+        self.cli("pause")
+        self.assertTrue(self.call(token, "list_files")["isError"])
+        self.cli("resume")
+        self.assertEqual(
+            self.call(token, "approval_resume", id=req)["structuredContent"]["status"],
+            "expired",
+        )
+
+    def test_memory(self):
+        p = self.owner()["policy"]
+        for name in ("memory_search", "memory_save", "handoff_create", "handoff_read"):
+            p["rules"][name] = "allow"
+        self.owner("policy", **p)
+        writer = self.issue("--write")["token"]
+        reader = self.issue()["token"]
+        for name in ("memory_save", "handoff_create"):
+            self.assertFalse(self.call(writer, name, body="test deployment")["isError"])
+        self.stop()
+        self.start()
+        for name in ("memory_search", "handoff_read"):
+            self.assertEqual(
+                len(
+                    self.call(reader, name, query="deployment")["structuredContent"][
+                        "items"
+                    ]
+                ),
+                1,
+            )
+        self.assertTrue(self.call(reader, "memory_save", body="read only")["isError"])
+
+    def test_individual_grants(self):
+        self.stop()
+        program = json.dumps(sys.executable)
+        (self.home / "jobs.toml").write_text(
+            "".join(
+                f'[{name}]\nprogram={program}\ntool="run_task"\nargs=["-I","-V"]\nseconds=5\n'
+                for name in ["first", "second"]
+            )
+        )
+        self.start()
+        token = self.issue("--write", "--job", "first", "--tool", "list_files")["token"]
+        p = self.owner()["policy"]
+        p["rules"]["run_task"] = "allow"
+        self.owner("policy", **p)
+        self.assertTrue(
+            self.call(token, "run_task", name="first")["structuredContent"]["ok"]
+        )
+        self.assertTrue(self.call(token, "run_task", name="second")["isError"])
+        self.assertTrue(self.call(token, "read_file", path="readme.md")["isError"])
+        self.assertFalse(self.owner()["approvals"])
+        tools = self.client.post(
+            self.endpoint,
+            headers={"Authorization": "Bearer " + token},
+            json={"jsonrpc": "2.0", "method": "tools/list", "id": 1},
+        ).json()["result"]["tools"]
+        advertised = {tool["name"]: tool for tool in tools}
+        self.assertNotIn("read_file", advertised)
+        self.assertEqual(
+            advertised["run_task"]["inputSchema"]["properties"]["name"]["enum"],
+            ["first"],
+        )
+        with self.assertRaises(httpx.HTTPStatusError):
+            self.owner("issue", name="empty", scope={"tools": [], "jobs": []})
+        self.stop()
+        self.start()
+        self.assertTrue(self.call(token, "run_task", name="second")["isError"])
+
+    def test_tunnel_host_and_origin(self):
+        public = "https://dev.example.org"
+        token = self.issue()["token"]
+        self.owner("tunnel", url=public + "/mcp")
+        self.assertEqual(self.owner()["endpoint"], public + "/mcp")
+        headers = {
+            "Host": "dev.example.org",
+            "Origin": public,
+            "Authorization": "Bearer " + token,
+        }
+        payload = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
+
+        def status(**changes):
+            return self.client.post(
+                self.endpoint, headers={**headers, **changes}, json=payload
+            ).status_code
+
+        self.assertEqual(status(), 200)
+        self.assertEqual(status(Origin="https://wrong.example.org"), 403)
+        self.assertEqual(status(Authorization="Bearer no"), 401)
+        self.assertEqual(
+            self.client.post(
+                self.base + "/api/state", headers=headers, json={}
+            ).status_code,
+            403,
+        )
+        self.stop()
+        self.start()
+        self.assertEqual(status(), 200)
+        self.cli("tunnel", "off")
+        self.assertEqual(status(), 403)
+        self.assertEqual(self.owner()["endpoint"], self.endpoint)
+
+    def test_registered_job(self):
+        self.stop()
+        program = json.dumps(sys.executable)
+        (self.home / "jobs.toml").write_text(
+            f'[version]\nprogram={program}\ntool="run_task"\nargs=["-I","-V"]\nseconds=5\n'
+        )
+        self.start()
+        token = self.issue("--write")["token"]
+        self.assertTrue(self.call(token, "run_task", name="version")["isError"])
+        p = self.owner()["policy"]
+        p["rules"]["run_task"] = "allow"
+        self.owner("policy", **p)
+        self.assertTrue(self.call(token, "run_task", name="other")["isError"])
+        self.assertTrue(
+            self.call(token, "run_task", name="version", args="--help")["isError"]
+        )
+        self.assertIn(
+            "Python",
+            self.call(token, "run_task", name="version")["structuredContent"]["stdout"],
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

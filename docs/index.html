@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>AnywhereMCP · A gateway for your workspace</title>
+  <link href="site.css" rel="stylesheet">
+  <script src="demo.js" defer></script>
+</head>
+<body>
+<header>
+  <strong><svg width="28" height="26" viewBox="0 0 28 26" aria-hidden="true"><path fill="#ff7638" d="M0 25 15 1h6L6 25Zm11 0 8-13 9 13h-7l-2-4-2 4Z"/></svg> AnywhereMCP</strong>
+  <nav><a href="#tour">Demo</a><a href="#setup">Install</a><a href="#guide">Guides</a></nav>
+</header>
+<main>
+  <div class="hero">
+    <div>
+      <small>Self-hosted MCP gateway · v1.0.0</small>
+      <h1>Code from anywhere.<br>Stay in control.</h1>
+      <p>Keep your checkout on a desktop or VPS. Give a web assistant a private route to the tools you choose. Review changes from a local browser. The assistant only needs custom MCP support and a compatible sign-in method.</p>
+      <a class="button" href="#setup">Run the gateway</a>
+    </div>
+    <section id="tour" aria-label="Offline approval demo">
+      <div class="line"><small>Offline demo</small><button id="reset">Start over</button></div>
+      <h2>Review a request</h2>
+      <p>Reviewer wants to read one file.</p>
+      <pre>read_file  ·  README.md</pre>
+      <div class="actions">
+        <button id="approve">Approve once</button><button id="deny">Reject</button>
+      </div>
+      <p id="reply" role="status">Waiting for you. This demo uses a sample file and has no connection to a gateway.</p>
+      <button id="resume" disabled>Resume as reviewer</button>
+    </section>
+  </div>
+  <section id="setup">
+    <small>First run</small>
+    <h2>One host, one workspace</h2>
+    <p>With Rust, a C compiler and Node.js 24 installed, run these commands from the source root on Linux. Use a fresh trial directory.</p>
+    <pre>npm ci --prefix web
+npm run build --prefix web
+cargo build --locked --release
+mkdir sample-app
+export AMCP_HOME="$PWD/.state"
+./target/release/anywheremcp init sample-app
+./target/release/anywheremcp start</pre>
+    <p>In another terminal, run <code>./target/release/anywheremcp --home .state admin-key</code>. Open <code>http://127.0.0.1:8932</code> on the host. Sign in and issue a separate read-only token for your first client.</p>
+    <img src="overview.png" alt="Local dashboard with a sample workspace and the approval queue">
+  </section>
+  <section id="guide">
+    <small>Documentation · Markdown</small>
+    <h2>Choose a task</h2>
+    <div class="guides">
+      <a href="access.md">Connect an agent</a>
+      <a href="approvals.md">Review requests</a>
+      <a href="models.md">Share memory</a>
+      <a href="integrations.md">Manage connectors</a>
+      <a href="desktop.md">Share a virtual display</a>
+      <a href="workflows.md">Schedule a build</a>
+      <a href="linux.md">Install offline</a>
+      <a href="development.md">Develop and test</a>
+    </div>
+  </section>
+</main>
+<footer>AnywhereMCP contributors · MIT</footer>
+</body>
+</html>

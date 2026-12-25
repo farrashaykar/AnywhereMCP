@@ -1,0 +1,17 @@
+[Unit]
+Description=AnywhereMCP local workspace gateway
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/anywheremcp start
+EnvironmentFile=-%h/.anywheremcp/service.env
+NoNewPrivileges=yes
+UMask=0077
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=20
+KillMode=control-group
+
+[Install]
+WantedBy=default.target

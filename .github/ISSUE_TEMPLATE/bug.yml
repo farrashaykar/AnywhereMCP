@@ -1,0 +1,25 @@
+name: Bug report
+description: Report a reproducible problem using a disposable workspace.
+body:
+  - type: markdown
+    attributes:
+      value: "For security issues, see SECURITY.md. Never attach keys, database files, or private workspace data."
+  - type: input
+    id: version
+    attributes:
+      label: Build, operating system and MCP client
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: Include the smallest safe example and the permission settings involved.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you expect and what happened instead?
+    validations:
+      required: true

@@ -1,0 +1,15 @@
+/target/
+/web/node_modules/
+/web/dist/
+/.state/
+.env*
+*.key
+*.pem
+*.db*
+*.sqlite*
+*.log
+__pycache__/
+.venv/
+.DS_Store
+
+/sample-app/

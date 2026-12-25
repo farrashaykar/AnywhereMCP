@@ -1,0 +1,14 @@
+{
+  "name":"AnywhereMCP · Local console",
+  "short_name":"AnywhereMCP",
+  "id":"/",
+  "start_url":"/",
+  "scope":"/",
+  "display":"standalone",
+  "theme_color":"#182823",
+  "background_color":"#182823",
+  "icons":[
+    {"src":"/icon-192.png","type":"image/png","sizes":"192x192"},
+    {"src":"/icon-512.png","type":"image/png","sizes":"512x512"}
+  ]
+}

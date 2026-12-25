@@ -1,0 +1,352 @@
+use crate::{App, Config, Dir, Gateway, Mutex, harness, mcp, store::Store};
+use anyhow::{Result, ensure};
+use axum::{
+    Json, Router,
+    extract::{DefaultBodyLimit, Path, State},
+    http::{HeaderMap, StatusCode, header},
+    response::{Html, IntoResponse, Response},
+    routing::{get, post},
+};
+use serde_json::{Value, json};
+use std::{path::Path as FsPath, sync::Arc};
+use subtle::ConstantTimeEq;
+use tokio::net::TcpListener;
+
+fn bearer(headers: &HeaderMap) -> &str {
+    headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.strip_prefix("Bearer "))
+        .unwrap_or("")
+}
+
+fn local(headers: &HeaderMap, port: u16) -> bool {
+    let host = headers
+        .get(header::HOST)
+        .and_then(|s| s.to_str().ok())
+        .unwrap_or("");
+    [format!("127.0.0.1:{port}"), format!("localhost:{port}")]
+        .iter()
+        .any(|h| h == host)
+        && headers
+            .get(header::ORIGIN)
+            .is_none_or(|v| v == format!("http://{host}").as_str())
+}
+
+fn host(headers: &HeaderMap) -> &str {
+    headers
+        .get(header::HOST)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default()
+}
+
+async fn metadata(State(app): State<App>, headers: HeaderMap) -> Response {
+    if let Some(resource) = &app.oauth
+        && resource.matches(host(&headers))
+        && app
+            .db
+            .lock()
+            .await
+            .hosts(&app.config)
+            .is_ok_and(|hosts| hosts.iter().any(|h| h == host(&headers)))
+    {
+        return Json(resource.metadata()).into_response();
+    }
+    StatusCode::NOT_FOUND.into_response()
+}
+
+async fn endpoint(
+    State(app): State<App>,
+    headers: HeaderMap,
+    Json(request): Json<Value>,
+) -> Response {
+    let Ok(hosts) = app.db.lock().await.hosts(&app.config) else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    let tunnel = hosts.iter().any(|h| {
+        headers.get(header::HOST).is_some_and(|v| v == h.as_str())
+            && headers
+                .get(header::ORIGIN)
+                .is_none_or(|o| o == format!("https://{h}").as_str())
+    });
+    if !tunnel && !local(&headers, app.config.mcp_port) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let Ok(_slot) = app.slots.try_acquire() else {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    };
+    let oauth = app
+        .oauth
+        .as_ref()
+        .filter(|r| tunnel && r.matches(host(&headers)));
+    let mut token = bearer(&headers);
+    if let Some(resource) = oauth {
+        token = resource.authenticate(token).await.unwrap_or_default();
+    }
+    if app.db.lock().await.authenticate(token).is_err() {
+        let challenge = oauth
+            .map(|r| r.challenge())
+            .unwrap_or_else(|| "Bearer".into());
+        return (
+            StatusCode::UNAUTHORIZED,
+            [(header::WWW_AUTHENTICATE, challenge)],
+        )
+            .into_response();
+    }
+    match mcp::rpc(&app, token, request).await {
+        Some(v) => Json(v).into_response(),
+        None => StatusCode::ACCEPTED.into_response(),
+    }
+}
+
+async fn admin(
+    State(app): State<App>,
+    Path(op): Path<String>,
+    h: HeaderMap,
+    Json(args): Json<Value>,
+) -> Response {
+    if !local(&h, app.config.admin_port) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    if !bool::from(app.admin.as_bytes().ct_eq(bearer(&h).as_bytes())) {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    let mut stop = app.stop.subscribe();
+    let result = match op.as_str() {
+        "kill_switch" => crate::emergency::activate(&app).await,
+        "unlock" => app.db.lock().await.unlock(),
+        _ => tokio::select! {
+            biased;
+            _=stop.changed()=>Err(anyhow::anyhow!("Emergency stop")),
+            result=operation(&app,&op,args)=>result,
+        },
+    };
+    match result {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"error":e.to_string()})),
+        )
+            .into_response(),
+    }
+}
+
+async fn operation(app: &App, op: &str, args: Value) -> Result<Value> {
+    if !matches!(op, "state" | "logs" | "approvals") {
+        ensure!(
+            !app.db.lock().await.locked()?,
+            "Emergency lock active. Review and unlock before making changes."
+        );
+    }
+    match op {
+        "desktop" => app.desktop.handle(&args, true).await,
+        "connector" => app.vault.update(&*app.db.lock().await, &app.jobs, &args),
+        "channels" => {
+            let db = app.db.lock().await;
+            if args == json!({}) {
+                app.channels.status(&db)
+            } else {
+                app.channels.configure(&db, &args)
+            }
+        }
+        "checkpoints" | "preview" | "rollback" => crate::history::admin(app, op, &args).await,
+        "workflows" | "workflow_save" | "workflow_run" | "workflow_delete" | "workflow_stop" => {
+            crate::workflows::admin(app, op, args).await
+        }
+        "issue" => crate::access::issue(&mut *app.db.lock().await, &args, &app.jobs),
+        "tunnel" => app.db.lock().await.tunnel(&app.config, args),
+        "limits" => {
+            let db = app.db.lock().await;
+            if args
+                .as_object()
+                .is_some_and(|o| o.values().all(Value::is_null))
+            {
+                app.sessions.status(&db)
+            } else {
+                app.sessions.update(&db, &app.config, args)
+            }
+        }
+        "release_slot" => app.sessions.release(&*app.db.lock().await, &args),
+        "state" => {
+            let db = app.db.lock().await;
+            db.dashboard().and_then(|mut v| {
+                v["channels"] = app.channels.status(&db)?;
+                v["workspace"] = json!(
+                    app.config
+                        .workspace
+                        .file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                );
+                v["local_endpoint"] =
+                    json!(format!("http://127.0.0.1:{}/mcp", app.config.mcp_port));
+                let hosts = db.hosts(&app.config)?;
+                let urls = hosts
+                    .iter()
+                    .map(|h| format!("https://{h}/mcp"))
+                    .collect::<Vec<_>>();
+                v["endpoint"] = urls
+                    .first()
+                    .map(|s| json!(s))
+                    .unwrap_or_else(|| v["local_endpoint"].clone());
+                v["tunnels"] = json!(urls);
+                v["concurrency"] = app.sessions.status(&db)?;
+                v["history"] = db.history()?;
+                v["workflows"] = json!(db.workflows()?);
+                v["vault"] = app.vault.status(&db, &app.jobs)?;
+                v["desktop"] = json!(app.desktop.program());
+                v["jobs"] = json!(app.jobs);
+                v["ai"] = app.ai.status(&db)?;
+                v["locked"] = json!(db.locked()?);
+                v["version"] = json!(env!("CARGO_PKG_VERSION"));
+                Ok(v)
+            })
+        }
+        "chat" | "models" | "test_model" | "ai" | "rebuild" | "clear_index" | "search"
+        | "export_memory" | "run_proposal" => crate::ai::admin(app, op, args).await,
+        _ => app.db.lock().await.admin(op, &args),
+    }
+}
+
+pub async fn serve(
+    cfg: Config,
+    home: &FsPath,
+    admin_key: String,
+    no_dashboard: bool,
+) -> Result<()> {
+    if let Some(host) = &cfg.public_host {
+        let parsed = url::Url::parse(&format!("https://{host}/"))?;
+        ensure!(
+            parsed.host_str() == Some(host) && !host.is_empty(),
+            "Enter a DNS hostname only in public_host"
+        );
+    }
+    let jobs = harness::load(home)?;
+    let tools = mcp::tools(&jobs);
+    let mcp_port = cfg.mcp_port;
+    let admin_port = cfg.admin_port;
+    let api = TcpListener::bind(("127.0.0.1", admin_port)).await?;
+    let transport = TcpListener::bind(("127.0.0.1", mcp_port)).await?;
+    let app = Arc::new(Gateway {
+        db: Mutex::new(Store::open(&home.join("gateway.db"), &cfg.workspace)?),
+        files: Arc::new(Mutex::new(Dir::open_ambient_dir(
+            &cfg.workspace,
+            cap_std::ambient_authority(),
+        )?)),
+        config: cfg,
+        channels: crate::channels::Channels::load()?,
+        admin: admin_key,
+        oauth: crate::oauth::Resource::load()?,
+        desktop: crate::desktop::Desktop::load(home)?,
+        vault: crate::connectors::Vault::load()?,
+        jobs,
+        tools,
+        sessions: Default::default(),
+        stop: tokio::sync::watch::channel(()).0,
+        slots: tokio::sync::Semaphore::new(8),
+        ai: crate::ai::Ai::load()?,
+    });
+    app.ai.prune(&*app.db.lock().await)?;
+    let retention = Arc::downgrade(&app);
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+            let Some(app) = retention.upgrade() else {
+                break;
+            };
+            if app.ai.prune(&*app.db.lock().await).is_err() {
+                eprintln!("Memory retention failed. Check database access.");
+            }
+        }
+    });
+    app.channels.start(&app).await?;
+    crate::workflows::start(&app);
+    let mut control = Router::new().route("/api/{op}", post(admin));
+    if !no_dashboard {
+        control = control
+            .route(
+                "/icon-512.png",
+                get(async || {
+                    (
+                        [(header::CONTENT_TYPE, "image/png")],
+                        include_bytes!("../web/public/icon-512.png").as_slice(),
+                    )
+                }),
+            )
+            .route(
+                "/icon-192.png",
+                get(async || {
+                    (
+                        [(header::CONTENT_TYPE, "image/png")],
+                        include_bytes!("../web/public/icon-192.png").as_slice(),
+                    )
+                }),
+            )
+            .route(
+                "/manifest.webmanifest",
+                get(async || {
+                    (
+                        [(header::CONTENT_TYPE, "application/manifest+json")],
+                        include_bytes!("../web/public/manifest.webmanifest").as_slice(),
+                    )
+                }),
+            )
+            .route(
+                "/sw.js",
+                get(async || {
+                    (
+                        [(header::CONTENT_TYPE, "text/javascript")],
+                        include_bytes!("../web/public/sw.js").as_slice(),
+                    )
+                }),
+            )
+            .route(
+                "/",
+                get(async || Html(include_str!("../web/dist/index.html"))),
+            )
+            .route(
+                "/app.js",
+                get(async || {
+                    (
+                        [(header::CONTENT_TYPE, "text/javascript")],
+                        include_str!("../web/dist/app.js"),
+                    )
+                }),
+            )
+            .route(
+                "/app.css",
+                get(async || {
+                    (
+                        [(header::CONTENT_TYPE, "text/css")],
+                        include_str!("../web/dist/app.css"),
+                    )
+                }),
+            );
+        println!("Dashboard http://127.0.0.1:{admin_port}  ·  Sign in with anywheremcp admin-key");
+    }
+    let secure = axum::middleware::map_response(async |mut res: Response| {
+        let h = res.headers_mut();
+        h.insert(header::CACHE_CONTROL, "no-store".parse().unwrap());
+        h.insert("content-security-policy","default-src 'self'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'".parse().unwrap());
+        h.insert("x-content-type-options", "nosniff".parse().unwrap());
+        res
+    });
+    let control = control
+        .layer(secure.clone())
+        .layer(DefaultBodyLimit::max(262144))
+        .with_state(app.clone());
+    let gateway = Router::new()
+        .route("/.well-known/oauth-protected-resource/mcp", get(metadata))
+        .route("/.well-known/oauth-protected-resource", get(metadata))
+        .route("/mcp", post(endpoint))
+        .layer(secure)
+        .layer(DefaultBodyLimit::max(262144))
+        .with_state(app);
+    println!("MCP http://127.0.0.1:{mcp_port}/mcp");
+    tokio::select! {
+        r=axum::serve(api,control)=>r?,
+        r=axum::serve(transport,gateway)=>r?,
+        _=tokio::signal::ctrl_c()=>{}
+    }
+    Ok(())
+}
