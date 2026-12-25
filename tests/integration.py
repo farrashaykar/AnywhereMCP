@@ -85,7 +85,7 @@ class Gateway(unittest.TestCase):
             try:
                 self.client.get(self.base, timeout=0.5).raise_for_status()
                 return
-            except (httpx.ConnectError, httpx.ReadTimeout):
+            except (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout):
                 time.sleep(0.02)
         self.stop()
         self.fail("Timed out waiting for gateway")
