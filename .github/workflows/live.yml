@@ -1,0 +1,85 @@
+name: Live channels
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  telegram:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --prefix web
+      - run: npm run build --prefix web
+      - run: rustup update stable --no-self-update
+      - run: rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked
+      - name: Install a local chat model
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          nohup ollama serve >/tmp/ollama.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:11434/api/tags >/dev/null && break
+            sleep 1
+          done
+          ollama pull qwen2.5:0.5b
+      - name: Run the opt-in live acceptance
+        env:
+          AMCP_TELEGRAM_TOKEN: ${{ secrets.AMCP_TELEGRAM_TOKEN }}
+          AMCP_TELEGRAM_OWNER: ${{ secrets.AMCP_TELEGRAM_OWNER }}
+          AMCP_OWNER_CHAT: 'true'
+        run: |
+          set -eu
+          if [ -z "$AMCP_TELEGRAM_TOKEN" ] || [ -z "$AMCP_TELEGRAM_OWNER" ]; then
+            echo "Set the AMCP_TELEGRAM_TOKEN and AMCP_TELEGRAM_OWNER repository secrets first." >&2
+            exit 1
+          fi
+          python -m pip install httpx
+          mkdir -p "$RUNNER_TEMP/live-ws"
+          echo 'Hello from the live acceptance workspace' > "$RUNNER_TEMP/live-ws/hello.txt"
+          export AMCP_HOME="$RUNNER_TEMP/live-state"
+          ./target/release/anywheremcp init "$RUNNER_TEMP/live-ws"
+          nohup ./target/release/anywheremcp start --no-dashboard >/tmp/gateway.log 2>&1 &
+          key=$(./target/release/anywheremcp admin-key)
+          for i in $(seq 1 30); do
+            curl -sf -H "Authorization: Bearer $key" http://127.0.0.1:8932/api/state >/dev/null && break
+            sleep 1
+          done
+          OWNER_KEY="$key" python - <<'PY'
+          import json, os, tomllib, urllib.request
+          from pathlib import Path
+          home = Path(os.environ["AMCP_HOME"])
+          config = tomllib.loads((home / "config.toml").read_text())
+          key = os.environ["OWNER_KEY"]
+          def owner(op, args):
+              req = urllib.request.Request(
+                  f"http://127.0.0.1:{config['admin_port']}/api/{op}",
+                  data=json.dumps(args).encode(),
+                  headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
+              )
+              with urllib.request.urlopen(req) as resp:
+                  return json.load(resp)
+          state = owner("state", {})
+          owner("ai", {
+              "embedding": None,
+              "chat": {"name": "qwen2.5:0.5b", "provider": "ollama",
+                       "endpoint": "http://127.0.0.1:11434", "allow_remote": False},
+              "mode": "keyword", "threshold": 0.3, "retention_days": 0,
+          })
+          owner("channels", {"channel": "telegram", "enabled": True})
+          policy = state["policy"]
+          policy["rules"]["list_files"] = "ask"
+          policy["paused"] = False
+          owner("policy", policy)
+          print("Disposable gateway ready. Watch Telegram for the approval card.", flush=True)
+          PY
+          python tests/live_channels.py --home "$AMCP_HOME" --send-test telegram
