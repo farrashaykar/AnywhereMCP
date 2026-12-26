@@ -1,0 +1,34 @@
+{
+  "name": "anywheremcp",
+  "version": "1.0.0",
+  "description": "Installer wrapper for AnywhereMCP, a lightweight self-hosted MCP gateway built in Rust. Downloads the verified release binary for your platform.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/farrashaykar/AnywhereMCP.git"
+  },
+  "bin": {
+    "anywheremcp": "bin.js"
+  },
+  "scripts": {
+    "postinstall": "node postinstall.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "files": [
+    "bin.js",
+    "postinstall.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "os": [
+    "linux",
+    "darwin",
+    "win32"
+  ],
+  "cpu": [
+    "x64",
+    "arm64"
+  ]
+}
