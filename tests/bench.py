@@ -68,6 +68,10 @@ class Bench(unittest.TestCase):
         for name, size in SIZES.items():
             (h.workspace / f"file-{name}.txt").write_text("x" * size)
         token = h.issue("--write")["token"]
+        policy = h.owner()["policy"]
+        for tool in ("list_files", "read_file", "write_file", "memory_save", "memory_search"):
+            policy["rules"][tool] = "allow"
+        h.owner("policy", **policy)
         rows = []
         scenarios = {}
 

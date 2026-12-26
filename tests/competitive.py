@@ -155,8 +155,21 @@ PRODUCTS = {
 }
 
 
+def parse_reply(reply):
+    if reply.status_code != 200:
+        raise Blocked(f"HTTP {reply.status_code}: {reply.text[:200]}")
+    if "text/event-stream" in reply.headers.get("content-type", ""):
+        for line in reply.text.splitlines():
+            if line.startswith("data:"):
+                return json.loads(line[5:].strip())
+        raise Blocked("SSE response without a data line")
+    return reply.json()
+
+
 def measure(base, headers):
-    client = httpx.Client(trust_env=False, timeout=30, headers=headers)
+    client = httpx.Client(trust_env=False, timeout=30, headers={
+        **headers, "Accept": "application/json, text/event-stream",
+    })
     payload = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
         "protocolVersion": "2025-06-18", "capabilities": {},
         "clientInfo": {"name": "bench", "version": "1"},
@@ -164,16 +177,19 @@ def measure(base, headers):
     began = perf_counter()
     reply = client.post(base, json=payload)
     init_ms = 1000 * (perf_counter() - began)
-    if reply.status_code != 200 or "result" not in reply.json():
-        raise Blocked(f"initialize rejected: {reply.status_code} {reply.text[:200]}")
+    if "result" not in parse_reply(reply):
+        raise Blocked(f"initialize rejected: {reply.text[:200]}")
+    session = reply.headers.get("mcp-session-id")
+    if session:
+        client.headers["mcp-session-id"] = session
     lat = []
     for _ in range(30):
         began = perf_counter()
         call = client.post(base, json={"jsonrpc": "2.0", "id": 2, "method": "tools/call",
                                        "params": {"name": "echo", "arguments": {"text": "ping"}}})
         lat.append(1000 * (perf_counter() - began))
-        if call.status_code != 200:
-            raise Blocked(f"tools/call rejected: {call.status_code} {call.text[:200]}")
+        if "result" not in parse_reply(call):
+            raise Blocked(f"tools/call rejected: {call.text[:200]}")
     with ThreadPoolExecutor(8) as pool:
         began = perf_counter()
         codes = list(pool.map(lambda _: client.post(base, json={
@@ -204,7 +220,10 @@ class Competitive(unittest.TestCase):
                 entry["image"] = reference
                 entry["idle_rss_kib"] = container_rss_kib(name)
                 for _ in range(TRIALS):
-                    trial = measure(base, headers)
+                    try:
+                        trial = measure(base, headers)
+                    except (httpx.HTTPError, ValueError, KeyError) as exc:
+                        raise Blocked(f"measurement failed: {exc}") from exc
                     trial["peak_rss_kib"] = container_rss_kib(name)
                     entry["trials"].append(trial)
                 entry["status"] = "measured"
