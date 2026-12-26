@@ -132,6 +132,33 @@ impl Store {
             .collect()
     }
 
+    fn approval_rows(&self) -> Result<Vec<Value>> {
+        self.rows(
+            "SELECT json_object(
+                'id',a.id,'name',b.label,'agent',b.id,'tool',a.tool,'args',json(a.args),
+                'expires',a.expires,'state',a.state,'deliveries',json((
+                    SELECT json_group_object(channel,state) FROM deliveries WHERE request=a.id)))
+             FROM approvals a JOIN agents b ON b.id=a.agent
+             WHERE a.state IN ('pending','approved') ORDER BY a.rowid DESC LIMIT 50",
+        )
+    }
+
+    fn event_rows(&self) -> Result<Vec<Value>> {
+        self.rows(
+            "SELECT json_object('actor',actor,'operation',operation,'outcome',outcome,'at',at)
+             FROM activity ORDER BY id DESC LIMIT 100",
+        )
+    }
+
+    pub fn approvals(&self) -> Result<Value> {
+        self.expire()?;
+        Ok(Value::Array(self.approval_rows()?))
+    }
+
+    pub fn logs(&self) -> Result<Value> {
+        Ok(Value::Array(self.event_rows()?))
+    }
+
     pub fn dashboard(&self) -> Result<Value> {
         self.expire()?;
         let agents=self.rows(
@@ -139,18 +166,8 @@ impl Store {
              'scope',json((SELECT grants FROM scopes WHERE agent=agents.id)))
              FROM agents WHERE revoked=0 AND (expires IS NULL OR expires>unixepoch()) ORDER BY id DESC"
         )?;
-        let approvals = self.rows(
-            "SELECT json_object(
-                'id',a.id,'name',b.label,'agent',b.id,'tool',a.tool,'args',json(a.args),
-                'expires',a.expires,'state',a.state,'deliveries',json((
-                    SELECT json_group_object(channel,state) FROM deliveries WHERE request=a.id)))
-             FROM approvals a JOIN agents b ON b.id=a.agent
-             WHERE a.state IN ('pending','approved') ORDER BY a.rowid DESC LIMIT 50",
-        )?;
-        let events = self.rows(
-            "SELECT json_object('actor',actor,'operation',operation,'outcome',outcome,'at',at)
-             FROM activity ORDER BY id DESC LIMIT 100",
-        )?;
+        let approvals = self.approval_rows()?;
+        let events = self.event_rows()?;
         let memory=self.rows(
             "SELECT json_object('id',rowid,'kind',kind,'author',author,'created',created,'body',body)
              FROM memory ORDER BY rowid DESC LIMIT 50"

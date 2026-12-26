@@ -109,7 +109,7 @@ impl Store {
 async fn run_steps(app: &App, id: i64, steps: Vec<String>) -> Result<()> {
     let actor = format!("Workflow #{id}");
     for (index, name) in steps.into_iter().enumerate() {
-        let job = &app.jobs[&name];
+        let job = app.jobs.get(&name).context("Unknown job in workflow")?;
         let run = {
             let db = app.db.lock().await;
             db.permitted(&app.jobs, std::slice::from_ref(&name))?;

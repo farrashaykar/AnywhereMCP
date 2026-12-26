@@ -178,7 +178,7 @@ class Bench(unittest.TestCase):
         lat = []
         for _ in range(30):
             ms, reply = timed(lambda: call("memory_search", query="sqlite topic 3"))
-            self.assertIn("entries", reply["result"]["structuredContent"])
+            self.assertIn("items", reply["result"]["structuredContent"])
             lat.append(ms)
         record("memory_search_keyword", lat)
 

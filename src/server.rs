@@ -204,6 +204,8 @@ async fn operation(app: &App, op: &str, args: Value) -> Result<Value> {
         }
         "chat" | "models" | "test_model" | "ai" | "rebuild" | "clear_index" | "search"
         | "export_memory" | "run_proposal" => crate::ai::admin(app, op, args).await,
+        "logs" => app.db.lock().await.logs(),
+        "approvals" => app.db.lock().await.approvals(),
         _ => app.db.lock().await.admin(op, &args),
     }
 }
