@@ -151,9 +151,15 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let value = "a b\"c\\d";
         set(dir.path(), "AMCP_TEST_VALUE", value).unwrap();
-        assert_eq!(read(dir.path()).unwrap(), vec![("AMCP_TEST_VALUE".into(), value.into())]);
+        assert_eq!(
+            read(dir.path()).unwrap(),
+            vec![("AMCP_TEST_VALUE".into(), value.into())]
+        );
         set(dir.path(), "AMCP_TEST_VALUE", "second").unwrap();
-        assert_eq!(read(dir.path()).unwrap(), vec![("AMCP_TEST_VALUE".into(), "second".into())]);
+        assert_eq!(
+            read(dir.path()).unwrap(),
+            vec![("AMCP_TEST_VALUE".into(), "second".into())]
+        );
         set(dir.path(), "AMCP_OTHER", "x").unwrap();
         assert_eq!(read(dir.path()).unwrap().len(), 2);
     }
@@ -172,6 +178,9 @@ mod tests {
     fn skips_comments_and_blank_lines() {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join(FILE), "# note\n\nAMCP_A=\"1\"\n").unwrap();
-        assert_eq!(read(dir.path()).unwrap(), vec![("AMCP_A".into(), "1".into())]);
+        assert_eq!(
+            read(dir.path()).unwrap(),
+            vec![("AMCP_A".into(), "1".into())]
+        );
     }
 }
