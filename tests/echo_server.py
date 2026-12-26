@@ -1,9 +1,11 @@
-"""Identical upstream stdio MCP server for competitive evaluations.
+"""Identical upstream MCP server for competitive evaluations.
 
-Every gateway under test launches this same script, so tool implementation,
+Every gateway under test connects to this same server (stdio locally, or the
+eval-upstream container over Streamable HTTP), so tool implementation,
 payloads and semantics are equal across products.
 """
 
+import sys
 from datetime import datetime, timezone
 
 from mcp.server.fastmcp import FastMCP
@@ -24,4 +26,9 @@ def echo(text: str) -> str:
 
 
 if __name__ == "__main__":
-    mcp.run(transport="stdio")
+    if "--http" in sys.argv:
+        mcp.settings.host = "0.0.0.0"
+        mcp.settings.port = int(sys.argv[sys.argv.index("--http") + 1])
+        mcp.run(transport="streamable-http")
+    else:
+        mcp.run(transport="stdio")

@@ -1,9 +1,10 @@
 """Like-for-like gateway comparison on one runner. Best-effort adapters.
 
-Same upstream stdio server (tests/echo_server.py), same Streamable HTTP client,
-same payloads, three trials. Products that cannot be started or configured are
-recorded as blocked with the reason and a reproduction procedure; no number is
-invented for them. Image digests and runner specs are recorded for every run.
+Same upstream server (tests/echo_server.py in the eval-upstream container,
+Streamable HTTP), same client, same payloads, three trials. Products that
+cannot be started or configured are recorded as blocked with the reason and a
+reproduction procedure; no number is invented for them. Image digests and
+runner specs are recorded for every run.
 """
 
 import json
@@ -11,7 +12,6 @@ import os
 import platform
 import statistics
 import subprocess
-import sys
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -21,7 +21,6 @@ from time import perf_counter
 import httpx
 
 HERE = Path(__file__).resolve().parent
-ECHO = HERE / "echo_server.py"
 TOKEN = "eval-compare-token"
 TRIALS = 3
 
@@ -59,6 +58,29 @@ def wait_http(url, headers=None, seconds=60):
     raise Blocked(f"{url} never became ready")
 
 
+UPSTREAM = "eval-upstream"
+NETWORK = "eval-net"
+UPSTREAM_URL = f"http://{UPSTREAM}:8810/mcp"
+
+
+def start_upstream():
+    built = docker(
+        "build", "-q", "-t", UPSTREAM,
+        "-f", str(HERE / "Dockerfile.upstream"), str(HERE),
+    )
+    if built.returncode != 0:
+        raise Blocked(f"upstream build failed: {built.stderr.strip()[:200]}")
+    docker("network", "create", NETWORK)
+    docker("rm", "-f", UPSTREAM)
+    started = docker(
+        "run", "-d", "--name", UPSTREAM, "--network", NETWORK,
+        "-p", "8810:8810", UPSTREAM,
+    )
+    if started.returncode != 0:
+        raise Blocked(f"upstream start failed: {started.stderr.strip()[:200]}")
+    wait_http("http://127.0.0.1:8810/mcp")
+
+
 def container_rss_kib(name):
     stats = docker("stats", "--no-stream", "--format", "{{.MemUsage}}", name)
     if stats.returncode != 0:
@@ -75,25 +97,23 @@ def container_rss_kib(name):
 def start_docker_gateway():
     image = "docker/mcp-gateway:v0.44.3"
     reference = digest(image)
-    config = HERE / "competitive-docker.yaml"
-    config.write_text(
-        "servers:\n"
+    catalog = HERE / "competitive-docker.yaml"
+    catalog.write_text(
+        "registry:\n"
         "  eval:\n"
-        "    command:\n"
-        f"      - {sys.executable}\n"
-        f"      - {ECHO}\n"
+        "    remote:\n"
+        f'      url: "{UPSTREAM_URL}"\n'
+        "      transport_type: http\n"
     )
     name = "eval-docker-gw"
     docker("rm", "-f", name)
     started = docker(
-        "run", "-d", "--name", name, "-p", "8811:8811",
-        "-v", "/var/run/docker.sock:/var/run/docker.sock",
-        "-v", f"{config}:/config/servers.yaml:ro",
+        "run", "-d", "--name", name, "--network", NETWORK, "-p", "8811:8811",
+        "-v", f"{catalog}:/mcp/catalog.yaml:ro",
         "-e", f"MCP_GATEWAY_AUTH_TOKEN={TOKEN}",
-        "-e", "DOCKER_MCP_IN_CONTAINER=1",
         image,
-        "--transport=streaming", "--port=8811", "--servers=eval",
-        "--config=/config/servers.yaml",
+        "--catalog=/mcp/catalog.yaml", "--servers=eval",
+        "--transport=streaming", "--port=8811",
     )
     if started.returncode != 0:
         raise Blocked(f"docker gateway start failed: {started.stderr.strip()[:200]}")
@@ -104,25 +124,30 @@ def start_docker_gateway():
 def start_bifrost():
     image = "maximhq/bifrost:latest"
     reference = digest(image)
+    vk = f"sk-bf-{TOKEN}"
     config = HERE / "competitive-bifrost.json"
     config.write_text(json.dumps({
-        "client": {"port": 8080, "host": "0.0.0.0"},
-        "mcp_servers": [
-            {"name": "eval", "connection_type": "stdio",
-             "command": sys.executable, "args": [str(ECHO)]},
-        ],
+        "client": {"port": 8080, "host": "0.0.0.0", "enforce_auth_on_inference": True},
+        "governance": {"virtual_keys": [{
+            "id": "vk-eval", "name": "eval", "value": vk, "is_active": True,
+            "mcp_configs": [{"mcp_client_name": "eval", "tools_to_execute": ["*"]}],
+        }]},
+        "mcp": {"client_configs": [{
+            "name": "eval", "connection_type": "http",
+            "connection_string": UPSTREAM_URL, "tools_to_execute": ["*"],
+        }]},
     }))
     name = "eval-bifrost"
     docker("rm", "-f", name)
     started = docker(
-        "run", "-d", "--name", name, "-p", "8080:8080",
+        "run", "-d", "--name", name, "--network", NETWORK, "-p", "8080:8080",
         "-v", f"{config}:/app/config.json:ro",
         image,
     )
     if started.returncode != 0:
         raise Blocked(f"bifrost start failed: {started.stderr.strip()[:200]}")
     wait_http("http://127.0.0.1:8080/health")
-    return name, "http://127.0.0.1:8080/mcp", {}, reference
+    return name, "http://127.0.0.1:8080/mcp", {"x-bf-vk": vk}, reference
 
 
 def start_obot():
@@ -213,37 +238,50 @@ def measure(base, headers):
 class Competitive(unittest.TestCase):
     def test_compare(self):
         results = {}
-        for product, starter in PRODUCTS.items():
-            entry = {"product": product, "trials": []}
-            name = None
-            try:
-                name, base, headers, reference = starter()
-                entry["image"] = reference
-                entry["idle_rss_kib"] = container_rss_kib(name)
-                for _ in range(TRIALS):
-                    try:
-                        trial = measure(base, headers)
-                    except (httpx.HTTPError, ValueError, KeyError) as exc:
-                        raise Blocked(f"measurement failed: {exc}") from exc
-                    trial["peak_rss_kib"] = container_rss_kib(name)
-                    entry["trials"].append(trial)
-                entry["status"] = "measured"
-            except Blocked as exc:
-                entry["status"] = "blocked"
-                entry["reason"] = str(exc)
-            finally:
-                if name:
-                    docker("rm", "-f", name)
-            results[product] = entry
+        try:
+            start_upstream()
+        except Blocked as exc:
+            for product in PRODUCTS:
+                results[product] = {
+                    "product": product, "trials": [],
+                    "status": "blocked", "reason": f"upstream: {exc}",
+                }
+        else:
+            for product, starter in PRODUCTS.items():
+                entry = {"product": product, "trials": []}
+                name = None
+                try:
+                    name, base, headers, reference = starter()
+                    entry["image"] = reference
+                    entry["idle_rss_kib"] = container_rss_kib(name)
+                    for _ in range(TRIALS):
+                        try:
+                            trial = measure(base, headers)
+                        except (httpx.HTTPError, ValueError, KeyError) as exc:
+                            raise Blocked(f"measurement failed: {exc}") from exc
+                        trial["peak_rss_kib"] = container_rss_kib(name)
+                        entry["trials"].append(trial)
+                    entry["status"] = "measured"
+                except Blocked as exc:
+                    entry["status"] = "blocked"
+                    entry["reason"] = str(exc)
+                finally:
+                    if name:
+                        docker("rm", "-f", name)
+                results[product] = entry
+        finally:
+            docker("rm", "-f", UPSTREAM)
+            docker("network", "rm", NETWORK)
         out = Path(os.environ.get("AMCP_EVAL_COMPARE_OUT", "evaluation-results/competitive"))
         out.mkdir(parents=True, exist_ok=True)
         report = {
             "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "platform": platform.platform(),
             "cpu_count": os.cpu_count(),
-            "upstream": "tests/echo_server.py (identical stdio server for every product)",
+            "upstream": "tests/echo_server.py in the eval-upstream container (identical Streamable HTTP upstream for every product)",
             "transport": "Streamable HTTP",
             "trials": TRIALS,
+            "fairness": "Competitors proxy the identical upstream. AnywhereMCP's own overhead is measured separately in evaluation.py with native workspace tools; cross-product figures are indicative until an adapter exposes the same upstream through AnywhereMCP.",
             "products": results,
         }
         (out / "competitive.json").write_text(json.dumps(report, indent=2) + "\n")

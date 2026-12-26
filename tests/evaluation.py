@@ -126,16 +126,26 @@ class Evaluation(unittest.TestCase):
             lat, rejected = [], 0
             for _ in range(20):
                 ms, reply = timed(lambda: call("read_file", path=f"file-{name}.txt"))
-                content = reply.get("result", {}).get("structuredContent", {})
-                if content.get("isError"):
+                result = reply.get("result", {})
+                err = (
+                    bool(reply.get("error"))
+                    or result.get("isError")
+                    or result.get("structuredContent", {}).get("isError")
+                )
+                if err:
                     rejected += 1
                 lat.append(ms)
-            record(
-                f"read_file_{name}",
-                lat,
-                rejected=rejected,
-                note="limit enforcement, not throughput" if rejected else "within 128 KiB cap",
-            )
+            if SIZES[name] > 128 * 1024:
+                self.assertEqual(rejected, 20, "128 KiB cap must reject oversized reads")
+                record(
+                    f"read_file_{name}_over_cap",
+                    lat,
+                    rejected=rejected,
+                    note="rejected by the 128 KiB text cap by design; latency is the enforcement round-trip, not a transfer",
+                )
+            else:
+                self.assertEqual(rejected, 0)
+                record(f"read_file_{name}", lat, rejected=rejected, note="within 128 KiB cap")
 
         for name in ("1kb", "100kb"):
             lat = []
@@ -212,8 +222,9 @@ class Evaluation(unittest.TestCase):
                 if reply.status_code == 429:
                     return ms, "rejected"
                 body = reply.json()
-                content = body.get("result", {}).get("structuredContent", {})
-                if content.get("isError"):
+                result = body.get("result", {})
+                content = result.get("structuredContent", {})
+                if body.get("error") or result.get("isError") or content.get("isError"):
                     return ms, "rejected" if content.get("busy") else "failed"
                 return ms, "ok"
 

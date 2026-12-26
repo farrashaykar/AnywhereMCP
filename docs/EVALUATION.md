@@ -11,13 +11,20 @@ never report edits. No illustration is presented as a result.
 | File | Measures | Venue |
 | --- | --- | --- |
 | `tests/evaluation.py` | Startup, MCP initialize/tools list, file read/write, approval round-trip, memory save/search latency, concurrency ladder | Local or the **Evaluations** workflow (`.github/workflows/evaluation.yml`) |
-| `tests/competitive.py` + `tests/echo_server.py` | Like-for-like comparison against Obot, Docker MCP Gateway and Bifrost with an identical upstream MCP server | Evaluations workflow, `competitive-evaluation` job |
+| `tests/competitive.py` + `tests/echo_server.py` | Like-for-like comparison against Obot, Docker MCP Gateway and Bifrost with an identical upstream MCP server (eval-upstream container, Streamable HTTP) | Evaluations workflow, `competitive-evaluation` job |
 | `tests/soak.py` | Reliability over time | **Soak** workflow (6 h CI) and the 24 h self-host procedure in `RELIABILITY.md` |
 | `tests/load.py` | Repeatable smoke load | Every Checks matrix run |
 
 ## Methodology
 
 - Latency per scenario: p50, p95, p99 from the recorded sample distribution.
+  Tool errors are detected at the JSON-RPC result level (`isError`) as well as
+  in `structuredContent`; an error reply is never counted as a successful op.
+- File reads/writes are measured within the product's 128 KiB text cap
+  (1 KB, 100 KB). Oversized reads (1 MB, 10 MB) are recorded as
+  `read_file_*_over_cap`: the cap rejects them by design, so those latencies
+  measure the enforcement round-trip, not a file transfer. Large-file
+  throughput is not a product feature and is not claimed.
 - Concurrency ladder 1, 2, 4, 8, 16, 32, 64 agents; 200 requests per rung;
   ok / rejected / failed counted separately; requests per second recorded.
   Configured caps (8 agents, 8 calls, 8 in-flight) are reported next to
@@ -34,6 +41,10 @@ never report edits. No illustration is presented as a result.
 - Retrieval-quality metrics (Recall@5, Precision@5, MRR, NDCG@5 against
   ground-truth relevance labels) are planned, not yet implemented; no
   retrieval-quality claim is made until they exist.
+- Competitive fairness: rivals proxy the identical echo upstream;
+  AnywhereMCP's own overhead is measured by `tests/evaluation.py` with native
+  workspace tools. Cross-product figures are indicative until an adapter
+  exposes the same upstream through AnywhereMCP; the report states this.
 
 ## Run it
 

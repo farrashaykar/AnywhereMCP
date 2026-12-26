@@ -13,3 +13,6 @@ __pycache__/
 .DS_Store
 
 /sample-app/
+/evaluation-results/
+tests/competitive-docker.yaml
+tests/competitive-bifrost.json
