@@ -27,6 +27,35 @@ optional integrations. Open the demo from an extracted copy of the project.
 [Remote access](docs/access.md) · [Memory and chat](docs/models.md) ·
 [Jobs and workflows](docs/workflows.md) · [Linux installation](docs/linux.md)
 
+## What's inside
+
+- **Scoped access.** Every client gets its own Bearer token, lifetime, and
+  access scope. Concurrency limits and tool rules are enforced by the gateway.
+  Executable jobs start denied; the owner must register a fixed command and
+  change its rule before use.
+- **Approvals from console or phone.** Requests marked Ask wait for a human
+  decision in the local console or CLI, or through Telegram, WhatsApp Business,
+  a signed webhook, or ntfy. An agent cannot approve its own request.
+- **Memory across sessions.** Notes and handoffs live in the workspace's
+  private SQLite database, with keyword, semantic, or hybrid search and
+  optional local models. Chat stays in your browser tab.
+- **Jobs and connectors.** Schedule fixed-argument jobs, expose narrow
+  SQLite or repository views through native connectors, add adapters with the
+  Rust SDK, or enable an optional Linux virtual desktop.
+
+## Architecture
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/architecture-dark.svg" />
+  <img src="docs/architecture-light.svg" width="100%" alt="Architecture diagram: web-based assistants and local MCP clients connect to the AnywhereMCP gateway, which exposes a trusted workspace, a private state directory, and optional services on the host." />
+</picture>
+
+The gateway binds its MCP listener (`:8931`) and owner API (`:8932`) to
+loopback by default. Remote clients reach the MCP listener through a tunnel you
+control; keep the console local. [Connect a client](docs/access.md) covers
+routes, tokens, and the emergency stop, and [Security](SECURITY.md) describes
+the trust boundaries.
+
 ## Build from source
 
 Use current stable Rust with Cargo, a C compiler for bundled SQLite and
