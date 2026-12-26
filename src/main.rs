@@ -77,6 +77,8 @@ enum Action {
     AdminKey,
     /// Store a host-side secret in the private env file. Input is hidden.
     Secret {
+        #[arg(value_parser = ["set"])]
+        action: String,
         name: String,
     },
     /// Verify the local configuration without contacting any service.
@@ -252,7 +254,7 @@ async fn main() -> Result<()> {
         "Invalid owner key"
     );
     match cli.command {
-        Action::Secret { name } => {
+        Action::Secret { name, .. } => {
             let value = secret::prompt(&name)?;
             secret::set(&home, &name, &value)?;
             println!(

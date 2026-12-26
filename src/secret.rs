@@ -104,12 +104,12 @@ fn plain_line() -> Result<String> {
 
 #[cfg(unix)]
 fn read_hidden() -> Result<String> {
-    use rustix::termios::{InputModes, OptionalActions, tcgetattr, tcsetattr};
+    use rustix::termios::{LocalModes, OptionalActions, tcgetattr, tcsetattr};
     let Ok(saved) = tcgetattr(std::io::stdin()) else {
         return plain_line();
     };
     let mut quiet = saved.clone();
-    quiet.input_modes.remove(InputModes::ECHO);
+    quiet.local_modes.remove(LocalModes::ECHO);
     tcsetattr(std::io::stdin(), OptionalActions::Now, &quiet)?;
     let line = plain_line();
     tcsetattr(std::io::stdin(), OptionalActions::Now, &saved)?;
