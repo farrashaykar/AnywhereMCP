@@ -1,0 +1,41 @@
+# Owner API contract (frozen for the v2.0.0 desktop frontend)
+
+The desktop app is a client of this API. The contract is frozen at v2.0.0
+scope lock (2026-12-26): additive operations only until the next major version.
+The migrated Svelte frontend keeps its existing argument shapes (`web/src`).
+
+## Transport and authentication
+
+- `POST http://127.0.0.1:{admin_port}/api/{op}` — default port 8932, JSON body
+  is the `args` object. Loopback-only: a non-local request gets `403`.
+- `Authorization: Bearer <owner key>` — the 64-hex key from `admin.key` in the
+  state directory, compared in constant time. Missing/wrong key: `401`.
+- Success: `200` with a JSON value. Operation error: `400` with
+  `{"error": "<message>"}`.
+- Emergency lock: mutating operations refuse while locked; `state`, `logs`
+  and `approvals` stay readable; `kill_switch` and `unlock` are always allowed.
+- The desktop reads `admin.key` from the user-only state directory automatically
+  (same trust model as the CLI). The key is never sent anywhere except this
+  loopback endpoint. The owner API is never exposed through a tunnel.
+
+## Operation inventory
+
+| Group | Operations | Notes |
+| --- | --- | --- |
+| Snapshot | `state` | Dashboard snapshot: connections, policy, channels, workspace, endpoints, tunnels, concurrency, history, workflows, vault, desktop, jobs, ai, locked, version |
+| Read-only | `logs`, `approvals` | Readable under emergency lock |
+| Access | `issue`, `revoke`, `policy`, `forget`, `approve`, `reject`, `note` | `issue {name, minutes?, no_lease?, readonly?, scope?}` returns `{token, id, expires}`; `policy` takes a complete Policy JSON (`paused` field implements pause/resume) and expires pending/approved requests; `note` creates a note or handoff |
+| Limits | `limits`, `release_slot` | `limits` with all-null fields returns status |
+| Tunnels | `tunnel` | Register a hostname or `off`; allowlist enforced |
+| Channels | `channels` | `{}` returns status; otherwise configure |
+| Workflows | `workflows`, `workflow_save`, `workflow_run`, `workflow_delete`, `workflow_stop` | |
+| Connectors | `connector` | Vault update |
+| File history | `checkpoints`, `preview`, `rollback` | |
+| Virtual desktop | `desktop` | Automation session args (Linux/Xvfb feature, unrelated to the desktop app) |
+| AI & memory | `chat`, `models`, `test_model`, `ai`, `rebuild`, `clear_index`, `search`, `export_memory`, `run_proposal` | |
+| Emergency | `kill_switch`, `unlock` | Bypass the lock check by design |
+
+Source of truth: `src/server.rs` (`admin`, `operation`), `src/store.rs`
+(`admin`), plus `src/ai`, `src/workflows`, `src/history`, `src/access`.
+Argument schemas live with those handlers and the existing `web/src` calls;
+this document freezes the surface, not a re-specification of every field.
