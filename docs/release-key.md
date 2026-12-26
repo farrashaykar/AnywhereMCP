@@ -12,7 +12,9 @@ Fingerprint, SHA-256 of the DER SPKI public key:
 ```
 
 Compare this fingerprint with a copy obtained independently of the release
-download, such as the maintainer's public gist or another channel you trust.
+download, such as the maintainer's public gist
+(<https://gist.github.com/farrashaykar/eb90edca0c7de467ffa7f1c8b2f795c6>)
+or another channel you trust.
 A key delivered together with the files can check consistency only; it cannot
 establish who produced them.
 
