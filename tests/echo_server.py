@@ -1,4 +1,4 @@
-"""Identical upstream stdio MCP server for competitive benchmarks.
+"""Identical upstream stdio MCP server for competitive evaluations.
 
 Every gateway under test launches this same script, so tool implementation,
 payloads and semantics are equal across products.
@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 
 from mcp.server.fastmcp import FastMCP
 
-mcp = FastMCP("bench-upstream")
+mcp = FastMCP("eval-upstream")
 
 
 @mcp.tool()

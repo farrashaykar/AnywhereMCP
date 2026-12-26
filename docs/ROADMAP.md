@@ -11,7 +11,7 @@ this file tracks priority and dependencies.
 1 problem solved · 2 user value · 3 technical approach · 4 modules touched ·
 5 database changes · 6 API changes · 7 security implications ·
 8 backward compatibility · 9 unit tests · 10 integration tests ·
-11 benchmarks needed · 12 acceptance criteria.
+11 evaluations needed · 12 acceptance criteria.
 
 ## v2.0.0 — Desktop-first increment (approved 2026-12-26)
 
@@ -135,10 +135,9 @@ docs, EVALUATION.md. 5 none. 6 none. 7 no fabricated numbers. 8 additive.
 9 n/a. 10 CI competitive job reflects reality. 11 the evaluation itself.
 12 every claim has data or a stated constraint + procedure.
 
-### D12 Evaluation terminology & methodology
+### D12 Evaluation terminology & methodology — done (M1)
 1 "Benchmark test" wording replaced by "evaluation" (user decision). 2
-Consistent, credible publication. 3 Rename the future BENCHMARKS.md to
-EVALUATION.md, CI workflow/job display names, `tests/bench*.py` to
+Consistent, credible publication. 3 BENCHMARKS.md published as EVALUATION.md, CI workflow/job display names, `tests/bench*.py` to
 `evaluation*.py` with workflow references updated, README/docs wording sweep;
 raw data schemas stay stable; publish methodology: p50/p95/p99/min/max and
 throughput, repeated trials, runner specs, ground-truth relevance labels for
@@ -178,7 +177,7 @@ emergency stop and cancellation on Windows. 3 Job Object via kernel32 FFI
 7 Closes a real escape-from-cancellation gap; contained unsafe with safety
 docs. 8 Unix behaviour unchanged. 9 unit: job handle assignment. 10
 `tests/emergency.py` Windows branch spawns a grandchild and asserts it dies.
-11 cancellation latency in bench suite. 12 grandchild gone after timeout and
+11 cancellation latency in evaluation suite. 12 grandchild gone after timeout and
 after kill switch on windows-latest CI.
 
 ### P0.2 Lost-update window on writes

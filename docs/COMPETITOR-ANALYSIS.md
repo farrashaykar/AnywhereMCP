@@ -76,7 +76,7 @@ were re-measured here. AnywhereMCP cells are grounded in this repository only.
 | Workflows / scheduling | P [O1] | P [D1] | P [C1] | P [B3] | P [S5] | **I** jobs, ordered workflows, intervals |
 | Observability | I [O6] | P [D1] | I OTel [C1] | I [B1] | I [S5] | **P** Activity/approvals; no metrics/tracing |
 | Secrets & audit posture | I [O9] | I [D3] | I [C1] | P [B1] | I [S4] | **I with stated limits** (plaintext SQLite except sealed vault) |
-| Published perf numbers | P min reqs [O2] | U | P SLA targets [C3] | I mocked-LLM µs [B4] | U | **U** until benchmark suite runs |
+| Published perf numbers | P min reqs [O2] | U | P SLA targets [C3] | I mocked-LLM µs [B4] | U | **U** until evaluation suite runs |
 | DX (SDK/UI/docs) | I [O1] | I [D1] | I [C1] | I [B1] | I [S1] | **P** console+CLI, Rust SDK, offline demo |
 
 ## Differentiators (grounded) and honest counterpoints
@@ -95,10 +95,10 @@ Counterpoints where competitors lead: multi-tenant governance and IdP/SCIM
 SaaS app breadth (Composio); OTel/Prometheus-grade observability (ContextForge,
 Bifrost). AnywhereMCP's single-owner scope is a deliberate trade, not parity.
 
-## Like-for-like benchmark fairness notes
+## Like-for-like evaluation fairness notes
 
 Bifrost's 11 µs figure is for mocked LLM calls, not MCP tool calls; ContextForge's
-RPS figures are targets. A fair comparison (`docs/BENCHMARKS.md`, once executed)
+RPS figures are targets. A fair comparison (`docs/EVALUATION.md`, once executed)
 uses the same upstream stdio server container, the same Streamable HTTP client
 and payload, repeated trials, pinned image tags/digests and recorded runner
 specs. Obot and Docker gateway launch sibling containers via the host socket;

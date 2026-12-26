@@ -96,7 +96,7 @@ class Soak(unittest.TestCase):
             denom = sum((x - mean_x) ** 2 for x in xs)
             if denom:
                 slope = sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys)) / denom
-        out = Path(os.environ.get("AMCP_SOAK_OUT", "bench-results/soak"))
+        out = Path(os.environ.get("AMCP_EVAL_SOAK_OUT", "evaluation-results/soak"))
         out.mkdir(parents=True, exist_ok=True)
         report = {
             "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),

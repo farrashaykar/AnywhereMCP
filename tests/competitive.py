@@ -22,7 +22,7 @@ import httpx
 
 HERE = Path(__file__).resolve().parent
 ECHO = HERE / "echo_server.py"
-TOKEN = "bench-compare-token"
+TOKEN = "eval-compare-token"
 TRIALS = 3
 
 
@@ -78,12 +78,12 @@ def start_docker_gateway():
     config = HERE / "competitive-docker.yaml"
     config.write_text(
         "servers:\n"
-        "  bench:\n"
+        "  eval:\n"
         "    command:\n"
         f"      - {sys.executable}\n"
         f"      - {ECHO}\n"
     )
-    name = "bench-docker-gw"
+    name = "eval-docker-gw"
     docker("rm", "-f", name)
     started = docker(
         "run", "-d", "--name", name, "-p", "8811:8811",
@@ -92,7 +92,8 @@ def start_docker_gateway():
         "-e", f"MCP_GATEWAY_AUTH_TOKEN={TOKEN}",
         "-e", "DOCKER_MCP_IN_CONTAINER=1",
         image,
-        "--transport=streaming", "--port=8811", "--config=/config/servers.yaml",
+        "--transport=streaming", "--port=8811", "--servers=eval",
+        "--config=/config/servers.yaml",
     )
     if started.returncode != 0:
         raise Blocked(f"docker gateway start failed: {started.stderr.strip()[:200]}")
@@ -107,11 +108,11 @@ def start_bifrost():
     config.write_text(json.dumps({
         "client": {"port": 8080, "host": "0.0.0.0"},
         "mcp_servers": [
-            {"name": "bench", "connection_type": "stdio",
+            {"name": "eval", "connection_type": "stdio",
              "command": sys.executable, "args": [str(ECHO)]},
         ],
     }))
-    name = "bench-bifrost"
+    name = "eval-bifrost"
     docker("rm", "-f", name)
     started = docker(
         "run", "-d", "--name", name, "-p", "8080:8080",
@@ -127,11 +128,11 @@ def start_bifrost():
 def start_obot():
     image = "ghcr.io/obot-platform/obot:v0.30.0"
     reference = digest(image)
-    name = "bench-obot"
+    name = "eval-obot"
     docker("rm", "-f", name)
     started = docker(
         "run", "-d", "--name", name, "-p", "8080:8080",
-        "-v", "obot-bench-data:/data",
+        "-v", "obot-eval-data:/data",
         "-v", "/var/run/docker.sock:/var/run/docker.sock",
         "-e", "OBOT_SERVER_ENABLE_AUTHENTICATION=true",
         "-e", f"OBOT_BOOTSTRAP_TOKEN={TOKEN}",
@@ -172,7 +173,7 @@ def measure(base, headers):
     })
     payload = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
         "protocolVersion": "2025-06-18", "capabilities": {},
-        "clientInfo": {"name": "bench", "version": "1"},
+        "clientInfo": {"name": "evaluation", "version": "1"},
     }}
     began = perf_counter()
     reply = client.post(base, json=payload)
@@ -234,7 +235,7 @@ class Competitive(unittest.TestCase):
                 if name:
                     docker("rm", "-f", name)
             results[product] = entry
-        out = Path(os.environ.get("AMCP_COMPARE_OUT", "bench-results/competitive"))
+        out = Path(os.environ.get("AMCP_EVAL_COMPARE_OUT", "evaluation-results/competitive"))
         out.mkdir(parents=True, exist_ok=True)
         report = {
             "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),

@@ -1,12 +1,12 @@
 # Performance methodology
 
-Numbers live in `docs/BENCHMARKS.md` and in raw `bench-results/` files, each
+Numbers live in `docs/EVALUATION.md` and in raw `evaluation-results/` files, each
 tied to a commit, a host and a CI run. This document defines how they are
 produced so any reader can reproduce them. Nothing here is a result.
 
 ## Suite
 
-`tests/bench.py` (dispatch workflow `.github/workflows/bench.yml`) measures,
+`tests/evaluation.py` (dispatch workflow `.github/workflows/evaluation.yml`) measures,
 on disposable state and synthetic data:
 
 - gateway startup (restart of an initialized state directory),
@@ -51,8 +51,8 @@ published only with the dataset, labels and run link.
 cargo build --release --locked
 export AMCP_BIN="$PWD/target/release/anywheremcp"
 python -m pip install httpx
-AMCP_BENCH_OUT=bench-results/local python tests/bench.py -v
+AMCP_EVAL_OUT=evaluation-results/local python tests/evaluation.py -v
 ```
 
-or dispatch the Benchmarks workflow on GitHub; the runner specs (public
+or dispatch the Evaluations workflow on GitHub; the runner specs (public
 ubuntu-latest: 4 vCPU, 16 GB) are recorded in each report.

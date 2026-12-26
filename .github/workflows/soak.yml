@@ -32,9 +32,9 @@ jobs:
         env:
           AMCP_BIN: target/release/anywheremcp
           AMCP_SOAK_MINUTES: ${{ inputs.minutes }}
-          AMCP_SOAK_OUT: bench-results/soak
+          AMCP_EVAL_SOAK_OUT: evaluation-results/soak
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: soak-report
-          path: bench-results/soak
+          path: evaluation-results/soak

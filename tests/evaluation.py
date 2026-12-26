@@ -1,6 +1,6 @@
-"""Reproducible benchmark suite. Synthetic data and disposable state only.
+"""Reproducible evaluation suite. Synthetic data and disposable state only.
 
-Writes raw JSON + CSV to $AMCP_BENCH_OUT (default bench-results/local) with
+Writes raw JSON + CSV to $AMCP_EVAL_OUT (default evaluation-results/local) with
 environment metadata. Configured concurrency caps are reported separately
 from observed capacity: requests rejected by policy are counted, not hidden.
 Text tools cap at 128 KiB by design, so 1 MB / 10 MB workloads measure limit
@@ -60,7 +60,7 @@ def cpu_seconds(pid):
         return None
 
 
-class Bench(unittest.TestCase):
+class Evaluation(unittest.TestCase):
     def test_suite(self):
         h = integration.Gateway()
         self.addCleanup(h.doCleanups)
@@ -106,7 +106,7 @@ class Bench(unittest.TestCase):
             ms, reply = timed(lambda: rpc("initialize", {
                 "protocolVersion": "2025-06-18",
                 "capabilities": {},
-                "clientInfo": {"name": "bench", "version": "1"},
+                "clientInfo": {"name": "evaluation", "version": "1"},
             }))
             self.assertIn("result", reply)
             lat.append(ms)
@@ -170,7 +170,7 @@ class Bench(unittest.TestCase):
         lat = []
         for i in range(200):
             ms, reply = timed(lambda: call(
-                "memory_save", body=f"bench note {i} about sqlite topic {i % 7}",
+                "memory_save", body=f"evaluation note {i} about sqlite topic {i % 7}",
             ))
             self.assertFalse(reply["result"]["structuredContent"].get("isError"))
             lat.append(ms)
@@ -238,7 +238,7 @@ class Bench(unittest.TestCase):
         sampler.join(timeout=2)
         cpu_after = cpu_seconds(h.proc.pid)
 
-        out = Path(os.environ.get("AMCP_BENCH_OUT", "bench-results/local"))
+        out = Path(os.environ.get("AMCP_EVAL_OUT", "evaluation-results/local"))
         out.mkdir(parents=True, exist_ok=True)
         commit = subprocess.run(
             ["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
@@ -259,8 +259,8 @@ class Bench(unittest.TestCase):
             ),
             "scenarios": scenarios,
         }
-        (out / "bench.json").write_text(json.dumps(report, indent=2) + "\n")
-        with (out / "bench.csv").open("w", newline="") as handle:
+        (out / "evaluation.json").write_text(json.dumps(report, indent=2) + "\n")
+        with (out / "evaluation.csv").open("w", newline="") as handle:
             writer = csv.DictWriter(handle, fieldnames=sorted({k for r in rows for k in r}))
             writer.writeheader()
             writer.writerows(rows)

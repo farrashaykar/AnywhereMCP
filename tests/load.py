@@ -1,4 +1,4 @@
-"""Repeatable local smoke benchmark. Only uses disposable state and synthetic data."""
+"""Repeatable local smoke evaluation. Only uses disposable state and synthetic data."""
 
 import json
 import unittest

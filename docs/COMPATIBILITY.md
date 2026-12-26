@@ -16,7 +16,7 @@ not a certification; check the linked run for a given revision.
 | Windows | windows-latest | build + core Python suites; release exe uploaded as artifact |
 
 Latest verified run for the current head is linked from the README badge and
-from `docs/BENCHMARKS.md` once benchmarks exist. Historical reference: run
+from `docs/EVALUATION.md` once evaluations exist. Historical reference: run
 51841851277 (v1.0.0 tag source) passed all five targets.
 
 ## Binary packaging

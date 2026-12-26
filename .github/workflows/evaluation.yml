@@ -1,10 +1,10 @@
-name: Benchmarks
+name: Evaluations
 on:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  bench:
+  evaluation:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -24,15 +24,15 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo build --release --locked
       - run: python -m pip install httpx
-      - run: python tests/bench.py -v
+      - run: python tests/evaluation.py -v
         env:
           AMCP_BIN: target/release/anywheremcp
-          AMCP_BENCH_OUT: bench-results/ci
+          AMCP_EVAL_OUT: evaluation-results/ci
       - uses: actions/upload-artifact@v4
         with:
-          name: bench-results
-          path: bench-results/ci
-  competitive:
+          name: evaluation-results
+          path: evaluation-results/ci
+  competitive-evaluation:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -45,9 +45,9 @@ jobs:
       - run: python -m pip install -r tests/requirements.txt
       - run: python tests/competitive.py -v
         env:
-          AMCP_COMPARE_OUT: bench-results/competitive
+          AMCP_EVAL_COMPARE_OUT: evaluation-results/competitive
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: competitive-results
-          path: bench-results/competitive
+          name: competitive-evaluation-results
+          path: evaluation-results/competitive

@@ -25,7 +25,7 @@ slope is reported, not asserted).
 - **CI soak**: `.github/workflows/soak.yml`, manual dispatch, default 360
   minutes — the GitHub Actions job ceiling. Results are uploaded as the
   `soak-report` artifact and, once reviewed, summarised in
-  `docs/BENCHMARKS.md` with the run link.
+  `docs/EVALUATION.md` with the run link.
 - **24 h soak**: the same script on a self-hosted machine; GitHub-hosted jobs
   cannot run 24 h. Procedure:
 
@@ -33,7 +33,7 @@ slope is reported, not asserted).
 cargo build --release --locked
 export AMCP_BIN="$PWD/target/release/anywheremcp"
 export AMCP_SOAK_MINUTES=1440
-export AMCP_SOAK_OUT="$PWD/bench-results/soak-24h"
+export AMCP_EVAL_SOAK_OUT="$PWD/evaluation-results/soak-24h"
 python tests/soak.py -v
 ```
 

@@ -102,9 +102,9 @@ Gaps, in priority order:
    `Mutex<Dir>` even for pure reads; workflows ≤2 running with a 2 s lock-taking
    scheduler tick.
 
-These are the measurement targets of the benchmark suite (`docs/BENCHMARKS.md`
+These are the measurement targets of the evaluation suite (`docs/EVALUATION.md`
 once executed). Ceilings are configured policy, not measured capacity; the
-benchmark distinguishes the two.
+evaluation distinguishes the two.
 
 ## 5. Unverified items (explicitly not guessed)
 
