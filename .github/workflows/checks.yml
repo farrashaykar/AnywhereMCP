@@ -76,3 +76,72 @@ jobs:
           xvfb-run -a python tests/tray.py
           python tests/installable.py -v
           python tests/site.py -v
+  install-smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --prefix web
+      - run: npm run build --prefix web
+      - run: rustup update stable --no-self-update
+      - run: rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked
+      - name: Stage release layout
+        shell: bash
+        run: |
+          mkdir -p release-dir
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            version=$(python -c "import tomllib;print(tomllib.load(open('Cargo.toml','rb'))['package']['version'])")
+            cp target/release/anywheremcp.exe "release-dir/AnywhereMCP-$version-windows-x86_64.exe"
+            cp packaging/install-web.ps1 release-dir/
+          else
+            python packaging/linux.py release-dir
+            cp packaging/install-web.sh release-dir/
+          fi
+          python packaging/smoke.py sums release-dir
+      - name: Serve release layout
+        shell: bash
+        run: |
+          python -m http.server 8123 --directory release-dir &
+          echo $! > server.pid
+          sleep 1
+      - name: One-line install
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            powershell -Command "$env:AMCP_RELEASE_BASE='http://127.0.0.1:8123'; irm http://127.0.0.1:8123/install-web.ps1 | iex"
+            "$LOCALAPPDATA/anywheremcp/bin/anywheremcp.exe" --version
+          else
+            curl -fsSL http://127.0.0.1:8123/install-web.sh | AMCP_RELEASE_BASE=http://127.0.0.1:8123 sh
+            "$HOME/.local/bin/anywheremcp" --version
+          fi
+      - name: Refuse bad checksum
+        shell: bash
+        run: |
+          python packaging/smoke.py tamper release-dir
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            if powershell -Command "$env:AMCP_RELEASE_BASE='http://127.0.0.1:8123'; irm http://127.0.0.1:8123/install-web.ps1 | iex"; then
+              echo "installer accepted a bad checksum" >&2; exit 1
+            fi
+          else
+            if curl -fsSL http://127.0.0.1:8123/install-web.sh | AMCP_RELEASE_BASE=http://127.0.0.1:8123 sh; then
+              echo "installer accepted a bad checksum" >&2; exit 1
+            fi
+          fi
+      - name: Stop server
+        if: always()
+        shell: bash
+        run: kill "$(cat server.pid)"

@@ -1,0 +1,73 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            asset: linux-x86_64
+          - os: ubuntu-24.04-arm
+            asset: linux-aarch64
+          - os: macos-latest
+            asset: macos-arm64
+          - os: macos-15-intel
+            asset: macos-x86_64
+          - os: windows-latest
+            asset: windows-x86_64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --prefix web
+      - run: npm run build --prefix web
+      - run: rustup update stable --no-self-update
+      - run: rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked
+      - name: Package
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          mkdir -p dist
+          if [[ "${{ matrix.asset }}" == "linux-x86_64" ]]; then
+            python packaging/linux.py dist
+          elif [[ "${{ matrix.asset }}" == "windows-x86_64" ]]; then
+            cp target/release/anywheremcp.exe "dist/AnywhereMCP-$version-windows-x86_64.exe"
+          else
+            cp target/release/anywheremcp "dist/AnywhereMCP-$version-${{ matrix.asset }}"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.asset }}
+          path: dist/
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist/
+          merge-multiple: true
+      - name: Checksums
+        run: |
+          cd dist
+          sha256sum $(ls | grep -v SHA256SUMS) > "AnywhereMCP-${GITHUB_REF_NAME#v}-SHA256SUMS.txt"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
