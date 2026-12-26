@@ -93,7 +93,7 @@ switcher with `README.id.md`. 4 README.md, new README.id.md, docs links. 5 none.
 unit in CI. 10 docs link check. 11 none. 12 all claims evidence-linked; both
 languages render; badges real.
 
-### D7 Deployment audit & consolidation
+### D7 Deployment audit & consolidation — done (M1)
 1 Many deployment paths, unclear which are current. 2 One honest matrix per
 OS. 3 Audit `install.sh`, systemd unit, `supervisor.conf`, `linux.py`, PWA,
 Python tray against the current binary; publish a deployment matrix; mark
