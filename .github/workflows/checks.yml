@@ -31,6 +31,11 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - run: cargo build --release --locked
+      - if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: anywheremcp-windows-x86_64
+          path: target/release/anywheremcp.exe
       - run: python -m pip install -r tests/requirements.txt
       - shell: bash
         run: |
