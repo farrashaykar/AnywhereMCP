@@ -83,7 +83,9 @@ echo 'Hello from the workspace' > sample-app/hello.txt
 
 1. In another terminal at the repository root, set the same `AMCP_HOME` and
    run `./target/release/anywheremcp admin-key`. Sign in to
-   [the local console](http://127.0.0.1:8932) with that key.
+   [the local console](http://127.0.0.1:8932) with that key. The same key is
+   the single line of `admin.key` inside the state directory, if you prefer
+   to open the file.
 2. Under **Connections**, add an agent. Keep the read-only, 60-minute default
    for this test. Copy the new agent token while it is visible.
 3. In a client that supports Streamable HTTP and Bearer credentials, set the

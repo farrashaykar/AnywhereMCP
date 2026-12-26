@@ -216,7 +216,11 @@
       {@render brand()}
       <div class="login-art"><GatewayArt /></div>
       <h1>Unlock your workspace</h1>
-      <p>Run this command on the host to get the owner key.</p>
+      <p>
+        Run this command on the gateway host to get the owner key. Without a terminal, open the
+        <code>admin.key</code> file in the private state directory (default
+        <code>~/.anywheremcp</code>) created by <code>init</code> and copy its single line.
+      </p>
       <div class="endpoint"><Terminal size={16} /><code>anywheremcp admin-key</code></div>
       <form
         onsubmit={preventDefault(() => {
