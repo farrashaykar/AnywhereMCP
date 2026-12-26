@@ -498,5 +498,49 @@ class Gateway(unittest.TestCase):
             self.h.owner("workflow_run", id=wid)
 
 
+class FirstRun(unittest.TestCase):
+    def test_start_init(self):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        workspace = root / "ws"
+        workspace.mkdir()
+        home = root / "state"
+        mcp_port, owner_port = port(), port()
+        while owner_port == mcp_port:
+            owner_port = port()
+        env = {k: v for k, v in os.environ.items() if not k.startswith("AMCP_")}
+        env["AMCP_HOME"] = str(home)
+        env["CI"] = "1"
+        proc = subprocess.Popen(
+            [str(BIN), "start", "--init",
+             "--mcp-port", str(mcp_port), "--admin-port", str(owner_port)],
+            cwd=workspace, env=env,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        )
+        self.addCleanup(proc.kill)
+        reply = None
+        for _ in range(80):
+            key = home / "admin.key"
+            if key.exists():
+                try:
+                    reply = httpx.post(
+                        f"http://127.0.0.1:{owner_port}/api/state",
+                        headers={"Authorization": f"Bearer {key.read_text().strip()}"},
+                        json={}, timeout=2, trust_env=False,
+                    )
+                    if reply.status_code == 200:
+                        break
+                except httpx.HTTPError:
+                    pass
+            time.sleep(0.2)
+        self.assertIsNotNone(reply, "first-run start --init never served")
+        self.assertEqual(reply.status_code, 200)
+        self.assertTrue((home / "gateway.db").exists())
+        self.assertEqual(reply.json()["workspace"], "ws")
+        proc.kill()
+        out = proc.stdout.read()
+        self.assertIn("Initialized", out)
+
+
 if __name__ == "__main__":
     unittest.main()

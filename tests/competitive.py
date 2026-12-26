@@ -63,6 +63,11 @@ NETWORK = "eval-net"
 UPSTREAM_URL = f"http://{UPSTREAM}:8810/mcp"
 
 
+def logs_tail(name):
+    got = docker("logs", "--tail", "30", name)
+    return (got.stdout + got.stderr).strip()[-600:]
+
+
 def start_upstream():
     built = docker(
         "build", "-q", "-t", UPSTREAM,
@@ -264,7 +269,7 @@ class Competitive(unittest.TestCase):
                     entry["status"] = "measured"
                 except Blocked as exc:
                     entry["status"] = "blocked"
-                    entry["reason"] = str(exc)
+                    entry["reason"] = str(exc) + (f"; logs: {logs_tail(name)}" if name else "")
                 finally:
                     if name:
                         docker("rm", "-f", name)

@@ -61,6 +61,7 @@ struct Cli {
 #[derive(Subcommand)]
 enum Action {
     /// Prepare a new workspace and generate the owner credential.
+    #[command(help_heading = "Setup")]
     Init {
         workspace: PathBuf,
         #[arg(long, default_value_t = 8931)]
@@ -69,25 +70,41 @@ enum Action {
         admin_port: u16,
     },
     /// Serve on loopback. No graphical session is required.
+    #[command(help_heading = "Setup")]
     Start {
         #[arg(long)]
         no_dashboard: bool,
+        /// Initialize the current directory as the workspace on first run.
+        #[arg(long)]
+        init: bool,
+        /// MCP port for first-run initialization only.
+        #[arg(long)]
+        mcp_port: Option<u16>,
+        /// Owner API port for first-run initialization only.
+        #[arg(long)]
+        admin_port: Option<u16>,
     },
     /// Print the owner key to this terminal.
+    #[command(help_heading = "Setup")]
     AdminKey,
     /// Store a host-side secret in the private env file. Input is hidden.
+    #[command(help_heading = "Setup")]
     Secret {
         #[arg(value_parser = ["set"])]
         action: String,
         name: String,
     },
     /// Verify the local configuration without contacting any service.
+    #[command(help_heading = "Setup")]
     Doctor,
     /// Bridge a local MCP client to the daemon using AMCP_TOKEN.
+    #[command(help_heading = "Advanced")]
     Stdio,
     /// Print a compact JSON summary of the gateway.
+    #[command(help_heading = "Daily")]
     Status,
     /// Issue a token. Unspecified settings use owner defaults.
+    #[command(help_heading = "Access")]
     Issue {
         name: String,
         #[arg(long)]
@@ -106,10 +123,12 @@ enum Action {
         #[arg(long)]
         job: Vec<String>,
     },
+    #[command(help_heading = "Access")]
     Revoke {
         id: i64,
     },
     /// Register an existing tunnel endpoint, or pass "off" to forget it.
+    #[command(help_heading = "Access")]
     Tunnel {
         url: String,
         #[arg(long, conflicts_with = "remove")]
@@ -118,6 +137,7 @@ enum Action {
         remove: bool,
     },
     /// Show or change shared access limits for all transports.
+    #[command(help_heading = "Access")]
     Limits {
         #[arg(long)]
         agents: Option<u32>,
@@ -129,60 +149,77 @@ enum Action {
         idle_seconds: Option<u32>,
     },
     /// Release an idle agent slot. This does not revoke its token.
+    #[command(help_heading = "Access")]
     ReleaseSlot {
         id: i64,
     },
+    #[command(help_heading = "Daily")]
     Approvals,
     /// List channels, or enable or disable one for new requests.
+    #[command(help_heading = "Access")]
     Channels {
         #[arg(value_parser=["telegram","whatsapp","webhook","ntfy"], requires="mode")]
         channel: Option<String>,
         #[arg(value_parser=["on","off"],requires="channel")]
         mode: Option<String>,
     },
+    #[command(help_heading = "Daily")]
     Approve {
         id: String,
     },
+    #[command(help_heading = "Daily")]
     Reject {
         id: String,
     },
     /// Print policy or replace it with a complete JSON policy.
+    #[command(help_heading = "Access")]
     Policy {
         file: Option<PathBuf>,
     },
     /// Revoke all agents, cancel managed jobs and lock access.
+    #[command(help_heading = "Advanced")]
     KillSwitch,
     /// Clear the emergency lock, leaving access paused.
+    #[command(help_heading = "Advanced")]
     Unlock,
+    #[command(help_heading = "Access")]
     Pause,
+    #[command(help_heading = "Access")]
     Resume,
+    #[command(help_heading = "Daily")]
     Logs,
     /// List workflows, or save a workflow from a JSON file.
+    #[command(help_heading = "Advanced")]
     Workflows {
         file: Option<PathBuf>,
     },
     /// Start, stop or delete an owner workflow.
+    #[command(help_heading = "Advanced")]
     Workflow {
         #[arg(value_parser=["run","stop","delete"])]
         action: String,
         id: i64,
     },
     /// Show model settings or apply a settings JSON file.
+    #[command(help_heading = "Advanced")]
     Models {
         file: Option<PathBuf>,
     },
     /// Rebuild embeddings or clear the index without deleting notes.
+    #[command(help_heading = "Advanced")]
     Index {
         #[arg(long)]
         clear: bool,
     },
     /// Search workspace notes and handoffs.
+    #[command(help_heading = "Daily")]
     Search {
         query: String,
         #[arg(long,value_parser=["keyword","semantic","hybrid"])]
         mode: Option<String>,
     },
     /// Ask the configured chat model. Memory is opt-in.
+    #[command(help_heading = "Daily")]
     Chat {
         text: String,
         #[arg(long)]
@@ -190,8 +227,47 @@ enum Action {
     },
 }
 
+fn confirm_init(home: &std::path::Path, workspace: &std::path::Path) -> Result<bool> {
+    use std::io::IsTerminal;
+    if !std::io::stdin().is_terminal() {
+        return Ok(false);
+    }
+    eprint!(
+        "No state in {}. Initialize {} as the workspace? [y/N] ",
+        home.display(),
+        workspace.display()
+    );
+    let mut line = String::new();
+    std::io::stdin().read_line(&mut line)?;
+    Ok(matches!(line.trim(), "y" | "Y" | "yes"))
+}
+
+fn open_console(port: u16) {
+    use std::io::IsTerminal;
+    if std::env::var_os("CI").is_some() || !std::io::stdin().is_terminal() {
+        return;
+    }
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        let url = format!("http://127.0.0.1:{port}/");
+        let spawned = if cfg!(windows) {
+            std::process::Command::new("cmd")
+                .args(["/C", "start", "", &url])
+                .spawn()
+        } else if cfg!(target_os = "macos") {
+            std::process::Command::new("open").arg(&url).spawn()
+        } else {
+            std::process::Command::new("xdg-open").arg(&url).spawn()
+        };
+        if let Ok(mut child) = spawned {
+            let _ = child.wait();
+        }
+    });
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
+
     let cli = Cli::parse();
     let home = cli
         .home
@@ -219,7 +295,40 @@ async fn main() -> Result<()> {
         );
         return Ok(());
     }
-    let cfg = Config::load(&home)?;
+    let cfg = match Config::load(&home) {
+        Ok(cfg) => cfg,
+        Err(err) => {
+            let Action::Start {
+                init,
+                mcp_port,
+                admin_port,
+                ..
+            } = &cli.command
+            else {
+                return Err(err);
+            };
+            let workspace = std::env::current_dir()?;
+            if !*init && !confirm_init(&home, &workspace)? {
+                anyhow::bail!(
+                    "No state in {}. Run anywheremcp init <workspace>, or anywheremcp start --init.",
+                    home.display()
+                );
+            }
+            let cfg = Config {
+                workspace: workspace.canonicalize()?,
+                mcp_port: mcp_port.unwrap_or(8931),
+                admin_port: admin_port.unwrap_or(8932),
+                public_host: None,
+            };
+            cfg.init(&home)?;
+            println!(
+                "Initialized {} (state in {}).",
+                cfg.workspace.display(),
+                home.display()
+            );
+            cfg
+        }
+    };
     let client = reqwest::Client::builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
@@ -263,8 +372,15 @@ async fn main() -> Result<()> {
             );
             return Ok(());
         }
-        Action::Start { no_dashboard } => {
+        Action::Start { no_dashboard, .. } => {
             secret::apply(&home)?;
+            if !no_dashboard {
+                println!(
+                    "Console: http://127.0.0.1:{}/ — owner key: anywheremcp admin-key",
+                    cfg.admin_port
+                );
+                open_console(cfg.admin_port);
+            }
             return server::serve(cfg, &home, admin, no_dashboard).await;
         }
         Action::AdminKey => {
