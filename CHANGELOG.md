@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Added `anywheremcp secret set NAME`: a hidden prompt stores the value in the
+  private `service.env` file (mode 0600 on Unix). The daemon applies that file
+  at startup, so foreground and Windows runs read it too.
+- The console sign-in and the README explain where the owner key comes from,
+  including the `admin.key` file alternative to the CLI command.
+
 ## 1.0.0
 
 - Added a persistent emergency lock to the console and CLI. Recovery leaves

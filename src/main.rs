@@ -13,6 +13,7 @@ mod mcp;
 mod oauth;
 mod policy;
 mod remote;
+mod secret;
 mod server;
 mod store;
 mod workflows;
@@ -74,6 +75,10 @@ enum Action {
     },
     /// Print the owner key to this terminal.
     AdminKey,
+    /// Store a host-side secret in the private env file. Input is hidden.
+    Secret {
+        name: String,
+    },
     /// Verify the local configuration without contacting any service.
     Doctor,
     /// Bridge a local MCP client to the daemon using AMCP_TOKEN.
@@ -247,7 +252,17 @@ async fn main() -> Result<()> {
         "Invalid owner key"
     );
     match cli.command {
+        Action::Secret { name } => {
+            let value = secret::prompt(&name)?;
+            secret::set(&home, &name, &value)?;
+            println!(
+                "Saved {name} to {}. Restart the gateway to apply.",
+                home.join("service.env").display()
+            );
+            return Ok(());
+        }
         Action::Start { no_dashboard } => {
+            secret::apply(&home)?;
             return server::serve(cfg, &home, admin, no_dashboard).await;
         }
         Action::AdminKey => {
@@ -255,6 +270,7 @@ async fn main() -> Result<()> {
             return Ok(());
         }
         Action::Doctor => {
+            secret::apply(&home)?;
             let count = harness::load(&home)?.len();
             channels::Channels::load()?;
             ai::Ai::load()?;

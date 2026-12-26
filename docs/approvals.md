@@ -35,6 +35,7 @@ requires re-enabling the channels after restarting.
 1. Create a dedicated bot using Telegram's BotFather. Start a private chat with it.
 2. Set `AMCP_TELEGRAM_TOKEN` to the bot token and `AMCP_TELEGRAM_OWNER` to
    your numeric Telegram user ID. Use the owner's ID, not the bot ID.
+   `anywheremcp secret set NAME` stores either value with a hidden prompt.
 3. Restart the gateway. In **Approvals → Approval channels**, turn on Telegram.
 4. Run the test below. If no message arrives, check **Activity** for a failed
    poll or notification. A bot with a webhook or another polling process cannot

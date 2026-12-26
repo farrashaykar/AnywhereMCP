@@ -111,5 +111,28 @@ connector={{kind="github", repository="example/project"}}
             )
 
 
+    def test_secret_file_feeds_startup(self):
+        self.h.stop()
+        value = "https://ntfy.example.org/private-topic"
+        proc = subprocess.run(
+            [
+                integration.BIN,
+                "--home",
+                str(self.h.home),
+                "secret",
+                "set",
+                "AMCP_NTFY_URL",
+            ],
+            input=value + "\n",
+            text=True,
+            capture_output=True,
+            check=True,
+        )
+        self.assertNotIn(value, proc.stdout)
+        self.assertIn("AMCP_NTFY_URL=", (self.h.home / "service.env").read_text())
+        self.h.start(self.env)
+        self.assertTrue(self.h.owner()["channels"]["ntfy"]["configured"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -43,7 +43,9 @@ systemctl --user status anywheremcp.service
 ```
 
 Put optional environment settings in `~/.anywheremcp/service.env` with
-mode 0600. Restart the service after changes. Use
+mode 0600, or run `anywheremcp secret set NAME` to store a value with a hidden
+prompt. A foreground `start` reads the same file, so the helper works without
+systemd. Restart the service after changes. Use
 `systemctl --user disable --now anywheremcp.service` to stop it.
 A user service may stop when you sign out, depending on host configuration.
 
