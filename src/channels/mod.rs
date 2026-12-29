@@ -138,7 +138,7 @@ fn validate_channel(name: &str, values: &BTreeMap<String, String>) -> Result<()>
             let url = required_value(values, "AMCP_NTFY_URL")?;
             crate::oauth::endpoint(url)?;
         }
-        _ => ensure!(false, "Unknown channel"),
+        _ => anyhow::bail!("Unknown channel"),
     }
     Ok(())
 }

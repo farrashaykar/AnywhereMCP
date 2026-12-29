@@ -49,7 +49,7 @@ pub async fn activate(app: &App) -> Result<Value> {
         count
     };
     app.reverse
-        .stop_active("stopped", Some("Emergency lock active".into()));
+        .mark_stopped(Some("Emergency lock active".into()));
     app.desktop.handle(&json!({"action":"stop"}), true).await?;
     Ok(json!({"locked":true,"revoked":revoked}))
 }

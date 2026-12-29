@@ -178,6 +178,10 @@ pub async fn connect(app: &App, args: Value) -> Result<Value> {
     let saved = app.reverse.config();
     let mut pairing = false;
     let config = if let Some(code) = requested_code {
+        ensure!(
+            code.len() == 64 && code.bytes().all(|byte| byte.is_ascii_hexdigit()),
+            "Enter the 64-character pairing code"
+        );
         let server = requested_server.context("Provide --server")?;
         let host = requested_host.context("Provide --host")?;
         parse_server_url(&server)?;

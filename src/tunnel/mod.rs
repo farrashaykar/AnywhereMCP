@@ -168,6 +168,13 @@ impl Tunnel {
         (receiver, generation)
     }
 
+    pub(crate) fn mark_stopped(&self, error: Option<String>) {
+        let mut state = lock(&self.state);
+        state.phase = "stopped".into();
+        state.error = error;
+        state.connected_at = None;
+    }
+
     pub(crate) fn stop_active(&self, phase: &str, error: Option<String>) -> u64 {
         let mut state = lock(&self.state);
         state.generation = state.generation.wrapping_add(1);
