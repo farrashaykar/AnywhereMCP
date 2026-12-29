@@ -45,7 +45,9 @@ Source-build compatibility vs binary packaging are kept separate
 ## Arriving in v2.1.0
 
 - Built-in self-hosted reverse tunnel (`tunnel serve` on your VPS +
-  `tunnel connect` from the gateway), no mandatory third party — #13 (T1).
+  `tunnel connect` from the gateway), no mandatory third party. Issue #13 (T1).
+  Implementation and usage are in [Built-in reverse tunnel](tunnel.md); the
+  Linux Checks job runs `tests/tunnel.py` against real TLS processes.
 
 ## Platform notes
 

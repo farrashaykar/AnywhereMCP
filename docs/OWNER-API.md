@@ -22,11 +22,11 @@ The migrated Svelte frontend keeps its existing argument shapes (`web/src`).
 
 | Group | Operations | Notes |
 | --- | --- | --- |
-| Snapshot | `state` | Owner snapshot: connections, policy, channels, workspace, endpoints, tunnels, concurrency, history, workflows, vault, desktop, jobs, ai, locked, version |
+| Snapshot | `state` | Owner snapshot: connections, policy, channels, workspace, endpoints, tunnels, reverse_tunnel, concurrency, history, workflows, vault, desktop, jobs, ai, locked, version |
 | Read-only | `logs`, `approvals` | Readable under emergency lock |
 | Access | `issue`, `revoke`, `policy`, `forget`, `approve`, `reject`, `note` | `issue {name, minutes?, no_lease?, readonly?, scope?}` returns `{token, id, expires}`; `policy` takes a complete Policy JSON (`paused` field implements pause/resume) and expires pending/approved requests; `note` creates a note or handoff |
 | Limits | `limits`, `release_slot` | `limits` with all-null fields returns status |
-| Tunnels | `tunnel` | Register a hostname or `off`; allowlist enforced |
+| Tunnels | `tunnel`, `tunnel_connect`, `tunnel_disconnect` | `tunnel` registers an existing hostname or `off`; `tunnel_connect {server?, host?, code?}` pairs or reconnects the built-in reverse tunnel; `tunnel_disconnect {forget?}` stops it. Added for v2.1.0 T1, additive to the v2.0.0 surface |
 | Channels | `channels` | `{}` returns status; otherwise configure |
 | Workflows | `workflows`, `workflow_save`, `workflow_run`, `workflow_delete`, `workflow_stop` | |
 | Connectors | `connector` | Vault update |

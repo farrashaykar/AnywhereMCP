@@ -392,9 +392,7 @@ pub fn server_tls(cert: &Path, key: &Path) -> Result<TlsAcceptor> {
     ensure!(!certs.is_empty(), "Certificate file has no certificates");
     let key = PrivateKeyDer::from_pem_file(key)
         .with_context(|| format!("Read private key {}", key.display()))?;
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
-    let config = rustls::ServerConfig::builder_with_provider(provider)
-        .with_safe_default_protocol_versions()?
+    let config = rustls::ServerConfig::builder()
         .with_no_client_auth()
         .with_single_cert(certs, key)?;
     Ok(TlsAcceptor::from(Arc::new(config)))
@@ -410,9 +408,7 @@ pub fn client_tls(extra_ca: Option<&Path>) -> Result<TlsConnector> {
             roots.add(cert.with_context(|| format!("Parse CA certificate {}", path.display()))?)?;
         }
     }
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
-    let config = rustls::ClientConfig::builder_with_provider(provider)
-        .with_safe_default_protocol_versions()?
+    let config = rustls::ClientConfig::builder()
         .with_root_certificates(roots)
         .with_no_client_auth();
     Ok(TlsConnector::from(Arc::new(config)))

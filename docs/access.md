@@ -74,6 +74,11 @@ hostname limit. Never use different hostnames as a tenant boundary.
 
 ## Bring a tunnel
 
+For a self-hosted reverse tunnel using your own VPS, see
+[Built-in reverse tunnel](tunnel.md). The relay accepts only the MCP paths and
+never forwards the owner API; the manual and third-party routes below remain
+supported.
+
 ![Two registered routes to the same workspace](tunnels.png)
 
 1. Use a dedicated hostname. Point your proxy at the loopback MCP listener
