@@ -3,6 +3,7 @@
 import json
 import os
 import shutil
+import ssl
 import subprocess
 import time
 import unittest
@@ -155,7 +156,11 @@ class ReverseTunnel(unittest.TestCase):
         self.server_home = h.root / "server-state"
         self.public_url = f"https://127.0.0.1:{self.port}/mcp"
         self.client = self.enterContext(
-            httpx.Client(verify=str(self.ca), trust_env=False, timeout=25)
+            httpx.Client(
+                verify=ssl.create_default_context(cafile=str(self.ca)),
+                trust_env=False,
+                timeout=25,
+            )
         )
         self.server, self.code = start_server(
             self.server_home, self.cert, self.key, self.port
@@ -212,7 +217,7 @@ class ReverseTunnel(unittest.TestCase):
             f"https://tunnel.example.org:{self.port}/mcp",
         )
         self.assertEqual(snapshot["reverse_tunnel"]["host"], "tunnel.example.org")
-        self.assertIn("tunnel.example.org", snapshot["tunnels"])
+        self.assertIn("https://tunnel.example.org/mcp", snapshot["tunnels"])
         state_file = h.home / "tunnel.toml"
         self.assertTrue(state_file.is_file())
         saved = state_file.read_text()
@@ -338,7 +343,7 @@ class ReverseTunnel(unittest.TestCase):
         self.assertFalse(forgotten["configured"])
         self.assertEqual(forgotten["state"], "unconfigured")
         self.assertFalse((h.home / "tunnel.toml").exists())
-        self.assertNotIn("tunnel.example.org", h.owner()["tunnels"])
+        self.assertNotIn("https://tunnel.example.org/mcp", h.owner()["tunnels"])
 
 
 if __name__ == "__main__":
