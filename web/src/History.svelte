@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { timestamp, type Snapshot } from './api'
+  import { runOutcomeLabel, runOutcomeTone, timestamp, type Snapshot } from './api'
   import Download from '@lucide/svelte/icons/download'
   let {
     history,
@@ -41,17 +41,6 @@
     link.click()
     setTimeout(() => URL.revokeObjectURL(link.href), 1000)
   }
-  function tone(outcome: string) {
-    if (outcome === 'ok') return 'approved'
-    if (['failed', 'denied', 'rejected'].includes(outcome)) return 'denied'
-    return 'pending'
-  }
-  function label(outcome: string) {
-    if (outcome === 'ok') return 'Accepted'
-    if (outcome === 'failed') return 'Failed'
-    if (outcome === 'running') return 'Running'
-    return outcome
-  }
 </script>
 
 <section class="activity-section">
@@ -76,7 +65,7 @@
         <article class="entry">
           <div class="entry-head">
             <strong>{run.tool}</strong>
-            <span class={['tag', tone(run.outcome)]}>{label(run.outcome)}</span>
+            <span class={['tag', runOutcomeTone(run.outcome)]}>{runOutcomeLabel(run.outcome)}</span>
             <span class="right mono">{run.ms === null ? '-' : run.ms + ' ms'}</span>
           </div>
           <div class="entry-meta">

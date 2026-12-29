@@ -151,17 +151,21 @@ fn merge(keyword: Vec<Value>, semantic: Vec<Value>) -> Vec<Value> {
     scored.into_iter().map(|(v, _)| v).collect()
 }
 
+fn resolve_mode(query: &str, args: &Value, default_mode: Mode) -> Result<Mode> {
+    if query.is_empty() {
+        return Ok(Mode::Keyword);
+    }
+    if let Some(value) = args.get("mode").filter(|v| !v.is_null()) {
+        return Ok(serde_json::from_value(value.clone())?);
+    }
+    Ok(default_mode)
+}
+
 pub async fn search(app: &App, args: &Value, kind: &str) -> Result<Value> {
     let query = args["query"].as_str().unwrap_or_default().trim();
     ensure!(query.len() <= 512, "Search query too long");
     let cfg = app.ai.settings(&*app.db.lock().await)?;
-    let mut mode = if query.is_empty() {
-        Mode::Keyword
-    } else if args.get("mode").is_some() {
-        serde_json::from_value(args["mode"].clone())?
-    } else {
-        cfg.mode
-    };
+    let mut mode = resolve_mode(query, args, cfg.mode)?;
     let mut warning = None;
     let mut items = Vec::new();
     if mode != Mode::Keyword {
@@ -216,5 +220,26 @@ mod tests {
         );
         assert_eq!(rows.len(), 3);
         assert_eq!(rows[0]["id"], 2);
+    }
+
+    #[test]
+    fn resolve_mode_handles_missing_null_and_explicit_modes() {
+        assert_eq!(
+            resolve_mode("", &json!({"mode": "semantic"}), Mode::Hybrid).unwrap(),
+            Mode::Keyword
+        );
+        assert_eq!(
+            resolve_mode("hello", &json!({}), Mode::Hybrid).unwrap(),
+            Mode::Hybrid
+        );
+        assert_eq!(
+            resolve_mode("hello", &json!({"mode": null}), Mode::Hybrid).unwrap(),
+            Mode::Hybrid
+        );
+        assert_eq!(
+            resolve_mode("hello", &json!({"mode": "semantic"}), Mode::Keyword).unwrap(),
+            Mode::Semantic
+        );
+        assert!(resolve_mode("hello", &json!({"mode": "invalid"}), Mode::Keyword).is_err());
     }
 }

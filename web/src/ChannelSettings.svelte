@@ -1,6 +1,6 @@
 <script lang="ts">
   import Lock from '@lucide/svelte/icons/lock'
-  import type { Channels, Channel } from './api'
+  import { CHANNEL_LABELS, type Channels, type Channel } from './api'
   let {
     channels,
     busy,
@@ -14,29 +14,29 @@
     {
       id: 'telegram',
       label: 'Telegram',
-      switchLabel: 'Telegram',
+      switchLabel: CHANNEL_LABELS.telegram,
       note: 'Private bot chat · Long polling',
       config: 'AMCP_TELEGRAM_TOKEN\nAMCP_TELEGRAM_OWNER',
     },
     {
       id: 'whatsapp',
       label: 'WhatsApp Business',
-      switchLabel: 'WhatsApp',
+      switchLabel: CHANNEL_LABELS.whatsapp,
       note: 'Signed webhook · Business Platform',
       config:
         'AMCP_WA_TOKEN\nAMCP_WA_PHONE_ID\nAMCP_WA_OWNER\nAMCP_WA_APP_SECRET\nAMCP_WA_VERIFY_TOKEN\nAMCP_WA_VERSION',
     },
     {
       id: 'webhook',
-      label: 'Signed webhook',
-      switchLabel: 'Signed webhook',
+      label: CHANNEL_LABELS.webhook,
+      switchLabel: CHANNEL_LABELS.webhook,
       note: 'Dedicated listener · Signed decisions',
       config: 'AMCP_WEBHOOK_URL\nAMCP_WEBHOOK_SECRET\nAMCP_WEBHOOK_PORT',
     },
     {
       id: 'ntfy',
-      label: 'ntfy',
-      switchLabel: 'ntfy',
+      label: CHANNEL_LABELS.ntfy,
+      switchLabel: CHANNEL_LABELS.ntfy,
       note: 'Notification only · Review locally',
       config: 'AMCP_NTFY_URL',
     },
