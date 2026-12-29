@@ -219,6 +219,7 @@ async fn operation(app: &App, op: &str, args: Value) -> Result<Value> {
                 app.channels.configure(&db, &args)
             }
         }
+        "channel_config" => app.channels.configure_console(app, &args).await,
         "checkpoints" | "preview" | "rollback" => crate::history::admin(app, op, &args).await,
         "workflows" | "workflow_save" | "workflow_run" | "workflow_delete" | "workflow_stop" => {
             crate::workflows::admin(app, op, args).await
@@ -304,6 +305,7 @@ pub async fn serve(cfg: Config, home: &FsPath, admin_key: String) -> Result<()> 
             cap_std::ambient_authority(),
         )?)),
         config: cfg,
+        home: home.to_path_buf(),
         channels: crate::channels::Channels::load()?,
         admin: admin_key,
         oauth: crate::oauth::Resource::load()?,

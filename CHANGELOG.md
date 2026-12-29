@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Add the built-in self-hosted reverse tunnel foundation for v2.1.0 (#13):
+  `anywheremcp tunnel serve` runs a TLS WebSocket relay on your VPS and
+  `anywheremcp tunnel connect` pairs the gateway with a one-time code, stores
+  the credential privately, reconnects automatically and forwards only MCP
+  paths. Add `reverse_tunnel` to the owner snapshot and `tunnel_connect` and
+  `tunnel_disconnect` owner operations. See `docs/tunnel.md` and
+  `tests/tunnel.py`.
+- Add console channel setup: `channel_config` writes known Telegram, WhatsApp,
+  webhook or ntfy variables to the private `service.env` without returning
+  secrets to the console, and the Approvals Channels tab now has inline forms
+  plus a clear action instead of requiring the CLI. Restart the gateway to
+  apply saved credentials. Add the phone approval quickstart, FAQ and the raw
+  25-check Windows live trial in `docs/evaluation/2026-12-29-live-windows.md`.
 - Harden gateway state I/O and HTTP boundaries (#14): `config.toml`,
   `admin.key`, `service.env`, `jobs.toml` and `desktop.toml` now use pinned
   capability-based reads and atomic 0600 writes that reject symlinks, inode

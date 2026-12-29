@@ -10,7 +10,7 @@
     history: Snapshot['history']
     events: Snapshot['events']
     busy: boolean
-    action: (op: string, args: unknown, success: string) => Promise<void>
+    action: (op: string, args: unknown, success: string) => Promise<unknown>
   } = $props()
   let filter = $state('')
   let runs = $derived(history.runs.filter((r) => !filter || filter === r.actor))

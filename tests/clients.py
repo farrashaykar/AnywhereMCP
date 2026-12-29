@@ -120,6 +120,16 @@ class Clients(unittest.TestCase):
             expect(tab.get_by_text("Enabled for new requests")).to_have_count(0)
             tab.get_by_text("Set up Telegram").click()
             expect(tab.get_by_text("AMCP_TELEGRAM_TOKEN", exact=False)).to_be_visible()
+            tab.get_by_label("Bot token", exact=False).fill("123456:console-token")
+            tab.get_by_label("Owner user ID", exact=False).fill("42")
+            tab.get_by_role("button", name="Save Telegram").click()
+            expect(tab.get_by_role("status")).to_contain_text(
+                "Saved to private service.env"
+            )
+            self.assertIn(
+                "AMCP_TELEGRAM_TOKEN", (h.home / "service.env").read_text()
+            )
+            self.assertNotIn("console-token", json.dumps(h.owner()))
             tab.get_by_text("Set up Telegram").click()
             out = os.getenv("AMCP_SHOTS")
             if out:

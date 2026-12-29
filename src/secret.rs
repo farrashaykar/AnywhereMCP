@@ -62,22 +62,43 @@ pub fn read(home: &Path) -> Result<Vec<(String, String)>> {
     Ok(entries)
 }
 
-pub fn set(home: &Path, name: &str, value: &str) -> Result<()> {
-    ensure!(valid_name(name), "Use a name like AMCP_TELEGRAM_TOKEN");
-    ensure!(
-        valid_value(value),
-        "Value must be a non-empty single line without NUL bytes"
-    );
-    let mut entries = read(home)?;
-    match entries.iter_mut().find(|(n, _)| n == name) {
-        Some(entry) => entry.1 = value.to_owned(),
-        None => entries.push((name.to_owned(), value.to_owned())),
-    }
+fn write_entries(home: &Path, entries: &[(String, String)]) -> Result<()> {
     let mut text = String::from("# Managed by anywheremcp secret set. Keep this file private.\n");
-    for (n, v) in &entries {
+    for (n, v) in entries {
         text.push_str(&format!("{n}={}\n", quote(v)));
     }
     config::write_private_atomic(home, FILE, text.as_bytes())
+}
+
+pub fn set_many(home: &Path, updates: &[(String, String)]) -> Result<()> {
+    for (name, value) in updates {
+        ensure!(valid_name(name), "Use a name like AMCP_TELEGRAM_TOKEN");
+        ensure!(
+            valid_value(value),
+            "Value must be a non-empty single line without NUL bytes"
+        );
+    }
+    let mut entries = read(home)?;
+    for (name, value) in updates {
+        match entries.iter_mut().find(|(n, _)| n == name) {
+            Some(entry) => entry.1 = value.clone(),
+            None => entries.push((name.clone(), value.clone())),
+        }
+    }
+    write_entries(home, &entries)
+}
+
+pub fn remove_many(home: &Path, names: &[&str]) -> Result<()> {
+    for name in names {
+        ensure!(valid_name(name), "Use a name like AMCP_TELEGRAM_TOKEN");
+    }
+    let mut entries = read(home)?;
+    entries.retain(|(name, _)| !names.iter().any(|removed| name == removed));
+    write_entries(home, &entries)
+}
+
+pub fn set(home: &Path, name: &str, value: &str) -> Result<()> {
+    set_many(home, &[(name.to_owned(), value.to_owned())])
 }
 
 pub fn apply(home: &Path) -> Result<()> {

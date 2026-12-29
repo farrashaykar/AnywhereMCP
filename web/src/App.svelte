@@ -254,8 +254,8 @@
     duration = p.lease_minutes
     issuing = true
   }
-  async function action(op: string, args: unknown, success: string) {
-    if (busy) return
+  async function action(op: string, args: unknown, success: string): Promise<boolean> {
+    if (busy) return false
     busy = true
     error = message = ''
     try {
@@ -267,8 +267,10 @@
       if (op === 'policy') base = JSON.stringify(draft)
       message = success
       await refresh()
+      return true
     } catch (e) {
       error = (e as Error).message
+      return false
     } finally {
       busy = false
     }
@@ -977,6 +979,8 @@
               channels={snapshot.channels}
               {busy}
               update={(channel, enabled) => action('channels', { channel, enabled }, '')}
+              save={(channel, args, success) =>
+                action('channel_config', { channel, ...args }, success)}
             />
           {/if}
           {#if page === 'Policies' && policyTab === 'rules'}

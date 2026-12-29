@@ -25,6 +25,7 @@ const OWNER_OPERATIONS: &[&str] = &[
     "desktop",
     "connector",
     "channels",
+    "channel_config",
     "checkpoints",
     "preview",
     "rollback",

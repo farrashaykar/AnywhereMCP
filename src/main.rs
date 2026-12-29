@@ -35,6 +35,7 @@ struct Gateway {
     db: Mutex<store::Store>,
     files: Arc<Mutex<Dir>>,
     config: Config,
+    home: PathBuf,
     admin: String,
     jobs: harness::Jobs,
     desktop: desktop::Desktop,

@@ -5,42 +5,126 @@
     channels,
     busy,
     update,
+    save,
   }: {
     channels: Channels
     busy: boolean
-    update: (channel: Channel, enabled: boolean) => Promise<void>
+    update: (channel: Channel, enabled: boolean) => Promise<unknown>
+    save: (
+      channel: Channel,
+      args: { values?: Record<string, string>; clear?: boolean },
+      success: string,
+    ) => Promise<boolean>
   } = $props()
-  const providers = [
+  type Field = { key: string; label: string; secret?: boolean; placeholder?: string }
+  const providers: {
+    id: Channel
+    label: string
+    switchLabel: string
+    note: string
+    fields: Field[]
+  }[] = [
     {
       id: 'telegram',
       label: 'Telegram',
       switchLabel: CHANNEL_LABELS.telegram,
       note: 'Private bot chat · Long polling',
-      config: 'AMCP_TELEGRAM_TOKEN\nAMCP_TELEGRAM_OWNER',
+      fields: [
+        {
+          key: 'AMCP_TELEGRAM_TOKEN',
+          label: 'Bot token',
+          secret: true,
+          placeholder: '123456:ABC',
+        },
+        {
+          key: 'AMCP_TELEGRAM_OWNER',
+          label: 'Owner user ID',
+          placeholder: 'Numeric Telegram user ID',
+        },
+      ],
     },
     {
       id: 'whatsapp',
       label: 'WhatsApp Business',
       switchLabel: CHANNEL_LABELS.whatsapp,
       note: 'Signed webhook · Business Platform',
-      config:
-        'AMCP_WA_TOKEN\nAMCP_WA_PHONE_ID\nAMCP_WA_OWNER\nAMCP_WA_APP_SECRET\nAMCP_WA_VERIFY_TOKEN\nAMCP_WA_VERSION',
+      fields: [
+        { key: 'AMCP_WA_TOKEN', label: 'Cloud API access token', secret: true },
+        { key: 'AMCP_WA_PHONE_ID', label: 'Phone number ID' },
+        { key: 'AMCP_WA_OWNER', label: 'Recipient WhatsApp ID' },
+        { key: 'AMCP_WA_APP_SECRET', label: 'Meta app secret', secret: true },
+        { key: 'AMCP_WA_VERIFY_TOKEN', label: 'Webhook verify token', secret: true },
+        { key: 'AMCP_WA_VERSION', label: 'Graph API version', placeholder: 'v23.0' },
+        { key: 'AMCP_WA_PORT', label: 'Webhook port', placeholder: '8933' },
+      ],
     },
     {
       id: 'webhook',
       label: CHANNEL_LABELS.webhook,
       switchLabel: CHANNEL_LABELS.webhook,
       note: 'Dedicated listener · Signed decisions',
-      config: 'AMCP_WEBHOOK_URL\nAMCP_WEBHOOK_SECRET\nAMCP_WEBHOOK_PORT',
+      fields: [
+        {
+          key: 'AMCP_WEBHOOK_URL',
+          label: 'HTTPS receiver URL',
+          placeholder: 'https://hooks.example.org/decision',
+        },
+        { key: 'AMCP_WEBHOOK_SECRET', label: 'Signing secret', secret: true },
+        { key: 'AMCP_WEBHOOK_PORT', label: 'Listener port', placeholder: '8934' },
+      ],
     },
     {
       id: 'ntfy',
       label: CHANNEL_LABELS.ntfy,
       switchLabel: CHANNEL_LABELS.ntfy,
       note: 'Notification only · Review locally',
-      config: 'AMCP_NTFY_URL',
+      fields: [
+        {
+          key: 'AMCP_NTFY_URL',
+          label: 'Private topic URL',
+          placeholder: 'https://ntfy.example.org/topic',
+        },
+      ],
     },
-  ] as const
+  ]
+  function blankDrafts() {
+    const drafts: Record<string, string> = {}
+    for (const provider of providers) {
+      for (const field of provider.fields) drafts[field.key] = ''
+    }
+    return drafts
+  }
+  let drafts = $state<Record<string, string>>(blankDrafts())
+  let saving = $state<Channel | null>(null)
+  async function submit(event: SubmitEvent, id: Channel) {
+    event.preventDefault()
+    const provider = providers.find((item) => item.id === id)
+    if (!provider) return
+    const values: Record<string, string> = {}
+    for (const field of provider.fields) {
+      const value = drafts[field.key] ?? ''
+      if (value !== '') values[field.key] = value
+    }
+    if (!Object.keys(values).length) return
+    saving = id
+    const ok = await save(
+      id,
+      { values },
+      'Saved to private service.env. Restart the gateway to apply.',
+    )
+    if (ok) {
+      for (const field of provider.fields) drafts[field.key] = ''
+    }
+    saving = null
+  }
+  async function clear(id: Channel) {
+    if (!confirm('Remove saved credentials for ' + CHANNEL_LABELS[id] + ' and disable it?')) {
+      return
+    }
+    saving = id
+    await save(id, { clear: true }, 'Channel configuration cleared. Restart the gateway to apply.')
+    saving = null
+  }
   function toggle(id: Channel) {
     if (!channels[id].enabled) {
       const disclosure = channels.share_paths
@@ -102,21 +186,38 @@
         <details>
           <summary>Set up {p.label}</summary>
           <p>
-            Set these environment variables on the host, restart the gateway and enable the channel
-            here.
+            Values are written to the private <code>service.env</code> file and never returned to
+            this console. Save here, restart the gateway, then enable the channel.
           </p>
-          <pre>{p.config}</pre>
-          {#if p.id === 'telegram'}
-            <small>
-              Use a dedicated bot and your numeric user ID. Send the bot a private message before
-              enabling it.
-            </small>
-          {:else if p.id === 'whatsapp'}
-            <small>
-              Forward only /webhooks/whatsapp to the dedicated listener on port 8933 by default.
-              Interactive messages require an active customer service window.
-            </small>
-          {/if}
+          <form class="channel-form" onsubmit={(event) => submit(event, p.id)}>
+            {#each p.fields as f}
+              <label>
+                {f.label}
+                <input
+                  type={f.secret ? 'password' : 'text'}
+                  autocomplete={f.secret ? 'new-password' : 'off'}
+                  placeholder={f.placeholder || ''}
+                  bind:value={drafts[f.key]}
+                />
+                <small><code>{f.key}</code></small>
+              </label>
+            {/each}
+            <div class="channel-actions">
+              <button class="primary" disabled={busy || saving === p.id}>
+                Save {p.label}
+              </button>
+              {#if channels[p.id].configured}
+                <button
+                  type="button"
+                  class="link danger"
+                  disabled={busy || saving === p.id}
+                  onclick={() => clear(p.id)}
+                >
+                  Clear saved
+                </button>
+              {/if}
+            </div>
+          </form>
         </details>
       </article>
     {/each}
@@ -185,8 +286,24 @@
     margin: 8px 0;
     font-size: 12px;
   }
-  .entry details pre {
-    margin: 8px 0;
+  .channel-form {
+    margin-top: 8px;
+  }
+  .channel-form label {
+    margin: 10px 0;
+  }
+  .channel-form input {
+    width: 100%;
+  }
+  .channel-form small {
+    margin-top: 3px;
+  }
+  .channel-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
   }
   .owner-chat {
     font-size: 12.5px;

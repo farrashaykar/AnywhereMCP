@@ -8,7 +8,7 @@
   }: {
     snapshot: Snapshot
     busy: boolean
-    action: (op: string, args: unknown, success: string) => Promise<void>
+    action: (op: string, args: unknown, success: string) => Promise<unknown>
   } = $props()
   let limits = $state(untrack(() => $state.snapshot(snapshot.concurrency.limits)))
   let shared = $derived(limits.agents > 1)

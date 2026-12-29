@@ -6,10 +6,10 @@ mod telegram;
 mod webhook;
 mod whatsapp;
 
-use crate::{App, config::digest, store::Store};
+use crate::{App, config::digest, secret, store::Store};
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
-use std::{env, time::Duration};
+use std::{collections::BTreeMap, env, time::Duration};
 use tokio::{net::TcpListener, sync::Notify, time::sleep};
 
 pub struct Channels {
@@ -25,6 +25,123 @@ pub struct Channels {
 }
 
 const NAMES: [&str; 4] = ["telegram", "whatsapp", "webhook", "ntfy"];
+
+const CONFIG_FIELDS: [(&str, &[&str]); 4] = [
+    ("telegram", &["AMCP_TELEGRAM_TOKEN", "AMCP_TELEGRAM_OWNER"]),
+    (
+        "whatsapp",
+        &[
+            "AMCP_WA_TOKEN",
+            "AMCP_WA_PHONE_ID",
+            "AMCP_WA_OWNER",
+            "AMCP_WA_APP_SECRET",
+            "AMCP_WA_VERIFY_TOKEN",
+            "AMCP_WA_VERSION",
+            "AMCP_WA_PORT",
+        ],
+    ),
+    (
+        "webhook",
+        &[
+            "AMCP_WEBHOOK_URL",
+            "AMCP_WEBHOOK_SECRET",
+            "AMCP_WEBHOOK_PORT",
+        ],
+    ),
+    ("ntfy", &["AMCP_NTFY_URL"]),
+];
+
+fn channel_fields(name: &str) -> Option<&'static [&'static str]> {
+    CONFIG_FIELDS
+        .iter()
+        .find(|(channel, _)| *channel == name)
+        .map(|(_, fields)| *fields)
+}
+
+fn required_value<'a>(values: &'a BTreeMap<String, String>, key: &str) -> Result<&'a str> {
+    values
+        .get(key)
+        .map(String::as_str)
+        .filter(|value| !value.trim().is_empty())
+        .with_context(|| format!("Set {key}"))
+}
+
+fn numeric_value(values: &BTreeMap<String, String>, key: &str) -> Result<String> {
+    let value = required_value(values, key)?;
+    ensure!(
+        value.len() <= 20 && value.bytes().all(|byte| byte.is_ascii_digit()),
+        "{key} must contain digits only"
+    );
+    Ok(value.to_owned())
+}
+
+fn validate_channel(name: &str, values: &BTreeMap<String, String>) -> Result<()> {
+    match name {
+        "telegram" => {
+            let token = required_value(values, "AMCP_TELEGRAM_TOKEN")?;
+            ensure!(
+                token.contains(':')
+                    && token
+                        .bytes()
+                        .all(|byte| byte.is_ascii_alphanumeric() || b":_-".contains(&byte)),
+                "Invalid Telegram token format"
+            );
+            let owner = numeric_value(values, "AMCP_TELEGRAM_OWNER")?.parse::<i64>()?;
+            ensure!(owner > 0, "Set a private Telegram user ID");
+        }
+        "whatsapp" => {
+            required_value(values, "AMCP_WA_TOKEN")?;
+            let version = required_value(values, "AMCP_WA_VERSION")?;
+            let major = version
+                .strip_prefix('v')
+                .and_then(|value| value.strip_suffix(".0"))
+                .and_then(|value| value.parse::<u16>().ok());
+            ensure!(
+                major.is_some(),
+                "AMCP_WA_VERSION must be a Graph version such as v23.0"
+            );
+            let verify = required_value(values, "AMCP_WA_VERIFY_TOKEN")?;
+            ensure!(
+                verify.len() >= 24,
+                "Choose a dedicated WhatsApp verify token of at least 24 characters"
+            );
+            if let Some(port) = values
+                .get("AMCP_WA_PORT")
+                .map(String::as_str)
+                .filter(|value| !value.is_empty())
+            {
+                let port = port.parse::<u16>()?;
+                ensure!(port > 0, "Set a nonzero WhatsApp webhook port");
+            }
+            numeric_value(values, "AMCP_WA_PHONE_ID")?;
+            numeric_value(values, "AMCP_WA_OWNER")?;
+            required_value(values, "AMCP_WA_APP_SECRET")?;
+        }
+        "webhook" => {
+            let url = required_value(values, "AMCP_WEBHOOK_URL")?;
+            crate::oauth::endpoint(url)?;
+            let signing = required_value(values, "AMCP_WEBHOOK_SECRET")?;
+            ensure!(
+                signing.len() >= 32,
+                "Set a webhook secret of at least 32 bytes"
+            );
+            if let Some(port) = values
+                .get("AMCP_WEBHOOK_PORT")
+                .map(String::as_str)
+                .filter(|value| !value.is_empty())
+            {
+                let port = port.parse::<u16>()?;
+                ensure!(port != 0, "Set a nonzero webhook listener port");
+            }
+        }
+        "ntfy" => {
+            let url = required_value(values, "AMCP_NTFY_URL")?;
+            crate::oauth::endpoint(url)?;
+        }
+        _ => ensure!(false, "Unknown channel"),
+    }
+    Ok(())
+}
 
 fn required(key: &str) -> Result<String> {
     env::var(key)
@@ -106,6 +223,73 @@ impl Channels {
         db.set_channel(name, binding.as_deref())?;
         self.wake();
         self.status(db)
+    }
+
+    pub async fn configure_console(&self, app: &App, args: &Value) -> Result<Value> {
+        let object = args.as_object().context("Expected channel configuration")?;
+        ensure!(
+            object
+                .keys()
+                .all(|key| matches!(key.as_str(), "channel" | "values" | "clear")),
+            "Unknown channel setting"
+        );
+        let name = object
+            .get("channel")
+            .and_then(Value::as_str)
+            .context("Missing channel name")?;
+        let fields = channel_fields(name).context("Unknown channel")?;
+        let clear = match object.get("clear") {
+            None | Some(Value::Null) => false,
+            Some(Value::Bool(value)) => *value,
+            Some(_) => anyhow::bail!("Expected clear to be a boolean"),
+        };
+        if clear {
+            ensure!(
+                object.len() == 2 && object.contains_key("channel"),
+                "Use clear on its own"
+            );
+            secret::remove_many(&app.home, fields)?;
+            let db = app.db.lock().await;
+            db.set_channel(name, None)?;
+            db.audit("Owner", &format!("channel_config {name}"), "cleared")?;
+            return Ok(json!({
+                "saved": true,
+                "cleared": true,
+                "restart_required": true,
+                "channels": self.status(&db)?,
+            }));
+        }
+        let values = object
+            .get("values")
+            .and_then(Value::as_object)
+            .context("Enter channel settings")?;
+        let mut updates = Vec::new();
+        for (key, raw) in values {
+            ensure!(
+                fields.contains(&key.as_str()),
+                "Unknown setting for this channel"
+            );
+            let value = raw
+                .as_str()
+                .with_context(|| format!("Expected a string for {key}"))?;
+            ensure!(!value.is_empty(), "{key} cannot be empty");
+            updates.push((key.clone(), value.to_owned()));
+        }
+        ensure!(!updates.is_empty(), "Enter at least one setting");
+        let mut merged: BTreeMap<String, String> = secret::read(&app.home)?.into_iter().collect();
+        for (key, value) in &updates {
+            merged.insert(key.clone(), value.clone());
+        }
+        validate_channel(name, &merged)?;
+        secret::set_many(&app.home, &updates)?;
+        let db = app.db.lock().await;
+        db.set_channel(name, None)?;
+        db.audit("Owner", &format!("channel_config {name}"), "saved")?;
+        Ok(json!({
+            "saved": true,
+            "restart_required": true,
+            "channels": self.status(&db)?,
+        }))
     }
 
     pub fn wake(&self) {

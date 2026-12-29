@@ -401,6 +401,43 @@ class Gateway(unittest.TestCase):
         self.start(dict(settings, AMCP_WA_OWNER="43"))
         self.assertFalse(self.owner()["channels"]["whatsapp"]["enabled"])
 
+    def test_channel_config_saved_privately(self):
+        token = "123456:bot-token"
+        result = self.owner(
+            "channel_config",
+            channel="telegram",
+            values={
+                "AMCP_TELEGRAM_TOKEN": token,
+                "AMCP_TELEGRAM_OWNER": "42",
+            },
+        )
+        self.assertTrue(result["saved"])
+        self.assertTrue(result["restart_required"])
+        saved = (self.home / "service.env").read_text()
+        self.assertIn("AMCP_TELEGRAM_TOKEN", saved)
+        self.assertNotIn(token, json.dumps(self.owner()))
+        if os.name == "posix":
+            self.assertEqual((self.home / "service.env").stat().st_mode & 0o777, 0o600)
+        for bad in [
+            {"channel": "telegram", "values": {"AMCP_TELEGRAM_TOKEN": "bad"}},
+            {"channel": "telegram", "values": {"PATH": "bad"}},
+            {"channel": "unknown", "values": {"AMCP_NTFY_URL": "https://x.test/t"}},
+            {"channel": "telegram", "values": {}},
+            {"channel": "telegram", "clear": True, "values": {"AMCP_TELEGRAM_OWNER": "1"}},
+        ]:
+            with self.assertRaises(httpx.HTTPStatusError):
+                self.owner("channel_config", **bad)
+        self.stop()
+        self.start()
+        flags = self.owner()["channels"]["telegram"]
+        self.assertTrue(flags["configured"])
+        self.assertFalse(flags["enabled"])
+        cleared = self.owner("channel_config", channel="telegram", clear=True)
+        self.assertTrue(cleared["cleared"])
+        self.stop()
+        self.start()
+        self.assertFalse(self.owner()["channels"]["telegram"]["configured"])
+
     def test_cli_and_dashboard_decide_at_once(self):
         token = self.issue()["token"]
         req = self.call(token, "read_file", path="readme.md")["structuredContent"]["id"]

@@ -194,7 +194,7 @@ Buka **Approvals** lalu tab **Channels** di konsol desktop, atau pakai CLI, untu
 
 ### Apakah konsol harus tetap terbuka untuk menyetujui dari HP?
 
-Tidak. Setelah kanal push diaktifkan, Telegram, WhatsApp Business Platform, webhook bertanda tangan, atau ntfy bisa mengirim permintaan Ask walaupun konsol desktop tertutup. Proses gateway harus tetap berjalan. Setujui atau tolak dari notifikasi untuk permintaan baca yang memenuhi syarat; tulis, edit memori, job, dan argumen tersembunyi tetap butuh tinjauan lokal. Keputusan pertama menang di semua kanal. Kanal bersifat opsional, mulai nonaktif, dan masih eksperimental; lihat [Kanal persetujuan](docs/approvals.md) untuk setup HP dua menit dan batas tiap provider.
+Tidak. Isi kredensial kanal langsung di konsol desktop pada **Approvals → Channels**, restart gateway sekali, lalu aktifkan kanalnya. Telegram, WhatsApp Business Platform, webhook bertanda tangan, atau ntfy bisa mengirim permintaan Ask walaupun konsol desktop tertutup. Proses gateway harus tetap berjalan. Setujui atau tolak dari notifikasi untuk permintaan baca yang memenuhi syarat; tulis, edit memori, job, dan argumen tersembunyi tetap butuh tinjauan lokal. Keputusan pertama menang di semua kanal. Kanal bersifat opsional, mulai nonaktif, dan masih eksperimental; lihat [Kanal persetujuan](docs/approvals.md) untuk setup HP dua menit dan batas tiap provider.
 
 ### Apakah perlu Tailscale atau Cloudflare untuk akses jarak jauh?
 

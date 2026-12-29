@@ -25,15 +25,15 @@ This uses Telegram because it needs no inbound port. The desktop console can
 stay closed; keep the gateway process running.
 
 1. Create a dedicated bot with BotFather, then get your numeric Telegram user
-   ID. Store both values on the gateway host:
-   ```sh
-   anywheremcp secret set AMCP_TELEGRAM_TOKEN
-   anywheremcp secret set AMCP_TELEGRAM_OWNER
-   ```
-   Restart the gateway. In the desktop app choose **Quit** from the tray and
-   open it again so the child process reloads `service.env`.
-2. In the desktop console open **Approvals → Channels** and enable Telegram,
-   or run `anywheremcp channels telegram on`. The channel starts off.
+   ID. In the desktop console open **Approvals → Channels**, expand
+   **Set up Telegram**, paste the bot token and owner user ID, and choose
+   **Save Telegram**. Values go into the private `service.env` file and are
+   never returned to the console. Restart the gateway: choose **Quit** from
+   the tray and open the app again, or restart the service. Headless users can
+   still run `anywheremcp secret set AMCP_TELEGRAM_TOKEN` and
+   `anywheremcp secret set AMCP_TELEGRAM_OWNER`.
+2. After restart, enable Telegram with the channel switch in **Approvals →
+   Channels**, or run `anywheremcp channels telegram on`. Channels start off.
 3. In **Policies** set `list_files` to **Ask**, or edit the JSON from
    `anywheremcp policy` and apply it with `anywheremcp policy FILE`.
 4. Issue a short read-only token and call `list_files`:

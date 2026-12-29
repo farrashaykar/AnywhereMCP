@@ -6,7 +6,7 @@
     busy,
   }: {
     snapshot: Snapshot
-    action: (op: string, args: unknown, success: string) => Promise<void>
+    action: (op: string, args: unknown, success: string) => Promise<unknown>
     busy: boolean
   } = $props()
   let tokens = $state<Record<string, string>>({})

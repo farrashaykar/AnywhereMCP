@@ -43,6 +43,7 @@ fn fixture(root: &Path, url: &str) -> Result<App> {
             mcp_port: 0,
             admin_port: 0,
         },
+        home: root.into(),
         files: Arc::new(Mutex::new(crate::Dir::open_ambient_dir(
             root,
             cap_std::ambient_authority(),
@@ -57,6 +58,7 @@ fn fixture(root: &Path, url: &str) -> Result<App> {
         stop: tokio::sync::watch::channel(()).0,
         slots: Semaphore::new(2),
         ai: crate::ai::Ai::load()?,
+        reverse: crate::tunnel::Tunnel::load(root)?,
     }))
 }
 
