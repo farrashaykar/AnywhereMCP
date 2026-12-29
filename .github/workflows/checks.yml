@@ -200,7 +200,7 @@ jobs:
           if [[ "$RUNNER_OS" == "Windows" ]]; then
             cp target/release/anywheremcp.exe "release-dir/AnywhereMCP-$version-windows-x86_64.exe"
           elif [[ "$RUNNER_OS" == "macOS" ]]; then
-            cp target/release/anywheremcp "release-dir/AnywhereMCP-$version-macos-arm64"
+            cp target/release/anywheremcp "release-dir/AnywhereMCP-$version-macos-$(uname -m)"
           else
             python packaging/linux.py release-dir
           fi
