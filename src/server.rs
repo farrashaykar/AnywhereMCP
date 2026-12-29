@@ -70,6 +70,13 @@ fn host(headers: &HeaderMap) -> &str {
         .unwrap_or_default()
 }
 
+fn closing(mut response: Response) -> Response {
+    response
+        .headers_mut()
+        .insert(header::CONNECTION, "close".parse().unwrap());
+    response
+}
+
 async fn metadata(State(app): State<App>, headers: HeaderMap) -> Response {
     if let Some(resource) = &app.oauth
         && resource.matches(host(&headers))
@@ -87,7 +94,7 @@ async fn metadata(State(app): State<App>, headers: HeaderMap) -> Response {
 
 async fn guard_mcp(State(app): State<App>, mut req: Request, next: Next) -> Response {
     let Ok(hosts) = app.db.lock().await.hosts(&app.config) else {
-        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+        return closing(StatusCode::SERVICE_UNAVAILABLE.into_response());
     };
     let headers = req.headers();
     let tunnel = tunnel_allowed(headers, &hosts);
@@ -97,7 +104,7 @@ async fn guard_mcp(State(app): State<App>, mut req: Request, next: Next) -> Resp
             .lock()
             .await
             .audit("Unknown", "mcp/request", "forbidden");
-        return StatusCode::FORBIDDEN.into_response();
+        return closing(StatusCode::FORBIDDEN.into_response());
     }
     let oauth = app
         .oauth
@@ -121,11 +128,13 @@ async fn guard_mcp(State(app): State<App>, mut req: Request, next: Next) -> Resp
         let challenge = oauth
             .map(|r| r.challenge())
             .unwrap_or_else(|| "Bearer".into());
-        return (
-            StatusCode::UNAUTHORIZED,
-            [(header::WWW_AUTHENTICATE, challenge)],
-        )
-            .into_response();
+        return closing(
+            (
+                StatusCode::UNAUTHORIZED,
+                [(header::WWW_AUTHENTICATE, challenge)],
+            )
+                .into_response(),
+        );
     }
     let Ok(_slot) = app.slots.try_acquire() else {
         let _ = app
@@ -133,7 +142,7 @@ async fn guard_mcp(State(app): State<App>, mut req: Request, next: Next) -> Resp
             .lock()
             .await
             .audit("Unknown", "mcp/request", "rate_limited");
-        return StatusCode::TOO_MANY_REQUESTS.into_response();
+        return closing(StatusCode::TOO_MANY_REQUESTS.into_response());
     };
     req.extensions_mut().insert(VerifiedToken(token));
     next.run(req).await
@@ -163,7 +172,7 @@ async fn guard_admin(State(app): State<App>, req: Request, next: Next) -> Respon
             .lock()
             .await
             .audit("Unknown", &format!("admin/{op}"), "forbidden");
-        return StatusCode::FORBIDDEN.into_response();
+        return closing(StatusCode::FORBIDDEN.into_response());
     }
     if !bool::from(app.admin.as_bytes().ct_eq(bearer(req.headers()).as_bytes())) {
         let _ = app
@@ -171,7 +180,7 @@ async fn guard_admin(State(app): State<App>, req: Request, next: Next) -> Respon
             .lock()
             .await
             .audit("Unknown", &format!("admin/{op}"), "unauthorized");
-        return StatusCode::UNAUTHORIZED.into_response();
+        return closing(StatusCode::UNAUTHORIZED.into_response());
     }
     next.run(req).await
 }
