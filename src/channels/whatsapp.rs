@@ -106,9 +106,9 @@ impl Business {
     }
 
     fn verified(&self, headers: &HeaderMap, body: &[u8]) -> bool {
-        let Some(sig) = headers
-            .get("x-hub-signature-256")
-            .and_then(|v| v.to_str().ok())
+        let Some(sig) = crate::server::single_header(headers, "x-hub-signature-256")
+            .ok()
+            .flatten()
             .and_then(|s| s.strip_prefix("sha256="))
             .and_then(|s| hex::decode(s).ok())
         else {

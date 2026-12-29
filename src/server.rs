@@ -1,9 +1,10 @@
 use crate::{App, Config, Dir, Gateway, Mutex, harness, mcp, store::Store};
 use anyhow::{Result, ensure};
 use axum::{
-    Json, Router,
-    extract::{DefaultBodyLimit, Path, State},
+    Extension, Json, Router,
+    extract::{DefaultBodyLimit, Path, Request, State},
     http::{HeaderMap, StatusCode, header},
+    middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::{get, post},
 };
@@ -12,31 +13,60 @@ use std::{path::Path as FsPath, sync::Arc};
 use subtle::ConstantTimeEq;
 use tokio::net::TcpListener;
 
+#[derive(Clone)]
+struct VerifiedToken(String);
+
+pub(crate) fn single_header(
+    headers: &HeaderMap,
+    name: impl header::AsHeaderName,
+) -> Result<Option<&str>, ()> {
+    let mut values = headers.get_all(name).iter();
+    let Some(first) = values.next() else {
+        return Ok(None);
+    };
+    if values.next().is_some() {
+        return Err(());
+    }
+    first.to_str().map(Some).map_err(|_| ())
+}
+
 fn bearer(headers: &HeaderMap) -> &str {
-    headers
-        .get(header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
+    single_header(headers, header::AUTHORIZATION)
+        .ok()
+        .flatten()
         .and_then(|s| s.strip_prefix("Bearer "))
         .unwrap_or("")
 }
 
 fn local(headers: &HeaderMap, port: u16) -> bool {
-    let host = headers
-        .get(header::HOST)
-        .and_then(|s| s.to_str().ok())
-        .unwrap_or("");
+    let Ok(Some(host)) = single_header(headers, header::HOST) else {
+        return false;
+    };
+    let Ok(origin) = single_header(headers, header::ORIGIN) else {
+        return false;
+    };
     [format!("127.0.0.1:{port}"), format!("localhost:{port}")]
         .iter()
         .any(|h| h == host)
-        && headers
-            .get(header::ORIGIN)
-            .is_none_or(|v| v == format!("http://{host}").as_str())
+        && origin.is_none_or(|v| v == format!("http://{host}").as_str())
+}
+
+fn tunnel_allowed(headers: &HeaderMap, hosts: &[String]) -> bool {
+    let Ok(Some(host)) = single_header(headers, header::HOST) else {
+        return false;
+    };
+    let Ok(origin) = single_header(headers, header::ORIGIN) else {
+        return false;
+    };
+    hosts
+        .iter()
+        .any(|h| host == h.as_str() && origin.is_none_or(|o| o == format!("https://{h}").as_str()))
 }
 
 fn host(headers: &HeaderMap) -> &str {
-    headers
-        .get(header::HOST)
-        .and_then(|v| v.to_str().ok())
+    single_header(headers, header::HOST)
+        .ok()
+        .flatten()
         .unwrap_or_default()
 }
 
@@ -55,21 +85,13 @@ async fn metadata(State(app): State<App>, headers: HeaderMap) -> Response {
     StatusCode::NOT_FOUND.into_response()
 }
 
-async fn endpoint(
-    State(app): State<App>,
-    headers: HeaderMap,
-    Json(request): Json<Value>,
-) -> Response {
+async fn guard_mcp(State(app): State<App>, mut req: Request, next: Next) -> Response {
     let Ok(hosts) = app.db.lock().await.hosts(&app.config) else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    let tunnel = hosts.iter().any(|h| {
-        headers.get(header::HOST).is_some_and(|v| v == h.as_str())
-            && headers
-                .get(header::ORIGIN)
-                .is_none_or(|o| o == format!("https://{h}").as_str())
-    });
-    if !tunnel && !local(&headers, app.config.mcp_port) {
+    let headers = req.headers();
+    let tunnel = tunnel_allowed(headers, &hosts);
+    if !tunnel && !local(headers, app.config.mcp_port) {
         let _ = app
             .db
             .lock()
@@ -80,12 +102,17 @@ async fn endpoint(
     let oauth = app
         .oauth
         .as_ref()
-        .filter(|r| tunnel && r.matches(host(&headers)));
-    let mut token = bearer(&headers);
-    if let Some(resource) = oauth {
-        token = resource.authenticate(token).await.unwrap_or_default();
-    }
-    if app.db.lock().await.authenticate(token).is_err() {
+        .filter(|r| tunnel && r.matches(host(headers)));
+    let token = if let Some(resource) = oauth {
+        resource
+            .authenticate(bearer(headers))
+            .await
+            .unwrap_or_default()
+            .to_owned()
+    } else {
+        bearer(headers).to_owned()
+    };
+    if app.db.lock().await.authenticate(&token).is_err() {
         let _ = app
             .db
             .lock()
@@ -108,19 +135,29 @@ async fn endpoint(
             .audit("Unknown", "mcp/request", "rate_limited");
         return StatusCode::TOO_MANY_REQUESTS.into_response();
     };
-    match mcp::rpc(&app, token, request).await {
+    req.extensions_mut().insert(VerifiedToken(token));
+    next.run(req).await
+}
+
+async fn endpoint(
+    State(app): State<App>,
+    Extension(VerifiedToken(token)): Extension<VerifiedToken>,
+    Json(request): Json<Value>,
+) -> Response {
+    match mcp::rpc(&app, &token, request).await {
         Some(v) => Json(v).into_response(),
         None => StatusCode::ACCEPTED.into_response(),
     }
 }
 
-async fn admin(
-    State(app): State<App>,
-    Path(op): Path<String>,
-    h: HeaderMap,
-    Json(args): Json<Value>,
-) -> Response {
-    if !local(&h, app.config.admin_port) {
+async fn guard_admin(State(app): State<App>, req: Request, next: Next) -> Response {
+    let op = req
+        .uri()
+        .path()
+        .strip_prefix("/api/")
+        .unwrap_or_default()
+        .to_owned();
+    if !local(req.headers(), app.config.admin_port) {
         let _ = app
             .db
             .lock()
@@ -128,7 +165,7 @@ async fn admin(
             .audit("Unknown", &format!("admin/{op}"), "forbidden");
         return StatusCode::FORBIDDEN.into_response();
     }
-    if !bool::from(app.admin.as_bytes().ct_eq(bearer(&h).as_bytes())) {
+    if !bool::from(app.admin.as_bytes().ct_eq(bearer(req.headers()).as_bytes())) {
         let _ = app
             .db
             .lock()
@@ -136,6 +173,14 @@ async fn admin(
             .audit("Unknown", &format!("admin/{op}"), "unauthorized");
         return StatusCode::UNAUTHORIZED.into_response();
     }
+    next.run(req).await
+}
+
+async fn admin(
+    State(app): State<App>,
+    Path(op): Path<String>,
+    Json(args): Json<Value>,
+) -> Response {
     let mut stop = app.stop.subscribe();
     let result = match op.as_str() {
         "kill_switch" => crate::emergency::activate(&app).await,
@@ -283,7 +328,9 @@ pub async fn serve(cfg: Config, home: &FsPath, admin_key: String) -> Result<()> 
     });
     app.channels.start(&app).await?;
     crate::workflows::start(&app);
-    let control = Router::new().route("/api/{op}", post(admin));
+    let control = Router::new()
+        .route("/api/{op}", post(admin))
+        .route_layer(middleware::from_fn_with_state(app.clone(), guard_admin));
     let secure = axum::middleware::map_response(async |mut res: Response| {
         let h = res.headers_mut();
         h.insert(header::CACHE_CONTROL, "no-store".parse().unwrap());
@@ -298,7 +345,11 @@ pub async fn serve(cfg: Config, home: &FsPath, admin_key: String) -> Result<()> 
     let gateway = Router::new()
         .route("/.well-known/oauth-protected-resource/mcp", get(metadata))
         .route("/.well-known/oauth-protected-resource", get(metadata))
-        .route("/mcp", post(endpoint))
+        .merge(
+            Router::new()
+                .route("/mcp", post(endpoint))
+                .route_layer(middleware::from_fn_with_state(app.clone(), guard_mcp)),
+        )
         .layer(secure)
         .layer(DefaultBodyLimit::max(262144))
         .with_state(app);
@@ -309,4 +360,59 @@ pub async fn serve(cfg: Config, home: &FsPath, admin_key: String) -> Result<()> 
         _=tokio::signal::ctrl_c()=>{}
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::http::HeaderValue;
+
+    #[test]
+    fn rejects_duplicate_host_origin_and_authorization_headers() {
+        let mut h = HeaderMap::new();
+        h.insert(header::HOST, HeaderValue::from_static("127.0.0.1:8932"));
+        h.insert(
+            header::ORIGIN,
+            HeaderValue::from_static("http://127.0.0.1:8932"),
+        );
+        assert!(local(&h, 8932));
+
+        let mut dup_origin = h.clone();
+        dup_origin.append(
+            header::ORIGIN,
+            HeaderValue::from_static("https://evil.test"),
+        );
+        assert!(!local(&dup_origin, 8932));
+
+        let mut dup_host = h.clone();
+        dup_host.append(header::HOST, HeaderValue::from_static("evil.test"));
+        assert!(!local(&dup_host, 8932));
+        assert_eq!(host(&dup_host), "");
+
+        let hosts = vec!["mcp.example.org".to_owned()];
+        let mut th = HeaderMap::new();
+        th.insert(header::HOST, HeaderValue::from_static("mcp.example.org"));
+        th.insert(
+            header::ORIGIN,
+            HeaderValue::from_static("https://mcp.example.org"),
+        );
+        assert!(tunnel_allowed(&th, &hosts));
+        th.append(
+            header::ORIGIN,
+            HeaderValue::from_static("https://evil.test"),
+        );
+        assert!(!tunnel_allowed(&th, &hosts));
+
+        let mut auth = HeaderMap::new();
+        auth.insert(
+            header::AUTHORIZATION,
+            HeaderValue::from_static("Bearer abc"),
+        );
+        assert_eq!(bearer(&auth), "abc");
+        auth.append(
+            header::AUTHORIZATION,
+            HeaderValue::from_static("Bearer def"),
+        );
+        assert_eq!(bearer(&auth), "");
+    }
 }

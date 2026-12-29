@@ -280,6 +280,23 @@ class Gateway(unittest.TestCase):
         self.assertTrue(self.call(token, "memory_save", body="no")["isError"])
         self.assertTrue(self.call(token, "list_files", path="../")["isError"])
         self.assertTrue(self.call(token, "list_files", fake="ignored?")["isError"])
+        # Boundary guards must reject bad Origin/Auth before parsing JSON bodies.
+        self.assertEqual(
+            self.client.post(
+                self.endpoint,
+                content=b"not-json",
+                headers={"Origin": "https://bad.example"},
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(
+                self.base + "/api/state",
+                content=b"not-json",
+                headers={"Authorization": "Bearer wrong"},
+            ).status_code,
+            401,
+        )
 
     def test_invalid_owner_key_fails_closed(self):
         key = self.home / "admin.key"
@@ -289,7 +306,17 @@ class Gateway(unittest.TestCase):
             key.write_text(value)
             with self.assertRaises(subprocess.CalledProcessError):
                 self.cli("admin-key")
-        key.unlink()
+        if os.name != "nt":
+            outside = self.root / "outside.key"
+            outside.write_text(original)
+            os.chmod(outside, 0o600)
+            key.unlink()
+            key.symlink_to(outside)
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.cli("admin-key")
+            key.unlink()
+        else:
+            key.unlink()
         with self.assertRaises(subprocess.CalledProcessError):
             self.cli("admin-key")
 

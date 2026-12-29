@@ -30,11 +30,10 @@ pub struct Job {
 pub type Jobs = BTreeMap<String, Job>;
 
 pub fn load(home: &Path) -> Result<Jobs> {
-    let path = home.join("jobs.toml");
-    if !path.try_exists()? {
+    let Some(raw) = crate::config::read_optional_private_file(home, "jobs.toml", false)? else {
         return Ok(Jobs::new());
-    }
-    let jobs: Jobs = toml::from_str(&std::fs::read_to_string(path)?)?;
+    };
+    let jobs: Jobs = toml::from_str(&raw)?;
     for (name, job) in &jobs {
         if let Some(container) = &job.container {
             container.validate(&job.args)?;

@@ -382,11 +382,7 @@ async fn main() -> Result<()> {
         }
         return Ok(());
     }
-    let admin = std::fs::read_to_string(home.join("admin.key"))?;
-    ensure!(
-        admin.len() == 64 && admin.bytes().all(|b| b.is_ascii_hexdigit()),
-        "Invalid owner key"
-    );
+    let admin = config::read_admin_key(&home)?;
     match cli.command {
         Action::Secret { name, .. } => {
             let value = secret::prompt(&name)?;
