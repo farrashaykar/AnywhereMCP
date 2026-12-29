@@ -370,6 +370,32 @@ fn tunnel_management(args: &[std::ffi::OsString]) -> bool {
     false
 }
 
+fn tunnel_arguments(args: &[std::ffi::OsString]) -> Vec<std::ffi::OsString> {
+    let mut out = Vec::with_capacity(args.len());
+    let mut index = 0;
+    let mut removed = false;
+    while index < args.len() {
+        let text = args[index].to_string_lossy();
+        if text.as_ref() == "--home" {
+            out.push(args[index].clone());
+            index += 1;
+            if let Some(value) = args.get(index) {
+                out.push(value.clone());
+                index += 1;
+            }
+            continue;
+        }
+        if !removed && text.as_ref() == "tunnel" {
+            removed = true;
+            index += 1;
+            continue;
+        }
+        out.push(args[index].clone());
+        index += 1;
+    }
+    out
+}
+
 async fn owner_call(home: &std::path::Path, op: &str, args: Value) -> Result<Value> {
     let cfg = Config::load(home)?;
     let admin = config::read_admin_key(home)?;
@@ -399,7 +425,7 @@ async fn main() -> Result<()> {
     }
     if tunnel_management(&args) {
         let cli = TunnelCli::parse_from(
-            std::iter::once(std::ffi::OsString::from("anywheremcp")).chain(args.iter().cloned()),
+            std::iter::once(std::ffi::OsString::from("anywheremcp")).chain(tunnel_arguments(&args)),
         );
         let home = cli.home.or_else(default_home).context("Pass --home")?;
         let result = match cli.command {
