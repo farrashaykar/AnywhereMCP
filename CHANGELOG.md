@@ -1,7 +1,23 @@
 # Changelog
 
-## Unreleased
+## 1.0.2 - 2026-12-30
 
+Security and installer patch for the 1.0.x line. It keeps the built-in browser
+console; the breaking v2.0.0 desktop-only work remains on main.
+
+- Harden gateway state I/O and HTTP boundaries (#14): `config.toml`,
+  `admin.key`, `service.env`, `jobs.toml` and `desktop.toml` use
+  capability-based reads and atomic 0600 writes that reject symlinks, inode
+  swaps and loose private modes; secrets reject newlines and NUL bytes;
+  duplicate `Host`, `Origin`, `Authorization` and signature headers fail
+  closed; MCP and owner API guards run before JSON body parsing.
+- Enforce single-entry checksum verification in all online installers (#15):
+  shell, PowerShell and npm refuse missing, malformed or duplicate manifest
+  entries; install smoke now runs on macOS too.
+- Fix console typing and labels (#16): approval cards show the real job name
+  and UTF-8 byte count, webhook and ntfy delivery labels are distinct,
+  interrupted runs show correctly, and memory search falls back when `mode`
+  is explicitly null.
 - Refresh the AnywhereMCP mark to Blue Current Portal Depth: a deep navy tile,
   cobalt outer gate, ice inner gate and neon lime token. The new mark replaces
   the web console brand, favicons, app icons, desktop icons and README logo.

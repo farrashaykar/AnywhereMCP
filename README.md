@@ -61,8 +61,8 @@ Every call carries an agent token. The gateway checks the token lease, the conne
 
 | Platform | Path | Notes |
 | --- | --- | --- |
-| Linux x86-64 | One-line installer, release bundle or npm | Live in `v1.0.1`. glibc 2.39 or newer, SHA-256 verified |
-| Windows x86-64, macOS (Apple Silicon and Intel), Linux ARM64 | npm, release binary or build from source | Release assets in `v1.0.1`; source builds tested in CI across five targets |
+| Linux x86-64 | One-line installer, release bundle or npm | Live in `v1.0.2`. glibc 2.39 or newer, SHA-256 verified |
+| Windows x86-64, macOS (Apple Silicon and Intel), Linux ARM64 | npm, release binary or build from source | Release assets in `v1.0.2`; source builds tested in CI across five targets |
 
 ### npm (any supported platform)
 

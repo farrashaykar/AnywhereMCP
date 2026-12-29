@@ -53,8 +53,8 @@ Setiap panggilan membawa token agen. Gateway memeriksa masa berlaku token, cakup
 
 | Platform | Jalur | Catatan |
 | --- | --- | --- |
-| Linux x86-64 | Installer satu baris, bundel rilis, atau npm | Live di `v1.0.1`. glibc 2.39 atau lebih baru, SHA-256 diverifikasi |
-| Windows x86-64, macOS (Apple Silicon dan Intel), Linux ARM64 | npm, binary rilis, atau build dari sumber | Aset rilis tersedia di `v1.0.1`; build sumber diuji di CI pada lima target |
+| Linux x86-64 | Installer satu baris, bundel rilis, atau npm | Live di `v1.0.2`. glibc 2.39 atau lebih baru, SHA-256 diverifikasi |
+| Windows x86-64, macOS (Apple Silicon dan Intel), Linux ARM64 | npm, binary rilis, atau build dari sumber | Aset rilis tersedia di `v1.0.2`; build sumber diuji di CI pada lima target |
 
 ### npm (semua platform yang didukung)
 

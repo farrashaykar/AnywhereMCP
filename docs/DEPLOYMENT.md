@@ -15,7 +15,7 @@ Source-build compatibility vs binary packaging are kept separate
 | systemd user service (NoNewPrivileges, UMask 0077, control-group kill) | Linux | current, always-on option | `packaging/anywheremcp.service` |
 | supervisor program (stopasgroup/killasgroup) | Linux/POSIX | current alternative to systemd | `packaging/supervisor.conf` |
 | Bundle builder | Linux x86-64 only | maintainer tool, not a user path | `packaging/linux.py` |
-| Release binaries | Windows x86-64, macOS Apple Silicon and Intel, Linux ARM64 | current; live in `v1.0.1` and listed in `AnywhereMCP-1.0.1-SHA256SUMS.txt` | GitHub Releases |
+| Release binaries | Windows x86-64, macOS Apple Silicon and Intel, Linux ARM64 | current; live in `v1.0.2` and listed in `AnywhereMCP-1.0.2-SHA256SUMS.txt` | GitHub Releases |
 | CI artifact exe (per commit) | Windows x86-64 | current; per-commit artifact in addition to the release exe | Checks workflow artifact `anywheremcp-windows-x86_64` |
 | Build from source | any platform | fallback; CI verifies five targets | `README.md`, `COMPATIBILITY.md` |
 | Installable web console (PWA manifest + service worker) | any browser | current; **superseded in v2.0.0 (D2)** by the desktop app | `web/public/manifest.webmanifest`, `web/public/sw.js` |
@@ -28,12 +28,12 @@ Source-build compatibility vs binary packaging are kept separate
   job isolation (`src/container.rs`, unix socket; Linux/macOS with Docker).
   Do not advertise a Docker deployment.
 
-## Release assets and npm (v1.0.1+)
+## Release assets and npm (v1.0.2+)
 
 | Path | Platform | Status | Where |
 | --- | --- | --- | --- |
-| npm installer wrapper (`npm i -g anywheremcp`) | Windows x86-64, macOS Apple Silicon/Intel, Linux x86-64/ARM64 with Node.js 18+ | live on npm as `anywheremcp@1.0.1`; downloads and SHA-256 verifies the matching release asset (#5, D5) | `npm/`, `.github/workflows/publish-npm.yml` |
-| One-line installer scripts for Windows, macOS and Linux ARM64 | Windows, macOS, Linux ARM64 | scripts resolve the latest release and verify SHA256; release assets exist from `v1.0.1` | `packaging/install-web.sh`, `packaging/install-web.ps1` |
+| npm installer wrapper (`npm i -g anywheremcp`) | Windows x86-64, macOS Apple Silicon/Intel, Linux x86-64/ARM64 with Node.js 18+ | live on npm as `anywheremcp@1.0.2`; downloads and SHA-256 verifies the matching release asset (#5, D5) | `npm/`, `.github/workflows/publish-npm.yml` |
+| One-line installer scripts for Windows, macOS and Linux ARM64 | Windows, macOS, Linux ARM64 | scripts resolve the latest release and verify SHA256; release assets exist from `v1.0.2` | `packaging/install-web.sh`, `packaging/install-web.ps1` |
 
 ## Arriving in v2.0.0 (approved 2026-12-26)
 
@@ -49,10 +49,10 @@ Source-build compatibility vs binary packaging are kept separate
 
 ## Platform notes
 
-- Current release: v1.0.1 publishes binaries for Linux x86-64 (offline
+- Current release: v1.0.2 publishes binaries for Linux x86-64 (offline
   bundle), Linux ARM64, macOS Apple Silicon, macOS Intel and Windows x86-64,
-  with `AnywhereMCP-1.0.1-SHA256SUMS.txt`, plus the npm wrapper
-  `anywheremcp@1.0.1`. Build from source when you need a custom build.
+  with `AnywhereMCP-1.0.2-SHA256SUMS.txt`, plus the npm wrapper
+  `anywheremcp@1.0.2`. Build from source when you need a custom build.
 - State directory: on Unix, `init` creates it as 0700 and writes
   `config.toml` and `admin.key` as 0600; startup tightens the directory and
   those files plus `service.env`. On Windows protect

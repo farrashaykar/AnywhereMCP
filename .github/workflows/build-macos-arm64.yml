@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version to build (without v), for example 1.0.1"
+        description: "Release version to build (without v), for example 1.0.2"
         required: true
-        default: "1.0.1"
+        default: "1.0.2"
 
 permissions:
   contents: read

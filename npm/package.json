@@ -1,6 +1,6 @@
 {
   "name": "anywheremcp",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Installer wrapper for AnywhereMCP, a lightweight self-hosted MCP gateway built in Rust. Downloads the verified release binary for your platform.",
   "license": "MIT",
   "repository": {
