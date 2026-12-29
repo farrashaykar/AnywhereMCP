@@ -19,6 +19,35 @@ operator can always reject it or inspect the complete arguments locally.
 | Other directory listings and file reads | Reject by default. Approve once if the path can be shown and sharing is enabled. | Approve once or reject |
 | Writes, shared memory, handoffs, jobs, virtual desktop and connectors | Reject only | Approve once or reject |
 
+## Approve from your phone in 2 minutes
+
+This uses Telegram because it needs no inbound port. The desktop console can
+stay closed; keep the gateway process running.
+
+1. Create a dedicated bot with BotFather, then get your numeric Telegram user
+   ID. Store both values on the gateway host:
+   ```sh
+   anywheremcp secret set AMCP_TELEGRAM_TOKEN
+   anywheremcp secret set AMCP_TELEGRAM_OWNER
+   ```
+   Restart the gateway. In the desktop app choose **Quit** from the tray and
+   open it again so the child process reloads `service.env`.
+2. In the desktop console open **Approvals → Channels** and enable Telegram,
+   or run `anywheremcp channels telegram on`. The channel starts off.
+3. In **Policies** set `list_files` to **Ask**, or edit the JSON from
+   `anywheremcp policy` and apply it with `anywheremcp policy FILE`.
+4. Issue a short read-only token and call `list_files`:
+   ```sh
+   anywheremcp issue phone-test --read-only --minutes 5 --tool list_files
+   ```
+   Send `list_files` with `{}` from the client. Telegram receives a card.
+   Tap **Approve once** or **Reject**. The first valid decision wins. Have the
+   agent call `approval_resume` with the request ID to read the result.
+5. Restore your preferred `list_files` rule and turn Telegram off when the
+   trial is done. The test proves delivery and decision without opening the
+   console. Nothing is approved from a model reply, and writes, memory edits
+   and jobs still require local review.
+
 By default the provider receives the numeric agent ID, tool name, time remaining
 at dispatch, a per-message button identifier and the destination needed to deliver
 the alert. The root listing shows a generic workspace label. Alerts omit agent

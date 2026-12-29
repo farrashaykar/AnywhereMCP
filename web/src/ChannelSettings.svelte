@@ -57,8 +57,10 @@
   <div class="channels-head">
     <h2>Approval channels</h2>
     <p>
-      Enabled channels receive the agent number, tool name and expiry. Eligible read requests may
-      include relative paths. Writes, memory edits and jobs stay locally reviewable.
+      Optional and off by default. Enabled channels push eligible requests to your phone while the
+      console is closed, then take the first decision. They receive the agent number, tool name and
+      expiry; eligible read requests may include relative paths. Writes, memory edits and jobs stay
+      locally reviewable. Adapters are experimental.
     </p>
   </div>
   <div class="ledger">

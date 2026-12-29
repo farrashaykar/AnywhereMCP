@@ -44,6 +44,15 @@ Asisten jarak jauh berguna sampai ia butuh akses ke checkout Anda. Memberi agen 
 - [Analisis pesaing](docs/COMPETITOR-ANALYSIS.md): perbandingan berbasis sumber resmi dengan Obot, Docker MCP Gateway, IBM ContextForge, Bifrost, dan Composio.
 - [Evaluasi](docs/EVALUATION.md): angka terukur yang terikat ke commit dan run CI, dengan JSON mentah di `docs/evaluation/`. Angka yang lemah tetap ada di tabel; perbaikannya masuk ke produk atau tes.
 
+## Diuji secara terbuka
+
+| Bukti | Yang dibuktikan | Sumber mentah |
+| --- | --- | --- |
+| Uji gateway langsung, Windows 10 (i3-7020U, RAM 7,9 GB), 2026-12-29 | 25/25 pemeriksaan lulus: pembuatan token, aturan bawaan Allow/Ask/Deny, persetujuan dan penolakan, pratinjau dan pemulihan tulis, perubahan kebijakan, pause dan resume, kill switch dan unlock, workspace tidak berubah | [Daftar periksa](docs/evaluation/2026-12-29-live-windows.md) |
+| Tes integrasi reverse tunnel | Relay TLS dan gateway nyata sebagai dua proses: pairing, panggilan tool publik, resume persetujuan, owner API 404, penolakan pemakaian ulang kode, sambung ulang setelah relay restart, kill switch, disconnect dan forget | `tests/tunnel.py` |
+| Suite evaluasi | Waktu mulai, latensi tool, konkurensi, dan memori yang terikat ke commit dan run CI; angka lemah tetap di tabel | [Evaluasi](docs/EVALUATION.md), JSON mentah di `docs/evaluation/` |
+| Daftar periksa keamanan | Owner API loopback, mode kunci privat, CSP dan navigasi, allowlist tray dan IPC, aturan spawn, batas tunnel | [SECURITY.md](SECURITY.md) |
+
 ## Bagaimana permintaan diputuskan
 
 <p align="center"><img src="docs/decision-flow.svg" alt="Diagram alur: klien AI mengirim panggilan tool dengan token Bearer, gateway memeriksa token dan kebijakan, lalu mengizinkan, meminta persetujuan pemilik, atau menolak panggilan" width="100%"></p>
@@ -180,6 +189,40 @@ Buka **Approvals** lalu tab **Channels** di konsol desktop, atau pakai CLI, untu
 | Baca tampilan laporan | [Aktifkan konektor](docs/integrations.md) untuk tampilan SQLite atau repositori. |
 | Kendalikan aplikasi uji | Jalankan [desktop virtual](docs/desktop.md) dan ambil kendali saat perlu. |
 | Perluas gateway | Pakai [Rust SDK](sdk/README.md) atau adapter tetap. |
+
+## FAQ
+
+### Apakah konsol harus tetap terbuka untuk menyetujui dari HP?
+
+Tidak. Setelah kanal push diaktifkan, Telegram, WhatsApp Business Platform, webhook bertanda tangan, atau ntfy bisa mengirim permintaan Ask walaupun konsol desktop tertutup. Proses gateway harus tetap berjalan. Setujui atau tolak dari notifikasi untuk permintaan baca yang memenuhi syarat; tulis, edit memori, job, dan argumen tersembunyi tetap butuh tinjauan lokal. Keputusan pertama menang di semua kanal. Kanal bersifat opsional, mulai nonaktif, dan masih eksperimental; lihat [Kanal persetujuan](docs/approvals.md) untuk setup HP dua menit dan batas tiap provider.
+
+### Apakah perlu Tailscale atau Cloudflare untuk akses jarak jauh?
+
+Tidak. Pemakaian loopback tidak butuh keduanya. Untuk klien jarak jauh, Anda bisa memakai proxy HTTPS sendiri, Tailscale Serve, atau Cloudflare Tunnel sekarang, atau reverse tunnel bawaan di VPS Anda ([panduan tunnel](docs/tunnel.md)). Proyek ini tidak mengoperasikan relay publik dan owner API tidak pernah di-tunnel.
+
+### Apakah perlu model lokal atau GPU?
+
+Tidak untuk pemakaian tool dan persetujuan biasa. Pencarian memori mode kata kunci berjalan tanpa model. Pencarian semantik atau hibrida butuh model embedding, dan chat butuh model chat terpisah; keduanya bisa lokal lewat Ollama atau endpoint kompatibel. Mesin kecil cukup untuk model embedding dan chat kecil, dan Anda bisa melewati model sama sekali. Lihat [Model dan memori](docs/models.md).
+
+### Apakah aman mengarahkan agen ke checkout utama saya?
+
+Mulai di VM sekali pakai atau user OS terpisah dengan workspace sekali pakai. Jaga direktori state tetap privat, pakai token berumur pendek dengan cakupan sempit, dan biarkan aturan tulis, job, serta desktop di Ask atau Deny sampai alurnya Anda percayai. [Batas keamanan](SECURITY.md) mencantumkan apa yang dilindungi gateway dan apa yang tetap tanggung jawab Anda.
+
+### Apakah agen bisa menyetujui permintaannya sendiri?
+
+Tidak. Hanya kunci pemilik atau kanal persetujuan yang aktif yang bisa memutuskan. Agen hanya bisa memanggil `approval_resume` setelah pemilik menyetujui, dan permintaan dipakai sekali. Mengubah kebijakan atau mencabut token akan meng-expire permintaan yang masih terbuka.
+
+### Di mana file dan kunci saya disimpan?
+
+Workspace tetap di checkout Anda. Konfigurasi, kunci pemilik, catatan SQLite, ledger, dan kredensial tunnel disimpan di direktori state privat (`~/.anywheremcp` secara bawaan) di luar workspace. Jangan menyalin `admin.key` atau token agen ke klien, catatan, atau prompt. Provider model jarak jauh opsional hanya menerima data yang Anda kirim; lihat [Keamanan](SECURITY.md).
+
+### Platform apa saja yang didukung sekarang?
+
+Rilis `v1.0.1` menyediakan gateway untuk Linux x86-64 dan ARM64, macOS Apple Silicon dan Intel, serta Windows x86-64, plus wrapper npm. Branch v2.0.0 menyertakan sumber konsol desktop Tauri dan mengikuti matriks CI 5 target; installer desktop bertanda tangan masih menjadi gerbang rilis. Lihat [Opsi deployment](docs/DEPLOYMENT.md) dan [Kompatibilitas](docs/COMPATIBILITY.md).
+
+### Di mana saya bisa melihat hasil tes nyata?
+
+Tabel [Diuji secara terbuka](#diuji-secara-terbuka) menautkan uji Windows 25 pemeriksaan mentah, tes integrasi reverse tunnel, suite evaluasi dengan JSON yang terikat commit, dan daftar periksa keamanan. Ulangi pemeriksaan lokal dengan perintah di [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Batas dan deployment
 

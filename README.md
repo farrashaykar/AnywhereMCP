@@ -50,6 +50,15 @@ Remote assistants are useful until they need your checkout. Giving a hosted agen
 - [Competitor analysis](docs/COMPETITOR-ANALYSIS.md): official-source comparison with Obot, Docker MCP Gateway, IBM ContextForge, Bifrost and Composio.
 - [Evaluation](docs/EVALUATION.md): measured numbers tied to commits and CI runs, with raw JSON under `docs/evaluation/`. Weak numbers stay in the table; the fix goes into the product or the test.
 
+## Tested in the open
+
+| Evidence | What it proves | Raw source |
+| --- | --- | --- |
+| Live gateway trial, Windows 10 (i3-7020U, 7.9 GB RAM), 2026-12-29 | 25/25 checks passed: token creation, default Allow/Ask/Deny rules, approval and rejection, write preview and restore, policy change, pause and resume, kill switch and unlock, workspace unchanged | [Checklist](docs/evaluation/2026-12-29-live-windows.md) |
+| Reverse tunnel integration test | Real TLS relay and gateway as two processes: pairing, public tool call, approval resume, owner API 404, pairing replay refusal, relay restart reconnect, kill switch cut, disconnect and forget | `tests/tunnel.py` |
+| Evaluation suite | Startup, tool latency, concurrency and memory tied to commits and CI runs; weak numbers stay in the table | [Evaluation](docs/EVALUATION.md), raw JSON in `docs/evaluation/` |
+| Security review checklist | Loopback owner API, private key modes, CSP and navigation, tray and IPC allowlists, spawn rules, tunnel boundaries | [SECURITY.md](SECURITY.md) |
+
 ## How a request is decided
 
 <p align="center">
@@ -190,6 +199,40 @@ Open **Approvals** and its **Channels** tab in the desktop console, or use the C
 | Read a reporting view | [Enable a connector](docs/integrations.md) for a SQLite view or a repository. |
 | Drive a test application | Start a [virtual desktop](docs/desktop.md) and take control when needed. |
 | Extend the gateway | Use the [Rust SDK](sdk/README.md) or a fixed adapter. |
+
+## FAQ
+
+### Do I have to keep the console open to approve from my phone?
+
+No. Once a push channel is configured, Telegram, WhatsApp Business Platform, a signed webhook or ntfy can deliver an Ask request while the desktop console is closed. The gateway process must stay running. Approve or reject from the notification for eligible reads; writes, memory edits, jobs and hidden arguments still need local review. The first decision wins across all channels. Channels are optional, start off and are experimental; see [Approval channels](docs/approvals.md) for the two-minute phone setup and the limits for each provider.
+
+### Do I need Tailscale or Cloudflare to reach the gateway remotely?
+
+No. Loopback use needs neither. For remote clients you can run your own HTTPS proxy, Tailscale Serve or Cloudflare Tunnel today, or use the self-hosted built-in reverse tunnel on your VPS ([tunnel guide](docs/tunnel.md)). The project operates no public relay and never tunnels the owner API.
+
+### Do I need a local model or a GPU?
+
+No for normal tool approval. Keyword memory search works without a model. Semantic or hybrid search needs an embedding model, and chat needs a separate chat model; both can stay local through Ollama or a compatible endpoint. Small machines work for small embedding and chat models, and you can skip models entirely. See [Models and memory](docs/models.md).
+
+### Is it safe to point an agent at my main checkout?
+
+Start in a disposable VM or a separate OS user with a disposable workspace. Keep the state directory private, use short-lived scoped tokens, and leave write, job and desktop rules at Ask or Deny until you trust the workflow. The [security boundaries](SECURITY.md) list what the gateway protects and what stays your responsibility.
+
+### Can an agent approve its own request?
+
+No. Only the owner key or an enabled approval channel can decide. An agent can call `approval_resume` only after the owner approves, and a request is consumed once. Changing the policy or revoking the token expires open requests.
+
+### Where are my files and keys stored?
+
+The workspace stays in your checkout. Configuration, the owner key, SQLite notes, ledgers and tunnel credentials live in the private state directory (`~/.anywheremcp` by default) outside the workspace. Never copy `admin.key` or agent tokens into a client, note or prompt. Optional remote model providers receive only what you send them; see [Security](SECURITY.md).
+
+### Which platforms are supported today?
+
+Release `v1.0.1` ships the gateway for Linux x86-64 and ARM64, macOS Apple Silicon and Intel, and Windows x86-64, plus the npm wrapper. The v2.0.0 branch ships the Tauri desktop console source and matches the 5-target CI matrix; signed desktop installers are the remaining release gate. See [Deployment options](docs/DEPLOYMENT.md) and [Compatibility](docs/COMPATIBILITY.md).
+
+### Where can I see real test results?
+
+The [Tested in the open](#tested-in-the-open) table links the raw 25-check Windows trial, the reverse tunnel integration test, the evaluation suite with commit-pinned JSON and the security checklist. Reproduce local checks with the commands in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Limits and deployment
 
