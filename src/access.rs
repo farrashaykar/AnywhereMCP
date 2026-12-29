@@ -163,6 +163,23 @@ impl Store {
     }
 }
 
+pub(crate) fn parse_host_name(host: &str) -> Result<String> {
+    let error = "Use a public DNS hostname such as tunnel.example.org";
+    let host = host.trim().to_ascii_lowercase();
+    ensure!(
+        host.contains('.')
+            && host.len() <= 253
+            && !host.ends_with(".localhost")
+            && host.split('.').all(|s| !s.is_empty()
+                && s.len() <= 63
+                && !s.starts_with('-')
+                && !s.ends_with('-')
+                && s.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')),
+        error
+    );
+    Ok(host)
+}
+
 fn parse_host(address: &str) -> Result<String> {
     let url = Url::parse(address).context("Enter a full HTTPS URL")?;
     let error = "Use https://host.example/mcp without a port, credentials, query or fragment";
@@ -179,18 +196,7 @@ fn parse_host(address: &str) -> Result<String> {
     let Some(Host::Domain(host)) = url.host() else {
         anyhow::bail!(error)
     };
-    ensure!(
-        host.contains('.')
-            && host.len() <= 253
-            && !host.ends_with(".localhost")
-            && host.split('.').all(|s| !s.is_empty()
-                && s.len() <= 63
-                && !s.starts_with('-')
-                && !s.ends_with('-')
-                && s.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')),
-        error
-    );
-    Ok(host.to_owned())
+    parse_host_name(host).map_err(|_| anyhow::anyhow!(error))
 }
 
 #[cfg(test)]

@@ -70,6 +70,7 @@ version = "1.0.1"
 dependencies = [
  "anyhow",
  "axum",
+ "base64 0.22.1",
  "cap-std",
  "clap",
  "hex",
@@ -78,14 +79,17 @@ dependencies = [
  "ring",
  "rusqlite",
  "rustix",
+ "rustls",
  "serde",
  "serde_json",
  "sha2",
  "subtle",
  "tempfile",
  "tokio",
+ "tokio-rustls",
  "toml",
  "url",
+ "webpki-roots",
 ]
 
 [[package]]

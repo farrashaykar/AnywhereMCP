@@ -16,6 +16,8 @@ const PRIVATE_FILES: &[&str] = &[
     "service.env",
     "jobs.toml",
     "desktop.toml",
+    "tunnel.toml",
+    "tunnel-server.json",
 ];
 
 #[derive(Serialize, Deserialize)]
@@ -131,6 +133,39 @@ pub fn write_private_atomic(home: &Path, name: &str, content: &[u8]) -> Result<(
         let _ = dir.remove_file(&tmp);
     }
     result
+}
+
+pub fn remove_private_file(home: &Path, name: &str) -> Result<()> {
+    let dir = open_state_dir(home)?;
+    match dir.symlink_metadata(name) {
+        Ok(meta) => {
+            ensure!(
+                !meta.file_type().is_symlink() && meta.is_file(),
+                "{name} must be a regular file"
+            );
+            dir.remove_file(name)?;
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e.into()),
+    }
+    Ok(())
+}
+
+pub fn create_state_dir(home: &Path) -> Result<()> {
+    if home.exists() {
+        open_state_dir(home)?;
+    } else {
+        let mut builder = fs::DirBuilder::new();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            builder.mode(0o700);
+        }
+        builder.recursive(true).create(home)?;
+    }
+    #[cfg(unix)]
+    private_mode(home, 0o700)?;
+    Ok(())
 }
 
 pub fn read_admin_key(home: &Path) -> Result<String> {

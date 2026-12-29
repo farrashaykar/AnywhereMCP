@@ -225,6 +225,8 @@ async fn operation(app: &App, op: &str, args: Value) -> Result<Value> {
         }
         "issue" => crate::access::issue(&mut *app.db.lock().await, &args, &app.jobs),
         "tunnel" => app.db.lock().await.tunnel(&app.config, args),
+        "tunnel_connect" => crate::tunnel::connect(app, args).await,
+        "tunnel_disconnect" => crate::tunnel::disconnect(app, args).await,
         "limits" => {
             let db = app.db.lock().await;
             if args
@@ -267,6 +269,7 @@ async fn operation(app: &App, op: &str, args: Value) -> Result<Value> {
                 v["desktop"] = json!(app.desktop.program());
                 v["jobs"] = json!(app.jobs);
                 v["ai"] = app.ai.status(&db)?;
+                v["reverse_tunnel"] = app.reverse.status();
                 v["locked"] = json!(db.locked()?);
                 v["version"] = json!(env!("CARGO_PKG_VERSION"));
                 Ok(v)
@@ -312,6 +315,7 @@ pub async fn serve(cfg: Config, home: &FsPath, admin_key: String) -> Result<()> 
         stop: tokio::sync::watch::channel(()).0,
         slots: tokio::sync::Semaphore::new(8),
         ai: crate::ai::Ai::load()?,
+        reverse: crate::tunnel::Tunnel::load(home)?,
     });
     app.ai.prune(&*app.db.lock().await)?;
     let retention = Arc::downgrade(&app);
@@ -328,6 +332,7 @@ pub async fn serve(cfg: Config, home: &FsPath, admin_key: String) -> Result<()> 
     });
     app.channels.start(&app).await?;
     crate::workflows::start(&app);
+    crate::tunnel::start(&app).await;
     let control = Router::new()
         .route("/api/{op}", post(admin))
         .route_layer(middleware::from_fn_with_state(app.clone(), guard_admin));

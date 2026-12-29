@@ -16,6 +16,7 @@ mod remote;
 mod secret;
 mod server;
 mod store;
+mod tunnel;
 mod workflows;
 mod workspace;
 
@@ -45,6 +46,7 @@ struct Gateway {
     sessions: limits::Sessions,
     ai: ai::Ai,
     channels: channels::Channels,
+    reverse: tunnel::Tunnel,
 }
 type App = Arc<Gateway>;
 
@@ -200,6 +202,50 @@ enum Action {
     },
 }
 
+#[derive(Parser)]
+struct TunnelCli {
+    /// Private state directory, outside the shared checkout.
+    #[arg(long, global = true, env = "AMCP_HOME")]
+    home: Option<PathBuf>,
+    #[command(subcommand)]
+    command: TunnelCommand,
+}
+
+#[derive(Subcommand)]
+enum TunnelCommand {
+    /// Serve the public TLS endpoint and WebSocket relay on a VPS.
+    Serve {
+        /// Public DNS hostname served by this tunnel.
+        #[arg(long)]
+        host: String,
+        /// PEM certificate chain.
+        #[arg(long)]
+        cert: PathBuf,
+        /// PEM private key.
+        #[arg(long)]
+        key: PathBuf,
+        /// Listening address. The public endpoint expects port 443 unless you publish another port.
+        #[arg(long, default_value = "0.0.0.0:443")]
+        bind: String,
+    },
+    /// Pair this gateway with a tunnel server, or reconnect using saved credentials.
+    Connect {
+        #[arg(long)]
+        server: Option<String>,
+        #[arg(long)]
+        host: Option<String>,
+        #[arg(long)]
+        code: Option<String>,
+    },
+    /// Stop the built-in tunnel connection.
+    Disconnect {
+        #[arg(long)]
+        forget: bool,
+    },
+    /// Print the built-in tunnel status.
+    Status,
+}
+
 const HELP: &str = "\
 Self-hosted MCP gateway for scoped access to development workspaces
 
@@ -225,6 +271,10 @@ Access:
   issue         Issue an agent token
   revoke        Revoke an agent token
   tunnel        Register an existing tunnel endpoint, or pass \"off\" to forget it
+    tunnel serve       Run the built-in TLS tunnel server on a VPS
+    tunnel connect     Pair or reconnect this gateway to the built-in tunnel
+    tunnel disconnect  Stop the built-in tunnel
+    tunnel status      Print the built-in tunnel status
   limits        Show or change shared access limits for all transports
   release-slot  Release an idle agent slot without revoking its token
   channels      List channels, or enable or disable one for new requests
@@ -286,6 +336,59 @@ fn confirm_init(home: &std::path::Path, workspace: &std::path::Path) -> Result<b
     Ok(matches!(line.trim(), "y" | "Y" | "yes"))
 }
 
+fn default_home() -> Option<PathBuf> {
+    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+        .map(|s| PathBuf::from(s).join(".anywheremcp"))
+}
+
+fn tunnel_management(args: &[std::ffi::OsString]) -> bool {
+    let mut index = 0;
+    while index < args.len() {
+        let text = args[index].to_string_lossy();
+        if text.as_ref() == "--home" {
+            index += 2;
+            continue;
+        }
+        if text.as_ref().starts_with("--home=") {
+            index += 1;
+            continue;
+        }
+        if text.as_ref() == "tunnel" {
+            return args.get(index + 1).is_some_and(|next| {
+                matches!(
+                    next.to_string_lossy().as_ref(),
+                    "serve" | "connect" | "disconnect" | "status"
+                )
+            });
+        }
+        if !text.as_ref().starts_with('-') {
+            return false;
+        }
+        index += 1;
+    }
+    false
+}
+
+async fn owner_call(home: &std::path::Path, op: &str, args: Value) -> Result<Value> {
+    let cfg = Config::load(home)?;
+    let admin = config::read_admin_key(home)?;
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_secs(30))
+        .build()?;
+    let reply = client
+        .post(format!("http://127.0.0.1:{}/api/{op}", cfg.admin_port))
+        .bearer_auth(&admin)
+        .json(&args)
+        .send()
+        .await?;
+    let ok = reply.status().is_success();
+    let text = reply.text().await?;
+    ensure!(ok, "{text}");
+    Ok(serde_json::from_str(&text)?)
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
@@ -293,14 +396,39 @@ async fn main() -> Result<()> {
         print!("{HELP}");
         return Ok(());
     }
+    if tunnel_management(&args) {
+        let cli = TunnelCli::parse_from(
+            std::iter::once(std::ffi::OsString::from("anywheremcp")).chain(args.iter().cloned()),
+        );
+        let home = cli.home.or_else(default_home).context("Pass --home")?;
+        let result = match cli.command {
+            TunnelCommand::Serve {
+                host,
+                cert,
+                key,
+                bind,
+            } => return tunnel::serve(host, bind, cert, key, home).await,
+            TunnelCommand::Connect { server, host, code } => {
+                owner_call(
+                    &home,
+                    "tunnel_connect",
+                    json!({"server":server,"host":host,"code":code}),
+                )
+                .await?
+            }
+            TunnelCommand::Disconnect { forget } => {
+                owner_call(&home, "tunnel_disconnect", json!({"forget":forget})).await?
+            }
+            TunnelCommand::Status => {
+                let state = owner_call(&home, "state", json!({})).await?;
+                state["reverse_tunnel"].clone()
+            }
+        };
+        println!("{}", serde_json::to_string_pretty(&result)?);
+        return Ok(());
+    }
     let cli = Cli::parse();
-    let home = cli
-        .home
-        .or_else(|| {
-            std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
-                .map(|s| PathBuf::from(s).join(".anywheremcp"))
-        })
-        .context("Pass --home")?;
+    let home = cli.home.or_else(default_home).context("Pass --home")?;
     if let Action::Init {
         workspace,
         mcp_port,

@@ -35,6 +35,8 @@ const OWNER_OPERATIONS: &[&str] = &[
     "workflow_stop",
     "issue",
     "tunnel",
+    "tunnel_connect",
+    "tunnel_disconnect",
     "limits",
     "release_slot",
     "chat",
