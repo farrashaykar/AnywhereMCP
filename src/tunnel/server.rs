@@ -191,6 +191,7 @@ async fn handle_http_connection(mut tls: ServerTls, shared: Arc<ServerShared>) -
             Ok(head) => head,
             Err(_) => {
                 let _ = send_error(&mut stream, 400, "Bad request").await;
+                let _ = stream.shutdown().await;
                 return Ok(());
             }
         };
@@ -205,6 +206,7 @@ async fn handle_http_connection(mut tls: ServerTls, shared: Arc<ServerShared>) -
             }
         };
         if !keep_alive {
+            let _ = stream.shutdown().await;
             return Ok(());
         }
     }
@@ -253,21 +255,6 @@ async fn process_http(
             return Ok(false);
         }
     };
-    let path_known = matches!(
-        head.target.as_str(),
-        "/mcp"
-            | "/.well-known/oauth-protected-resource/mcp"
-            | "/.well-known/oauth-protected-resource"
-    );
-    if !path_known {
-        send_error(stream, 404, "Not found").await?;
-        return Ok(false);
-    }
-    let expected_method = if head.target == "/mcp" { "POST" } else { "GET" };
-    if head.method != expected_method {
-        send_allow(stream, expected_method).await?;
-        return Ok(false);
-    }
     let body = if head.method == "POST" {
         if head.header("transfer-encoding")?.is_some() {
             send_error(stream, 400, "Transfer encoding is not supported").await?;
@@ -308,6 +295,21 @@ async fn process_http(
         }
         Vec::new()
     };
+    let path_known = matches!(
+        head.target.as_str(),
+        "/mcp"
+            | "/.well-known/oauth-protected-resource/mcp"
+            | "/.well-known/oauth-protected-resource"
+    );
+    if !path_known {
+        send_error(stream, 404, "Not found").await?;
+        return Ok(false);
+    }
+    let expected_method = if head.target == "/mcp" { "POST" } else { "GET" };
+    if head.method != expected_method {
+        send_allow(stream, expected_method).await?;
+        return Ok(false);
+    }
     let mut headers = BTreeMap::new();
     headers.insert("host".to_owned(), shared.host.clone());
     for name in [
