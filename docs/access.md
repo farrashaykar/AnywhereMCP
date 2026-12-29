@@ -132,6 +132,31 @@ restarts, so revoke affected tokens before repurposing a name. Read-only
 restrictions and Deny rules always apply. No lease removes the expiry time.
 It does not remove authentication, revocation or per-call review.
 
+## Preflight and revocation drill
+
+Before exposing a gateway or pointing an agent at a real checkout, run this
+drill on a disposable workspace or VM:
+
+1. Run `anywheremcp doctor`. Both listeners are hard-coded to loopback; keep the
+   owner API private and publish only `/mcp` through an approved HTTPS route.
+2. Issue a short, read-only, single-tool token:
+   ```sh
+   anywheremcp issue drill --read-only --minutes 5 --tool list_files
+   ```
+3. Call `list_files` and confirm it works. Then revoke the token:
+   ```sh
+   anywheremcp revoke <agent-id>
+   ```
+4. Call the same tool again. It must fail with an unauthorized error. Check
+   `anywheremcp logs` for the refusal.
+5. Confirm the emergency stop: `anywheremcp kill-switch` revokes every token,
+   pauses access, clears pending approvals and cuts the built-in tunnel.
+   `anywheremcp unlock` leaves access paused until `anywheremcp resume`.
+
+Do not enable write, job or desktop rules on a production checkout until this
+drill passes. Rotate any token or channel credential that may have been
+exposed, and review the [security boundaries](../SECURITY.md).
+
 ## Review writes and recover a file
 
 Select **Activity → Enable recovery** before the write. This stores the

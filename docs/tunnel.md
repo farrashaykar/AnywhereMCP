@@ -128,4 +128,5 @@ two processes on loopback: pairing, a public `list_files` call, a `read_file`
 approval and resume, an owner API 404 check, pairing-code replay refusal,
 relay restart and automatic reconnect, kill switch cut, unlock and reconnect,
 disconnect and forget. It runs in the Linux Checks job alongside the proxy
-test.
+test and passed in Checks run `52578078454` (verify ubuntu-latest, commit
+`dfc4a89`).

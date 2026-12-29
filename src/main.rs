@@ -569,7 +569,13 @@ async fn main() -> Result<()> {
             connectors::Vault::load()?;
             desktop::Desktop::load(&home)?;
             oauth::Resource::load()?;
-            println!("Workspace and configuration valid. Registered jobs: {count}");
+            println!(
+                "Workspace and configuration valid. Registered jobs: {count}\nLocal listeners: MCP http://127.0.0.1:{}/mcp, owner http://127.0.0.1:{}/api\nBoth listeners bind loopback only. Keep the owner API private; publish only /mcp through an approved HTTPS route.",
+                cfg.mcp_port, cfg.admin_port
+            );
+            if let Some(host) = &cfg.public_host {
+                println!("Configured public host allowlist entry: {host}");
+            }
             return Ok(());
         }
         _ => {}

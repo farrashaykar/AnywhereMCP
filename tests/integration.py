@@ -466,6 +466,12 @@ class Gateway(unittest.TestCase):
         reply = self.call(token, "approval_status", id=req)["structuredContent"]
         self.assertEqual(reply["status"], "approved" if winners[0] else "rejected")
 
+    def test_doctor_reports_loopback_listeners(self):
+        output = self.cli("doctor")
+        self.assertIn(f"http://127.0.0.1:{self.mcp_port}/mcp", output)
+        self.assertIn(f"http://127.0.0.1:{self.owner_port}/api", output)
+        self.assertIn("Both listeners bind loopback only", output)
+
     def test_lease_controls(self):
         timed = self.issue()
         self.assertGreater(timed["expires"], time.time())

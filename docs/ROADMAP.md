@@ -102,6 +102,8 @@ Today remote access needs Tailscale, Cloudflare Tunnel or an operator proxy. v2.
 
 Only the MCP listener is tunneled. The owner API stays on loopback. Agent Bearer auth, the hostname allowlist and TLS stay in place; pairing token replay protection, audit events and a kill switch cut are added. Third-party tunnels remain optional. The item gets its own security review, a two-process NAT simulation test, reconnect and kill-switch tests, and a tunnel overhead evaluation against a direct connection.
 
+Status on 2026-12-30: the tunnel foundation landed in `src/tunnel/`, `docs/tunnel.md` and `tests/tunnel.py`: `anywheremcp tunnel serve` runs the TLS WebSocket relay, `tunnel connect` pairs with a one-time code and stores `tunnel.toml` privately, reconnects with backoff, registers the hostname and forwards only MCP paths; the owner snapshot exposes `reverse_tunnel`, `tunnel_connect` and `tunnel_disconnect` are additive owner operations, pairing replay is refused, and kill switch cuts the connection. `tests/tunnel.py` passes in Checks run `52578078454` (Linux verify on `dfc4a89`) alongside 41 Rust unit tests. Still open for T1: desktop pairing form/QR, measured tunnel overhead against a direct connection, the separate security review and final sign-off in issue #13.
+
 Also planned for v2.1.0: the 24 hour self-host soak procedure and evaluation publication. The 350 minute CI soak completed on 2026-12-28 in run `52243092379` (see `docs/EVALUATION.md`).
 
 ## P0: Security and reliability

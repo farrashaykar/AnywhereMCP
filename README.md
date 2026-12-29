@@ -55,7 +55,8 @@ Remote assistants are useful until they need your checkout. Giving a hosted agen
 | Evidence | What it proves | Raw source |
 | --- | --- | --- |
 | Live gateway trial, Windows 10 (i3-7020U, 7.9 GB RAM), 2026-12-29 | 25/25 checks passed: token creation, default Allow/Ask/Deny rules, approval and rejection, write preview and restore, policy change, pause and resume, kill switch and unlock, workspace unchanged | [Checklist](docs/evaluation/2026-12-29-live-windows.md) |
-| Reverse tunnel integration test | Real TLS relay and gateway as two processes: pairing, public tool call, approval resume, owner API 404, pairing replay refusal, relay restart reconnect, kill switch cut, disconnect and forget | `tests/tunnel.py` |
+| Automated Checks run `52578078454` (Linux verify, `dfc4a89`) | 41 Rust unit tests, 20 integration tests and the new reverse tunnel test passed; the console channel test passed too. The tunnel test covers real TLS relay and gateway as two processes: pairing, public tool call, approval resume, owner API 404, pairing replay refusal, relay restart reconnect, kill switch cut, disconnect and forget | `tests/tunnel.py`, `tests/integration.py`, `tests/clients.py` |
+| Console channel setup | Telegram, WhatsApp, webhook and ntfy fields can be filled in **Approvals → Channels**; values go to private `service.env`, are never returned to the console, bad fields are rejected, and clear disables the channel. Covered by `test_channel_config_saved_privately` and the Playwright channel test in run `52578078454` | `tests/integration.py`, `tests/clients.py` |
 | Evaluation suite | Startup, tool latency, concurrency and memory tied to commits and CI runs; weak numbers stay in the table | [Evaluation](docs/EVALUATION.md), raw JSON in `docs/evaluation/` |
 | Security review checklist | Loopback owner API, private key modes, CSP and navigation, tray and IPC allowlists, spawn rules, tunnel boundaries | [SECURITY.md](SECURITY.md) |
 
@@ -216,7 +217,7 @@ No for normal tool approval. Keyword memory search works without a model. Semant
 
 ### Is it safe to point an agent at my main checkout?
 
-Start in a disposable VM or a separate OS user with a disposable workspace. Keep the state directory private, use short-lived scoped tokens, and leave write, job and desktop rules at Ask or Deny until you trust the workflow. The [security boundaries](SECURITY.md) list what the gateway protects and what stays your responsibility.
+Start in a disposable VM or a separate OS user with a disposable workspace. Run `anywheremcp doctor`, keep the owner API on loopback, publish only `/mcp`, and use short-lived scoped tokens. Prove revocation first: issue a read-only token, call a tool, run `anywheremcp revoke <id>`, then confirm the next call fails. Leave write, job and desktop rules at Ask or Deny until the drill passes. The [security boundaries](SECURITY.md) and [revocation drill](docs/access.md#preflight-and-revocation-drill) list what the gateway protects and what stays your responsibility.
 
 ### Can an agent approve its own request?
 

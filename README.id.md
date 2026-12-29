@@ -49,7 +49,8 @@ Asisten jarak jauh berguna sampai ia butuh akses ke checkout Anda. Memberi agen 
 | Bukti | Yang dibuktikan | Sumber mentah |
 | --- | --- | --- |
 | Uji gateway langsung, Windows 10 (i3-7020U, RAM 7,9 GB), 2026-12-29 | 25/25 pemeriksaan lulus: pembuatan token, aturan bawaan Allow/Ask/Deny, persetujuan dan penolakan, pratinjau dan pemulihan tulis, perubahan kebijakan, pause dan resume, kill switch dan unlock, workspace tidak berubah | [Daftar periksa](docs/evaluation/2026-12-29-live-windows.md) |
-| Tes integrasi reverse tunnel | Relay TLS dan gateway nyata sebagai dua proses: pairing, panggilan tool publik, resume persetujuan, owner API 404, penolakan pemakaian ulang kode, sambung ulang setelah relay restart, kill switch, disconnect dan forget | `tests/tunnel.py` |
+| Run Checks otomatis `52578078454` (verify Linux, `dfc4a89`) | 41 tes unit Rust, 20 tes integrasi, dan tes reverse tunnel baru lulus; tes kanal konsol juga lulus. Tes tunnel mencakup relay TLS dan gateway nyata sebagai dua proses: pairing, panggilan tool publik, resume persetujuan, owner API 404, penolakan pemakaian ulang kode, sambung ulang setelah relay restart, kill switch, disconnect dan forget | `tests/tunnel.py`, `tests/integration.py`, `tests/clients.py` |
+| Setup kanal di konsol | Field Telegram, WhatsApp, webhook, dan ntfy bisa diisi di **Approvals → Channels**; nilai masuk `service.env` privat, tidak pernah dikembalikan ke konsol, field salah ditolak, dan clear menonaktifkan kanal. Dicakup oleh `test_channel_config_saved_privately` dan tes kanal Playwright di run `52578078454` | `tests/integration.py`, `tests/clients.py` |
 | Suite evaluasi | Waktu mulai, latensi tool, konkurensi, dan memori yang terikat ke commit dan run CI; angka lemah tetap di tabel | [Evaluasi](docs/EVALUATION.md), JSON mentah di `docs/evaluation/` |
 | Daftar periksa keamanan | Owner API loopback, mode kunci privat, CSP dan navigasi, allowlist tray dan IPC, aturan spawn, batas tunnel | [SECURITY.md](SECURITY.md) |
 
@@ -206,7 +207,7 @@ Tidak untuk pemakaian tool dan persetujuan biasa. Pencarian memori mode kata kun
 
 ### Apakah aman mengarahkan agen ke checkout utama saya?
 
-Mulai di VM sekali pakai atau user OS terpisah dengan workspace sekali pakai. Jaga direktori state tetap privat, pakai token berumur pendek dengan cakupan sempit, dan biarkan aturan tulis, job, serta desktop di Ask atau Deny sampai alurnya Anda percayai. [Batas keamanan](SECURITY.md) mencantumkan apa yang dilindungi gateway dan apa yang tetap tanggung jawab Anda.
+Mulai di VM sekali pakai atau user OS terpisah dengan workspace sekali pakai. Jalankan `anywheremcp doctor`, biarkan owner API di loopback, publikasikan hanya `/mcp`, dan pakai token berumur pendek dengan cakupan sempit. Buktikan pencabutan dulu: terbitkan token read-only, panggil tool, jalankan `anywheremcp revoke <id>`, lalu pastikan panggilan berikutnya gagal. Biarkan aturan tulis, job, serta desktop di Ask atau Deny sampai drill lulus. [Batas keamanan](SECURITY.md) dan [drill pencabutan](docs/access.md#preflight-and-revocation-drill) mencantumkan apa yang dilindungi gateway dan apa yang tetap tanggung jawab Anda.
 
 ### Apakah agen bisa menyetujui permintaannya sendiri?
 
