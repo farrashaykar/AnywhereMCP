@@ -27,7 +27,7 @@ The migrated Svelte frontend keeps its existing argument shapes (`web/src`).
 | Access | `issue`, `revoke`, `policy`, `forget`, `approve`, `reject`, `note` | `issue {name, minutes?, no_lease?, readonly?, scope?}` returns `{token, id, expires}`; `policy` takes a complete Policy JSON (`paused` field implements pause/resume) and expires pending/approved requests; `note` creates a note or handoff |
 | Limits | `limits`, `release_slot` | `limits` with all-null fields returns status |
 | Tunnels | `tunnel`, `tunnel_connect`, `tunnel_disconnect` | `tunnel` registers an existing hostname or `off`; `tunnel_connect {server?, host?, code?}` pairs or reconnects the built-in reverse tunnel; `tunnel_disconnect {forget?}` stops it. Added for v2.1.0 T1, additive to the v2.0.0 surface |
-| Channels | `channels`, `channel_config` | `channels` with `{}` returns status; otherwise toggle/configure. `channel_config {channel, values}` stores known channel variables in the private `service.env`; `{channel, clear:true}` removes them and disables the channel. Restart the gateway to apply saved values |
+| Channels | `channels`, `channel_config`, `channel_test` | `channels` with `{}` returns status; otherwise toggle/configure. `channel_config {channel, values}` stores known channel variables in the private `service.env`; `{channel, clear:true}` removes them and disables the channel. Restart the gateway to apply saved values. `channel_test {channel}` sends a harmless test notification through an enabled, configured channel |
 | Workflows | `workflows`, `workflow_save`, `workflow_run`, `workflow_delete`, `workflow_stop` | |
 | Connectors | `connector` | Vault update |
 | File history | `checkpoints`, `preview`, `rollback` | |

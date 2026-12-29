@@ -981,6 +981,12 @@
               update={(channel, enabled) => action('channels', { channel, enabled }, '')}
               save={(channel, args, success) =>
                 action('channel_config', { channel, ...args }, success)}
+              test={(channel) =>
+                action(
+                  'channel_test',
+                  { channel },
+                  'Test notification sent. Check the receiving device.',
+                )}
             />
           {/if}
           {#if page === 'Policies' && policyTab === 'rules'}

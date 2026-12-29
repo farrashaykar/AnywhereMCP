@@ -292,6 +292,60 @@ impl Channels {
         }))
     }
 
+    pub async fn test(&self, app: &App, args: &Value) -> Result<Value> {
+        let object = args.as_object().context("Expected channel name")?;
+        ensure!(
+            object.len() == 1 && object.contains_key("channel"),
+            "Unknown channel setting"
+        );
+        let name = args["channel"].as_str().context("Missing channel name")?;
+        ensure!(NAMES.contains(&name), "Unknown channel");
+        ensure!(
+            self.binding(name).is_some(),
+            "Configure the channel and restart the gateway first"
+        );
+        ensure!(
+            app.db.lock().await.enabled(name)?,
+            "Enable the channel before testing it"
+        );
+        let message = "AnywhereMCP test notification. Approval buttons appear on real requests.";
+        let sent = match name {
+            "telegram" => {
+                self.telegram
+                    .as_ref()
+                    .unwrap()
+                    .reply(&self.client, message)
+                    .await
+            }
+            "whatsapp" => {
+                self.whatsapp
+                    .as_ref()
+                    .unwrap()
+                    .reply(&self.client, message)
+                    .await
+            }
+            "webhook" => self.webhook.as_ref().unwrap().test(&self.client).await,
+            "ntfy" => self
+                .client
+                .post(self.ntfy.as_ref().unwrap())
+                .body(message)
+                .send()
+                .await
+                .is_ok_and(|response| response.status().is_success()),
+            _ => unreachable!(),
+        };
+        app.db.lock().await.audit(
+            name,
+            "test_notification",
+            if sent { "sent" } else { "failed" },
+        )?;
+        ensure!(
+            sent,
+            "Test notification failed. Check the provider credentials and Activity."
+        );
+        Ok(json!({"sent": true}))
+    }
+
     pub fn wake(&self) {
         for event in &self.wake {
             event.notify_one();

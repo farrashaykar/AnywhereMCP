@@ -113,6 +113,7 @@ class Clients(unittest.TestCase):
             expect(switch).to_have_attribute("aria-checked", "false")
             switch.click()
             expect(switch).to_have_attribute("aria-checked", "true")
+            expect(tab.get_by_role("button", name="Send test notification")).to_be_visible()
             self.assertTrue(json.loads(h.cli("channels"))["whatsapp"]["enabled"])
             h.cli("channels", "whatsapp", "off")
             tab.get_by_role("button", name="Refresh").click()

@@ -48,6 +48,19 @@ impl Hook {
             hex::encode(hmac::sign(&self.key, b"binding").as_ref())
         )
     }
+    pub async fn test(&self, client: &reqwest::Client) -> bool {
+        let body = json!({"test": true, "message": "AnywhereMCP test notification"}).to_string();
+        let tag = hmac::sign(&self.key, format!("notify.{body}").as_bytes());
+        client
+            .post(&self.url)
+            .header("content-type", "application/json")
+            .header("x-amcp-signature", hex::encode(tag.as_ref()))
+            .body(body)
+            .send()
+            .await
+            .is_ok_and(|response| response.status().is_success())
+    }
+
     pub async fn send(&self, client: &reqwest::Client, d: &Delivery) -> Option<String> {
         let body =
             json!({"nonce":d.nonce,"card":d.card(),"can_approve":d.remote_allowed()}).to_string();

@@ -8,8 +8,9 @@ test suite uses local replicas of the provider endpoints.
 Channel credentials can be entered directly in the desktop console under
 **Approvals → Channels → Set up**. Values are written to the private
 `service.env` file and never returned to the console. Restart the gateway after
-saving, then enable the channel switch; the CLI `secret set` and environment
-variable paths below remain available for headless hosts.
+saving, enable the channel switch, then use **Send test notification** to check
+delivery. The CLI `secret set` and environment variable paths below remain
+available for headless hosts.
 
 ![The approval queue in a test workspace with a pending write diff and a registered job request](approvals.png)
 
@@ -40,6 +41,7 @@ stay closed; keep the gateway process running.
    `anywheremcp secret set AMCP_TELEGRAM_OWNER`.
 2. After restart, enable Telegram with the channel switch in **Approvals →
    Channels**, or run `anywheremcp channels telegram on`. Channels start off.
+   Use **Send test notification** to confirm the bot can reach your chat.
 3. In **Policies** set `list_files` to **Ask**, or edit the JSON from
    `anywheremcp policy` and apply it with `anywheremcp policy FILE`.
 4. Issue a short read-only token and call `list_files`:

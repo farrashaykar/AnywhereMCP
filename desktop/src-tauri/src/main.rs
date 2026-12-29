@@ -26,6 +26,7 @@ const OWNER_OPERATIONS: &[&str] = &[
     "connector",
     "channels",
     "channel_config",
+    "channel_test",
     "checkpoints",
     "preview",
     "rollback",

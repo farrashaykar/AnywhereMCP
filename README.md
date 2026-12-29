@@ -205,7 +205,7 @@ Open **Approvals** and its **Channels** tab in the desktop console, or use the C
 
 ### Do I have to keep the console open to approve from my phone?
 
-No. Fill the channel credentials directly in the desktop console under **Approvals → Channels**, restart the gateway once, and enable the channel. Telegram, WhatsApp Business Platform, a signed webhook or ntfy can then deliver an Ask request while the console is closed. The gateway process must stay running. Approve or reject from the notification for eligible reads; writes, memory edits, jobs and hidden arguments still need local review. The first decision wins across all channels. Channels are optional, start off and are experimental; see [Approval channels](docs/approvals.md) for the two-minute phone setup and the limits for each provider.
+No. Fill the channel credentials directly in the desktop console under **Approvals → Channels**, restart the gateway once, enable the channel and use **Send test notification**. Telegram, WhatsApp Business Platform, a signed webhook or ntfy can then deliver an Ask request while the console is closed. The gateway process must stay running. Approve or reject from the notification for eligible reads; writes, memory edits, jobs and hidden arguments still need local review. The first decision wins across all channels. Channels are optional, start off and are experimental; see [Approval channels](docs/approvals.md) for the two-minute phone setup and the limits for each provider.
 
 ### Do I need Tailscale or Cloudflare to reach the gateway remotely?
 

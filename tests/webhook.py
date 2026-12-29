@@ -7,6 +7,7 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from queue import Queue
 
+import httpx
 import integration
 
 
@@ -95,6 +96,29 @@ class Webhook(unittest.TestCase):
             )
         )
         self.assertNotIn(key, json.dumps(h.owner()))
+
+        with self.assertRaises(httpx.HTTPStatusError):
+            h.owner("channel_test", channel="telegram")
+        for channel, expected_path in [("webhook", "/notify"), ("ntfy", "/topic")]:
+            self.assertEqual(
+                h.owner("channel_test", channel=channel),
+                {"sent": True},
+            )
+            path, (body, signature_header) = inbox.get(timeout=5)
+            self.assertEqual(path, expected_path)
+            if channel == "webhook":
+                self.assertEqual(signature_header, signature(b"notify." + body))
+                self.assertEqual(json.loads(body)["test"], True)
+        events = h.owner()["events"]
+        for channel in ["webhook", "ntfy"]:
+            self.assertTrue(
+                any(
+                    e["actor"] == channel
+                    and e["operation"] == "test_notification"
+                    and e["outcome"] == "sent"
+                    for e in events
+                )
+            )
 
 
 if __name__ == "__main__":

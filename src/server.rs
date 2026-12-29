@@ -220,6 +220,7 @@ async fn operation(app: &App, op: &str, args: Value) -> Result<Value> {
             }
         }
         "channel_config" => app.channels.configure_console(app, &args).await,
+        "channel_test" => app.channels.test(app, &args).await,
         "checkpoints" | "preview" | "rollback" => crate::history::admin(app, op, &args).await,
         "workflows" | "workflow_save" | "workflow_run" | "workflow_delete" | "workflow_stop" => {
             crate::workflows::admin(app, op, args).await

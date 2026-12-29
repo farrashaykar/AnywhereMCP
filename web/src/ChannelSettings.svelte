@@ -6,6 +6,7 @@
     busy,
     update,
     save,
+    test,
   }: {
     channels: Channels
     busy: boolean
@@ -15,6 +16,7 @@
       args: { values?: Record<string, string>; clear?: boolean },
       success: string,
     ) => Promise<boolean>
+    test: (channel: Channel) => Promise<boolean>
   } = $props()
   type Field = { key: string; label: string; secret?: boolean; placeholder?: string }
   const providers: {
@@ -125,6 +127,11 @@
     await save(id, { clear: true }, 'Channel configuration cleared. Restart the gateway to apply.')
     saving = null
   }
+  async function sendTest(id: Channel) {
+    saving = id
+    await test(id)
+    saving = null
+  }
   function toggle(id: Channel) {
     if (!channels[id].enabled) {
       const disclosure = channels.share_paths
@@ -183,6 +190,18 @@
             · {channels[p.id].enabled ? 'Enabled for new requests' : 'Off'}
           {/if}
         </div>
+        {#if channels[p.id].enabled}
+          <div class="channel-test">
+            <button
+              type="button"
+              class="link"
+              disabled={busy || saving === p.id}
+              onclick={() => sendTest(p.id)}
+            >
+              Send test notification
+            </button>
+          </div>
+        {/if}
         <details>
           <summary>Set up {p.label}</summary>
           <p>
@@ -304,6 +323,9 @@
     align-items: center;
     gap: 8px;
     margin-top: 10px;
+  }
+  .channel-test {
+    margin-top: 6px;
   }
   .owner-chat {
     font-size: 12.5px;
