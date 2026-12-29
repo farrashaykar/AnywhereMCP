@@ -145,7 +145,10 @@ here before the beta.
   no-op alias, in `tests/integration.py` and `tests/desktop_ui.py`. The desktop
   startup and idle-RSS evaluation is published in run `52489166920` and
   `docs/evaluation/2026-12-29-5072c89/desktop.json` (startup p50 135.2 ms;
-  process-tree idle RSS p50 443,380 KiB). Still open before sign-off:
+  process-tree idle RSS p50 443,380 KiB). Merged PR #14 (`db38843`) adds
+  capability-based private state files, duplicate-header rejection and
+  pre-body MCP/owner API boundary guards; PR #15 adds strict single-entry
+  checksum verification across all installers. Still open before sign-off:
   open-window launch smoke on macOS, a real desktop tray test replacing the
   Python tray test, signed installers/bundles and the final signed review note
   with commit and date. Until all six areas pass, v2.0.0-beta.1 does not ship.

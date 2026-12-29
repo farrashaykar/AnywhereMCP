@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Harden gateway state I/O and HTTP boundaries (#14): `config.toml`,
+  `admin.key`, `service.env`, `jobs.toml` and `desktop.toml` now use pinned
+  capability-based reads and atomic 0600 writes that reject symlinks, inode
+  swaps and loose credential modes; secrets reject newlines and NUL bytes;
+  duplicate `Host`, `Origin`, `Authorization` and signature headers fail
+  closed; MCP and owner API auth/host/origin/rate guards run before JSON body
+  parsing.
+- Enforce single-entry checksum verification in all three online installers
+  (#15): shell, PowerShell and npm refuse missing, malformed or duplicate
+  manifest entries, and `install-smoke` now runs on macOS too.
+- Unify console domain types and approval helpers (#16): approval cards show
+  the real job name and UTF-8 byte count, channel delivery labels no longer
+  mislabel webhook/ntfy, interrupted runs show correctly, and memory search
+  falls back when `mode` is explicitly null.
 - Add the `desktop-evaluation` job and `desktop/evaluate.py`: three Xvfb trials
   of Tauri window startup and process-tree idle RSS, with raw JSON published in
   `docs/evaluation/2026-12-29-5072c89/desktop.json` and summarized in

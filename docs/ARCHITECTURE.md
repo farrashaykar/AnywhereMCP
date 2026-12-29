@@ -16,7 +16,8 @@ private directory outside the shared checkout.
 - **Owner listener** (`127.0.0.1:8932`): `/api/*` admin ops only,
   authenticated by the 64-hex owner key from `admin.key`. Loopback only. Every
   other path returns 404; the desktop app calls this API from Rust and never
-  exposes the key to the webview.
+  exposes the key to the webview. Host, Origin and bearer checks run before
+  the JSON body is parsed, and duplicate security headers are rejected.
 - **stdio bridge** (`anywheremcp stdio`): line-delimited JSON-RPC forwarded to
   the MCP listener with `AMCP_TOKEN`; the daemon must already run.
 - **Optional channel listeners**: decision webhook (`8934`) and WhatsApp
@@ -72,7 +73,9 @@ but never auto-executed; submitted calls use a scoped agent token.
 - The owner key and the state directory are the root of trust; OS permissions
   protect them (state directory 0700 and `config.toml`, `admin.key`,
   `service.env` 0600 on Unix at init and startup; NTFS ACLs on Windows are
-  the operator's job).
+  the operator's job). State files are read and written through a pinned
+  capability directory with regular-file checks, inode identity checks and
+  atomic 0600 writes; secret values reject newlines and NUL bytes.
 - Agents never receive the owner key; tokens are scoped, leased and revocable.
 - Provider credentials live in the host environment or `service.env`
   (`secret set`), never in the console, the database or the workspace. The
