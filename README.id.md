@@ -33,7 +33,7 @@
 <p align="center"><img src="docs/overview.png" alt="Ringkasan konsol AnywhereMCP dengan permintaan tulis yang menunggu, pratinjau diff, dan fakta gateway" width="100%"></p>
 
 > [!IMPORTANT]
-> Branch v2.0.0 menghapus konsol browser, PWA, dan tray Python. Gateway hanya menyajikan `/mcp` dan owner API loopback; konsol Svelte berjalan di aplikasi desktop pada `desktop/`. Paket npm dan rilis `v1.0.1` yang live masih berisi konsol browser lama sampai beta v2.0.0 dirilis.
+> Branch v2.0.0 menghapus konsol browser, PWA, dan tray Python. Gateway hanya menyajikan `/mcp` dan owner API loopback; konsol Svelte berjalan di aplikasi desktop pada `desktop/`. Paket npm dan rilis `v1.0.2` yang live masih berisi konsol browser lama sampai beta v2.0.0 dirilis.
 
 ## Kenapa AnywhereMCP
 
@@ -73,8 +73,8 @@ Setiap panggilan membawa token agen. Gateway memeriksa masa berlaku token, cakup
 
 | Platform | Jalur | Catatan |
 | --- | --- | --- |
-| Linux x86-64 | Installer satu baris, bundel rilis, atau npm | Live di `v1.0.1`. glibc 2.39 atau lebih baru, SHA-256 diverifikasi |
-| Windows x86-64, macOS (Apple Silicon dan Intel), Linux ARM64 | npm, binary rilis, atau build dari sumber | Aset rilis tersedia di `v1.0.1`; build sumber diuji di CI pada lima target |
+| Linux x86-64 | Installer satu baris, bundel rilis, atau npm | Live di `v1.0.2`. glibc 2.39 atau lebih baru, SHA-256 diverifikasi |
+| Windows x86-64, macOS (Apple Silicon dan Intel), Linux ARM64 | npm, binary rilis, atau build dari sumber | Aset rilis tersedia di `v1.0.2`; build sumber diuji di CI pada lima target |
 
 ### npm (semua platform yang didukung)
 
@@ -90,7 +90,7 @@ Wrapper `anywheremcp` (Node.js 18 atau lebih baru) mengunduh binary rilis terver
 curl -fsSL https://raw.githubusercontent.com/farrashaykar/AnywhereMCP/main/packaging/install-web.sh | sh
 ```
 
-Skrip mengunduh bundel rilis terbaru, memverifikasi SHA-256 terhadap manifes rilis, dan memasang `anywheremcp` ke `~/.local/bin`. Tambahkan direktori itu ke `PATH` jika belum ada. Tidak ada proses Node.js saat runtime. Rilis `v1.0.1` masih menanam konsol browser; build sumber v2.0.0 hanya menyajikan API MCP dan owner. Rollback dan setup systemd ada di [Instalasi Linux](docs/linux.md).
+Skrip mengunduh bundel rilis terbaru, memverifikasi SHA-256 terhadap manifes rilis, dan memasang `anywheremcp` ke `~/.local/bin`. Tambahkan direktori itu ke `PATH` jika belum ada. Tidak ada proses Node.js saat runtime. Rilis `v1.0.2` masih menanam konsol browser; build sumber v2.0.0 hanya menyajikan API MCP dan owner. Rollback dan setup systemd ada di [Instalasi Linux](docs/linux.md).
 
 Mau unduh manual? Ambil bundel dari [Releases](https://github.com/farrashaykar/AnywhereMCP/releases/latest), verifikasi manifes bertanda tangan dengan langkah di [Instalasi Linux](docs/linux.md), lalu jalankan `./install.sh` dari bundel yang sudah diekstrak.
 
@@ -219,7 +219,7 @@ Workspace tetap di checkout Anda. Konfigurasi, kunci pemilik, catatan SQLite, le
 
 ### Platform apa saja yang didukung sekarang?
 
-Rilis `v1.0.1` menyediakan gateway untuk Linux x86-64 dan ARM64, macOS Apple Silicon dan Intel, serta Windows x86-64, plus wrapper npm. Branch v2.0.0 menyertakan sumber konsol desktop Tauri dan mengikuti matriks CI 5 target; installer desktop bertanda tangan masih menjadi gerbang rilis. Lihat [Opsi deployment](docs/DEPLOYMENT.md) dan [Kompatibilitas](docs/COMPATIBILITY.md).
+Rilis `v1.0.2` menyediakan gateway untuk Linux x86-64 dan ARM64, macOS Apple Silicon dan Intel, serta Windows x86-64, plus wrapper npm. Branch v2.0.0 menyertakan sumber konsol desktop Tauri dan mengikuti matriks CI 5 target; installer desktop bertanda tangan masih menjadi gerbang rilis. Lihat [Opsi deployment](docs/DEPLOYMENT.md) dan [Kompatibilitas](docs/COMPATIBILITY.md).
 
 ### Di mana saya bisa melihat hasil tes nyata?
 

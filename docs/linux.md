@@ -1,7 +1,7 @@
 # Install on Linux x86-64
 
 The offline package requires glibc 2.39 or newer on x86-64 Linux. Release
-`v1.0.1` embeds the browser console; v2.0.0 removes it and serves only the MCP
+`v1.0.2` embeds the browser console; v2.0.0 removes it and serves only the MCP
 and loopback owner APIs. Model servers, Git, Docker and browser dependencies
 are separate optional programs. Compile from source on other platforms.
 

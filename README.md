@@ -39,7 +39,7 @@
 </p>
 
 > [!IMPORTANT]
-> The v2.0.0 branch removes the browser-served console, PWA and Python tray. The gateway serves only `/mcp` and the loopback owner API; the Svelte owner console runs inside the desktop app under `desktop/`. The live `v1.0.1` npm and release packages still include the older browser console until the v2.0.0 beta ships.
+> The v2.0.0 branch removes the browser-served console, PWA and Python tray. The gateway serves only `/mcp` and the loopback owner API; the Svelte owner console runs inside the desktop app under `desktop/`. The live `v1.0.2` npm and release packages still include the older browser console until the v2.0.0 beta ships.
 
 ## Why AnywhereMCP
 
@@ -81,8 +81,8 @@ Every call carries an agent token. The gateway checks the token lease, the conne
 
 | Platform | Path | Notes |
 | --- | --- | --- |
-| Linux x86-64 | One-line installer, release bundle or npm | Live in `v1.0.1`. glibc 2.39 or newer, SHA-256 verified |
-| Windows x86-64, macOS (Apple Silicon and Intel), Linux ARM64 | npm, release binary or build from source | Release assets in `v1.0.1`; source builds tested in CI across five targets |
+| Linux x86-64 | One-line installer, release bundle or npm | Live in `v1.0.2`. glibc 2.39 or newer, SHA-256 verified |
+| Windows x86-64, macOS (Apple Silicon and Intel), Linux ARM64 | npm, release binary or build from source | Release assets in `v1.0.2`; source builds tested in CI across five targets |
 
 ### npm (any supported platform)
 
@@ -98,7 +98,7 @@ The `anywheremcp` wrapper (Node.js 18 or newer) downloads the verified release b
 curl -fsSL https://raw.githubusercontent.com/farrashaykar/AnywhereMCP/main/packaging/install-web.sh | sh
 ```
 
-The script downloads the latest release bundle, verifies its SHA-256 against the release manifest and installs `anywheremcp` into `~/.local/bin`. Add that directory to `PATH` if needed. No Node.js process runs at runtime. Release `v1.0.1` still embeds the browser console; v2.0.0 source builds serve only the MCP and owner APIs. Rollback and systemd setup are in [Linux installation](docs/linux.md).
+The script downloads the latest release bundle, verifies its SHA-256 against the release manifest and installs `anywheremcp` into `~/.local/bin`. Add that directory to `PATH` if needed. No Node.js process runs at runtime. Release `v1.0.2` still embeds the browser console; v2.0.0 source builds serve only the MCP and owner APIs. Rollback and systemd setup are in [Linux installation](docs/linux.md).
 
 Prefer a manual download? Take the bundle from [Releases](https://github.com/farrashaykar/AnywhereMCP/releases/latest), verify the signed manifest with the steps in [Linux installation](docs/linux.md), then run `./install.sh` from the extracted bundle.
 
@@ -229,7 +229,7 @@ The workspace stays in your checkout. Configuration, the owner key, SQLite notes
 
 ### Which platforms are supported today?
 
-Release `v1.0.1` ships the gateway for Linux x86-64 and ARM64, macOS Apple Silicon and Intel, and Windows x86-64, plus the npm wrapper. The v2.0.0 branch ships the Tauri desktop console source and matches the 5-target CI matrix; signed desktop installers are the remaining release gate. See [Deployment options](docs/DEPLOYMENT.md) and [Compatibility](docs/COMPATIBILITY.md).
+Release `v1.0.2` ships the gateway for Linux x86-64 and ARM64, macOS Apple Silicon and Intel, and Windows x86-64, plus the npm wrapper. The v2.0.0 branch ships the Tauri desktop console source and matches the 5-target CI matrix; signed desktop installers are the remaining release gate. See [Deployment options](docs/DEPLOYMENT.md) and [Compatibility](docs/COMPATIBILITY.md).
 
 ### Where can I see real test results?
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Maintenance release v1.0.2 published on 2026-12-30 from the 1.0.x line with
+  #14, #15 and #16 backported and all five platform assets plus npm
+  `anywheremcp@1.0.2`. The browser console stays in 1.0.2; the breaking desktop
+  work below remains on main.
 - Add the built-in self-hosted reverse tunnel foundation for v2.1.0 (#13):
   `anywheremcp tunnel serve` runs a TLS WebSocket relay on your VPS and
   `anywheremcp tunnel connect` pairs the gateway with a one-time code, stores
