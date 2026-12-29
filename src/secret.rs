@@ -93,7 +93,7 @@ pub fn remove_many(home: &Path, names: &[&str]) -> Result<()> {
         ensure!(valid_name(name), "Use a name like AMCP_TELEGRAM_TOKEN");
     }
     let mut entries = read(home)?;
-    entries.retain(|(name, _)| !names.iter().any(|removed| name == removed));
+    entries.retain(|(name, _)| !names.iter().any(|removed| name.as_str() == *removed));
     write_entries(home, &entries)
 }
 

@@ -43,6 +43,9 @@ Never include real tokens, personal paths, browser profiles or a state dump.
 Anyone with access to the designated messaging account can make the decisions
 offered on its cards. Protect the account and device, use a dedicated bot
 or business number, and review the [disclosure and setup guide](docs/approvals.md).
+Channel credentials entered in the desktop console go over the loopback owner
+API, are written to the private `service.env` file, and are never returned in
+state snapshots. Apply saved values only after a gateway restart.
 A provider can retain notifications after their buttons expire. If a device or
 credential is lost, disable the affected channel, pause access, rotate provider
 credentials and revoke affected agent tokens. Inspect activity before resuming.

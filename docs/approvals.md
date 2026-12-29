@@ -5,6 +5,12 @@ at a messaging provider. For remote decisions, you can also enable Telegram,
 WhatsApp Business Platform or a signed webhook. These adapters are experimental. The
 test suite uses local replicas of the provider endpoints.
 
+Channel credentials can be entered directly in the desktop console under
+**Approvals → Channels → Set up**. Values are written to the private
+`service.env` file and never returned to the console. Restart the gateway after
+saving, then enable the channel switch; the CLI `secret set` and environment
+variable paths below remain available for headless hosts.
+
 ![The approval queue in a test workspace with a pending write diff and a registered job request](approvals.png)
 
 ## Who can decide
