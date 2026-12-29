@@ -155,17 +155,20 @@ class ReverseTunnel(unittest.TestCase):
         self.port = free_port()
         self.server_home = h.root / "server-state"
         self.public_url = f"https://127.0.0.1:{self.port}/mcp"
-        self.client = self.enterContext(
+        self.client = self.open_client()
+        self.server, self.code = start_server(
+            self.server_home, self.cert, self.key, self.port
+        )
+        self.addCleanup(stop_server, self.server)
+
+    def open_client(self):
+        return self.enterContext(
             httpx.Client(
                 verify=ssl.create_default_context(cafile=str(self.ca)),
                 trust_env=False,
                 timeout=25,
             )
         )
-        self.server, self.code = start_server(
-            self.server_home, self.cert, self.key, self.port
-        )
-        self.addCleanup(stop_server, self.server)
 
     def wait_state(self, gateway, state, timeout=15):
         deadline = time.time() + timeout
@@ -278,6 +281,7 @@ class ReverseTunnel(unittest.TestCase):
 
         # The relay remembers the paired client across restarts. The gateway
         # reconnects using its saved credential and a fresh pairing code is not needed.
+        self.client.close()
         stop_server(self.server)
         self.server = None
         deadline = time.time() + 8
@@ -290,6 +294,7 @@ class ReverseTunnel(unittest.TestCase):
             self.server_home, self.cert, self.key, self.port
         )
         self.addCleanup(stop_server, self.server)
+        self.client = self.open_client()
         self.assertNotEqual(new_code, self.code)
         self.wait_state(h, "connected", timeout=20)
         result = self.public_call(readonly, "list_files").raise_for_status().json()[
