@@ -170,6 +170,10 @@ pub(crate) fn parse_host_name(host: &str) -> Result<String> {
         host.contains('.')
             && host.len() <= 253
             && !host.ends_with(".localhost")
+            && host
+                .rsplit('.')
+                .next()
+                .is_some_and(|label| label.bytes().any(|byte| byte.is_ascii_alphabetic()))
             && host.split('.').all(|s| !s.is_empty()
                 && s.len() <= 63
                 && !s.starts_with('-')
