@@ -66,9 +66,9 @@ impl Hook {
 
 async fn receive(State(app): State<App>, headers: HeaderMap, body: Bytes) -> StatusCode {
     let hook = app.channels.webhook.as_ref().unwrap();
-    let sig = headers
-        .get("x-amcp-signature")
-        .and_then(|v| v.to_str().ok())
+    let sig = crate::server::single_header(&headers, "x-amcp-signature")
+        .ok()
+        .flatten()
         .and_then(|v| hex::decode(v).ok())
         .unwrap_or_default();
     if hmac::verify(&hook.key, &[b"decide.", body.as_ref()].concat(), &sig).is_err() {

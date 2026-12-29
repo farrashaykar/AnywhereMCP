@@ -96,11 +96,11 @@ pub fn validate(args: &Value) -> Result<()> {
 }
 impl Desktop {
     pub fn load(home: &Path) -> Result<Self> {
-        let path = home.join("desktop.toml");
-        if !path.try_exists()? {
+        let Some(raw) = crate::config::read_optional_private_file(home, "desktop.toml", false)?
+        else {
             return Ok(Self::default());
-        }
-        let definition: Definition = toml::from_str(&std::fs::read_to_string(path)?)?;
+        };
+        let definition: Definition = toml::from_str(&raw)?;
         for p in [&definition.worker, &definition.python, &definition.program] {
             ensure!(
                 p.is_absolute() && p.is_file(),

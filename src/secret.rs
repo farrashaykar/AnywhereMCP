@@ -1,8 +1,9 @@
 //! Host-side secrets live in a private env file, never in the console or database.
 //! The daemon applies it at startup; systemd also reads it via EnvironmentFile.
 
+use crate::config;
 use anyhow::{Context, Result, bail, ensure};
-use std::{fs, path::Path};
+use std::path::Path;
 
 const FILE: &str = "service.env";
 
@@ -12,6 +13,10 @@ fn valid_name(name: &str) -> bool {
         && name
             .bytes()
             .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
+}
+
+fn valid_value(value: &str) -> bool {
+    !value.is_empty() && !value.contains(['\n', '\r', '\0'])
 }
 
 fn quote(value: &str) -> String {
@@ -39,11 +44,9 @@ fn unquote(value: &str) -> Result<String> {
 }
 
 pub fn read(home: &Path) -> Result<Vec<(String, String)>> {
-    let path = home.join(FILE);
-    if !path.exists() {
+    let Some(text) = config::read_optional_private_file(home, FILE, true)? else {
         return Ok(Vec::new());
-    }
-    let text = fs::read_to_string(&path)?;
+    };
     let mut entries = Vec::new();
     for line in text.lines() {
         let line = line.trim();
@@ -52,14 +55,19 @@ pub fn read(home: &Path) -> Result<Vec<(String, String)>> {
         }
         let (name, value) = line.split_once('=').context("Malformed service.env line")?;
         ensure!(valid_name(name), "Malformed service.env name");
-        entries.push((name.to_owned(), unquote(value)?));
+        let value = unquote(value)?;
+        ensure!(valid_value(&value), "Invalid value in service.env");
+        entries.push((name.to_owned(), value));
     }
     Ok(entries)
 }
 
 pub fn set(home: &Path, name: &str, value: &str) -> Result<()> {
     ensure!(valid_name(name), "Use a name like AMCP_TELEGRAM_TOKEN");
-    ensure!(!value.is_empty(), "Empty value");
+    ensure!(
+        valid_value(value),
+        "Value must be a non-empty single line without NUL bytes"
+    );
     let mut entries = read(home)?;
     match entries.iter_mut().find(|(n, _)| n == name) {
         Some(entry) => entry.1 = value.to_owned(),
@@ -69,14 +77,7 @@ pub fn set(home: &Path, name: &str, value: &str) -> Result<()> {
     for (n, v) in &entries {
         text.push_str(&format!("{n}={}\n", quote(v)));
     }
-    let path = home.join(FILE);
-    fs::write(&path, text)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o600))?;
-    }
-    Ok(())
+    config::write_private_atomic(home, FILE, text.as_bytes())
 }
 
 pub fn apply(home: &Path) -> Result<()> {
@@ -92,7 +93,10 @@ pub fn prompt(name: &str) -> Result<String> {
     ensure!(valid_name(name), "Use a name like AMCP_TELEGRAM_TOKEN");
     eprint!("Value for {name} (input hidden): ");
     let value = read_hidden()?;
-    ensure!(!value.is_empty(), "Empty value");
+    ensure!(
+        valid_value(&value),
+        "Value must be a non-empty single line without NUL bytes"
+    );
     Ok(value)
 }
 
@@ -177,10 +181,57 @@ mod tests {
     #[test]
     fn skips_comments_and_blank_lines() {
         let dir = tempfile::tempdir().unwrap();
-        fs::write(dir.path().join(FILE), "# note\n\nAMCP_A=\"1\"\n").unwrap();
+        config::write_private_atomic(dir.path(), FILE, b"# note\n\nAMCP_A=\"1\"\n").unwrap();
         assert_eq!(
             read(dir.path()).unwrap(),
             vec![("AMCP_A".into(), "1".into())]
+        );
+    }
+
+    #[test]
+    fn rejects_newlines_and_nul_in_values() {
+        let dir = tempfile::tempdir().unwrap();
+        for bad in ["line1\nAMCP_EVIL=1", "line1\rline2", "has\0nul"] {
+            assert!(set(dir.path(), "AMCP_TEST_VALUE", bad).is_err());
+        }
+        assert!(!dir.path().join(FILE).exists());
+        config::write_private_atomic(dir.path(), FILE, b"AMCP_A=\"has\0nul\"\n").unwrap();
+        assert!(read(dir.path()).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn writes_private_file_and_rejects_loose_modes_and_symlinks() {
+        use std::fs;
+        use std::os::unix::fs::{PermissionsExt, symlink};
+        let dir = tempfile::tempdir().unwrap();
+        set(dir.path(), "AMCP_TEST_VALUE", "secret").unwrap();
+        let mode = fs::symlink_metadata(dir.path().join(FILE))
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777;
+        assert_eq!(mode, 0o600);
+        let names: Vec<_> = fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(names, vec![FILE]);
+
+        fs::set_permissions(dir.path().join(FILE), fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(read(dir.path()).is_err());
+
+        fs::remove_file(dir.path().join(FILE)).unwrap();
+        let outside = dir.path().join("outside.env");
+        fs::write(&outside, "AMCP_A=\"1\"\n").unwrap();
+        fs::set_permissions(&outside, fs::Permissions::from_mode(0o644)).unwrap();
+        symlink(&outside, dir.path().join(FILE)).unwrap();
+        assert!(read(dir.path()).is_err());
+        assert!(set(dir.path(), "AMCP_A", "2").is_err());
+        assert_eq!(fs::read_to_string(&outside).unwrap(), "AMCP_A=\"1\"\n");
+        assert_eq!(
+            fs::metadata(&outside).unwrap().permissions().mode() & 0o777,
+            0o644
         );
     }
 }
