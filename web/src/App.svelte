@@ -42,7 +42,20 @@
   import Sun from '@lucide/svelte/icons/sun'
   import X from '@lucide/svelte/icons/x'
   import Terminal from '@lucide/svelte/icons/terminal'
-  import { desktopStatus, isDesktop, request, timestamp, type Snapshot, type Policy } from './api'
+  import {
+    approvalPath,
+    approvalSummary,
+    channelLabel,
+    desktopStatus,
+    isDesktop,
+    request,
+    runOutcomeLabel,
+    runOutcomeTone,
+    timestamp,
+    toolDescription,
+    type Snapshot,
+    type Policy,
+  } from './api'
   const pages = [
     { label: 'Overview', icon: LayoutDashboard },
     { label: 'Connections', icon: Monitor },
@@ -71,19 +84,6 @@
     Activity: 'Up to 100 recent tool runs and events. Export contains no arguments or results.',
   }
   const ruleLevels = ['allow', 'ask', 'deny'] as const
-  const toolDescriptions: Record<string, string> = {
-    list_files: 'List up to 500 entries in one directory',
-    read_file: 'Read a text file up to 128 KiB',
-    write_file: 'Replace a file after a digest check',
-    git_summary: 'Read commits, diffs and branch status',
-    memory_save: 'Store a note or handoff in shared memory',
-    memory_search: 'Search notes by keyword or embeddings',
-    handoff_read: 'Read the latest handoff note',
-    run_task: 'Run a registered fixed-command job',
-    browser_snapshot: 'Snapshot the optional virtual desktop',
-    connector_call: 'Read a registered reporting view',
-    desktop: 'Control the optional virtual desktop',
-  }
   type ThemePref = 'system' | 'light' | 'dark'
   const themeOptions: { id: ThemePref; label: string }[] = [
     { id: 'light', label: 'Light' },
@@ -147,35 +147,12 @@
   function minutesLeft(t: number) {
     return `${Math.max(0, Math.ceil((t * 1000 - Date.now()) / 60000))} min left`
   }
-  function approvalPath(a: { args: Record<string, string>; tool: string }) {
-    return a.args.path || a.args.job || a.tool
-  }
-  function approvalSummary(a: { args: Record<string, string>; tool: string }) {
-    if (a.tool === 'write_file') {
-      const size = (a.args.content || '').length
-      return `Writes ${size} bytes to ${a.args.path || 'a workspace file'}.`
-    }
-    if (a.tool === 'read_file') return `Reads ${a.args.path || 'a workspace file'}.`
-    if (a.tool === 'list_files') return `Lists ${a.args.path || 'the workspace root'}.`
-    if (a.tool === 'git_summary') return 'Reads the latest commits and status.'
-    if (a.tool === 'run_task') return `Runs registered job ${a.args.job || 'task'}.`
-    if (a.tool === 'memory_save') return 'Saves a shared note or handoff.'
-    return `Requests ${a.tool}.`
-  }
-  function runLabel(outcome: string) {
-    if (outcome === 'ok') return 'Completed'
-    if (outcome === 'failed') return 'Failed'
-    return 'Running'
-  }
   function endpointHost(url: string) {
     try {
       return new URL(url).host
     } catch {
       return url
     }
-  }
-  function toolDescription(tool: string) {
-    return toolDescriptions[tool] || 'Uses the gateway policy and approval rules.'
   }
   function ruleLabel(rule: string) {
     return rule === 'allow' ? 'Allow' : rule === 'ask' ? 'Ask' : rule === 'deny' ? 'Deny' : rule
@@ -693,12 +670,12 @@
                         'state',
                         run.outcome === 'ok'
                           ? 'mint'
-                          : run.outcome === 'failed'
+                          : run.outcome === 'failed' || run.outcome === 'interrupted'
                             ? 'danger'
                             : 'muted',
                       ]}
                     >
-                      {#if run.outcome === 'ok'}<Check size={13} />{/if}{runLabel(run.outcome)}
+                      {#if run.outcome === 'ok'}<Check size={13} />{/if}{runOutcomeLabel(run.outcome)}
                     </span>
                     <span class="time">{timestamp(run.at)}</span>
                   </div>
@@ -941,7 +918,7 @@
                           {/if}
                         </div>
                       {/if}
-                      <ChangePreview owner={key} id={a.id} path={a.args.path} />
+                      <ChangePreview owner={key} id={a.id} path={a.args.path || ''} />
                       <details>
                         <summary>Request arguments</summary>
                         <pre>{JSON.stringify(a.args, null, 2)}</pre>
@@ -951,7 +928,7 @@
                     {/if}
                     {#each Object.entries(a.deliveries) as [channel, status]}
                       <small class={{ danger: status === 'failed' }}>
-                        {channel === 'telegram' ? 'Telegram' : 'WhatsApp'} · {status === 'sent'
+                        {channelLabel(channel)} · {status === 'sent'
                           ? 'Accepted by provider'
                           : status === 'failed'
                             ? 'Delivery failed. Review here.'
@@ -1240,16 +1217,7 @@
                 <article class="entry">
                   <div class="entry-head">
                     <code>{event.operation}</code>
-                    <span
-                      class={[
-                        'tag',
-                        event.outcome === 'ok'
-                          ? 'approved'
-                          : ['failed', 'denied', 'rejected'].includes(event.outcome)
-                            ? 'denied'
-                            : 'pending',
-                      ]}
-                    >
+                    <span class={['tag', runOutcomeTone(event.outcome)]}>
                       {event.outcome}
                     </span>
                     <span class="right mono">{timestamp(event.at)}</span>

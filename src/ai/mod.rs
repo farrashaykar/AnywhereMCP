@@ -34,7 +34,7 @@ struct Model {
     allow_remote: bool,
 }
 
-#[derive(Default, Clone, Copy, Serialize, Deserialize, PartialEq)]
+#[derive(Default, Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub enum Mode {
     #[default]

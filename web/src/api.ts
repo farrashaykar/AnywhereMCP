@@ -1,3 +1,36 @@
+export type ToolName =
+  | 'list_files'
+  | 'read_file'
+  | 'write_file'
+  | 'memory_search'
+  | 'memory_save'
+  | 'handoff_read'
+  | 'handoff_create'
+  | 'git_status'
+  | 'git_diff'
+  | 'run_task'
+  | 'browser_snapshot'
+  | 'connector_call'
+  | 'desktop'
+
+export type RunOutcome = 'ok' | 'failed' | 'interrupted' | 'running'
+
+export type ApprovalArgs = {
+  path?: string
+  content?: string
+  expected_sha256?: string
+  body?: string
+  query?: string
+  mode?: string
+  id?: string
+  name?: string
+  session?: string
+  action?: string
+  x?: string
+  y?: string
+  key?: string
+}
+
 export type Policy = {
   rules: Record<string, 'allow' | 'ask' | 'deny'>
   no_lease: boolean
@@ -7,6 +40,79 @@ export type Policy = {
   paused: boolean
 }
 export type Channel = 'telegram' | 'whatsapp' | 'webhook' | 'ntfy'
+
+export const CHANNEL_LABELS: Record<Channel, string> = {
+  telegram: 'Telegram',
+  whatsapp: 'WhatsApp',
+  webhook: 'Signed webhook',
+  ntfy: 'ntfy',
+}
+
+export const TOOL_DESCRIPTIONS: Record<ToolName, string> = {
+  list_files: 'List up to 500 entries in one directory',
+  read_file: 'Read a text file up to 128 KiB',
+  write_file: 'Replace a file after a digest check',
+  git_status: 'Show short Git status in a trusted checkout',
+  git_diff: 'Summarize unstaged Git changes by file',
+  memory_save: 'Store a note in shared memory',
+  memory_search: 'Search notes by keyword or embeddings',
+  handoff_create: 'Leave a task summary for another client',
+  handoff_read: 'Read task summaries from shared memory',
+  run_task: 'Run a registered fixed-command job',
+  browser_snapshot: 'Inspect a page using a registered browser job',
+  connector_call: 'Run a registered connector',
+  desktop: 'Control the optional virtual desktop',
+}
+
+export const RUN_OUTCOME_LABELS: Record<RunOutcome, string> = {
+  ok: 'Completed',
+  failed: 'Failed',
+  interrupted: 'Interrupted',
+  running: 'Running',
+}
+
+export function channelLabel(channel: string): string {
+  return channel in CHANNEL_LABELS ? CHANNEL_LABELS[channel as Channel] : channel
+}
+
+export function toolDescription(tool: string): string {
+  return tool in TOOL_DESCRIPTIONS
+    ? TOOL_DESCRIPTIONS[tool as ToolName]
+    : 'Uses the gateway policy and approval rules.'
+}
+
+export function runOutcomeLabel(outcome: string): string {
+  return outcome in RUN_OUTCOME_LABELS ? RUN_OUTCOME_LABELS[outcome as RunOutcome] : outcome
+}
+
+export function runOutcomeTone(outcome: string): 'approved' | 'denied' | 'pending' {
+  if (outcome === 'ok') return 'approved'
+  if (['failed', 'denied', 'rejected', 'interrupted'].includes(outcome)) return 'denied'
+  return 'pending'
+}
+
+export function approvalPath(a: { args: ApprovalArgs; tool: string }): string {
+  return a.args.path || a.args.name || a.tool
+}
+
+export function approvalSummary(a: { args: ApprovalArgs; tool: string }): string {
+  if (a.tool === 'write_file') {
+    const size = new TextEncoder().encode(a.args.content || '').length
+    return `Writes ${size} bytes to ${a.args.path || 'a workspace file'}.`
+  }
+  if (a.tool === 'read_file') return `Reads ${a.args.path || 'a workspace file'}.`
+  if (a.tool === 'list_files') return `Lists ${a.args.path || 'the workspace root'}.`
+  if (a.tool === 'git_status') return 'Shows short Git status.'
+  if (a.tool === 'git_diff') return 'Summarizes unstaged Git changes by file.'
+  if (a.tool === 'run_task') return `Runs registered job ${a.args.name || 'task'}.`
+  if (a.tool === 'browser_snapshot')
+    return `Runs registered browser job ${a.args.name || 'snapshot'}.`
+  if (a.tool === 'connector_call')
+    return `Calls registered connector ${a.args.name || 'connector'}.`
+  if (a.tool === 'memory_save') return 'Saves a shared note.'
+  if (a.tool === 'handoff_create') return 'Saves a shared handoff.'
+  return `Requests ${a.tool}.`
+}
 export type Channels = Record<Channel, { configured: boolean; enabled: boolean }> & {
   share_paths: boolean
   owner_chat: boolean
@@ -32,7 +138,7 @@ export type Snapshot = {
       at: number
       actor: string
       tool: string
-      outcome: string
+      outcome: RunOutcome | (string & {})
       ms: number | null
     }[]
   }
@@ -48,8 +154,8 @@ export type Snapshot = {
     id: string
     agent: number
     name: string
-    tool: string
-    args: Record<string, string>
+    tool: ToolName | (string & {})
+    args: ApprovalArgs
     deliveries: Record<string, 'queued' | 'sent' | 'failed'>
     state: string
     expires: number
