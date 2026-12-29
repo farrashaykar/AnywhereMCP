@@ -27,7 +27,7 @@
   <a href="https://mcpservers.org/servers/farrashaykar/anywheremcp"><img src="https://mcpservers.org/badge.svg" alt="Listed on mcpservers.org"></a>
   <a href="https://glama.ai/mcp/servers/farrashaykar/AnywhereMCP"><img src="https://glama.ai/mcp/servers/farrashaykar/AnywhereMCP/badges/score.svg" alt="AnywhereMCP on Glama"></a>
   <a href="https://mcptoplist.com/server/io.github.farrashaykar%2Fanywheremcp"><img src="https://mcptoplist.com/badge/io.github.farrashaykar%2Fanywheremcp.svg" alt="MCP Toplist: Top 5% of MCP servers"></a>
-  <a href="https://aihot0818.com/tool/farrashaykar-anywheremcp/?ref=badge"><img src="https://aihot0818.com/badge/featured.svg" alt="Featured on AI Hot List"></a>
+  <a href="https://aihot0818.com/tool/farrashaykar-anywheremcp/?ref=badge"><img src="https://img.shields.io/badge/Featured%20on-AI%20Hot%20List-6366f1?style=flat-square&labelColor=111827" alt="Featured on AI Hot List"></a>
 </p>
 
 <p align="center">
