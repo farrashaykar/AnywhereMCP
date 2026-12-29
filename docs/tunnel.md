@@ -115,13 +115,22 @@ gateway reports `https://mcp.example.org:9443/mcp` in
   client secrets are rejected from shared memory and never appear in the
   owner snapshot.
 
+## Desktop console
+
+Open **Connections → Built-in reverse tunnel** to enter the server URL, public
+hostname and one-time pairing code without the CLI. The same panel shows the
+current state, public endpoint and server, with **Reconnect**, **Disconnect**
+and **Forget** actions. The pairing code field is a password input and is
+cleared after a successful connection; the saved client secret is written to
+`tunnel.toml` and is never shown in the UI.
+
 ## Limits and current scope
 
 The relay is a single-route, single-host endpoint. It does not provide a
-managed public relay, certificate issuance, QR pairing in the desktop console
-or a multi-host tenant boundary. Third-party HTTPS proxies, Tailscale Serve
-and Cloudflare Tunnel stay supported at the same time; use only one active
-public hostname per route.
+managed public relay, certificate issuance, QR rendering or a multi-host
+tenant boundary. Third-party HTTPS proxies, Tailscale Serve and Cloudflare
+Tunnel stay supported at the same time; use only one active public hostname
+per route.
 
 The integration test `tests/tunnel.py` runs the real TLS relay and gateway as
 two processes on loopback: pairing, a public `list_files` call, a `read_file`

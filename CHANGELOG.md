@@ -9,6 +9,9 @@
   paths. Add `reverse_tunnel` to the owner snapshot and `tunnel_connect` and
   `tunnel_disconnect` owner operations. See `docs/tunnel.md` and
   `tests/tunnel.py`.
+- Add built-in tunnel pairing to the desktop console: Connections shows the
+  reverse tunnel state and endpoint, accepts server URL, hostname and one-time
+  code, and offers Reconnect, Disconnect and Forget.
 - Add console channel setup: `channel_config` writes known Telegram, WhatsApp,
   webhook or ntfy variables to the private `service.env` without returning
   secrets to the console, and the Approvals Channels tab now has inline forms

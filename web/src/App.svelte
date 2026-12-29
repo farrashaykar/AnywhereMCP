@@ -23,6 +23,7 @@
   import Workflows from './Workflows.svelte'
   import Concurrency from './Concurrency.svelte'
   import Tunnel from './Tunnel.svelte'
+  import BuiltinTunnel from './BuiltinTunnel.svelte'
   import Models from './Models.svelte'
   import Chat from './Chat.svelte'
   import Memory from './Memory.svelte'
@@ -784,6 +785,18 @@
               Loopback only. Remote clients use an HTTPS tunnel you operate; only the MCP listener is
               forwarded, never the owner API.
             </small>
+            <BuiltinTunnel
+              reverse={snapshot.reverse_tunnel}
+              {busy}
+              connect={(args) => action('tunnel_connect', args, 'Tunnel connected.')}
+              reconnect={() => action('tunnel_connect', {}, 'Tunnel reconnecting.')}
+              disconnect={(forget) =>
+                action(
+                  'tunnel_disconnect',
+                  { forget },
+                  forget ? 'Tunnel configuration removed.' : 'Tunnel disconnected.',
+                )}
+            />
             {#if snapshot.tunnels.length}
               <div class="tunnel-list">
                 {#each snapshot.tunnels as host, i}
