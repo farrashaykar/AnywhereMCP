@@ -34,15 +34,20 @@ if (-not $version) {
 if (-not $version) {
   $version = (Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest").tag_name -replace '^v', ''
 }
+if (-not $version -or $version -in @(".", "..") -or $version -notmatch '^[a-zA-Z0-9.-]+$') {
+  throw "Invalid release version: $version"
+}
 $asset = "AnywhereMCP-$version-windows-x86_64.exe"
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ([System.Guid]::NewGuid().ToString())
 New-Item -ItemType Directory -Path $tmp | Out-Null
 Invoke-WebRequest "$base/$asset" -OutFile (Join-Path $tmp $asset)
 Invoke-WebRequest "$base/AnywhereMCP-$version-SHA256SUMS.txt" -OutFile (Join-Path $tmp "SHA256SUMS.txt")
-$line = Get-Content (Join-Path $tmp "SHA256SUMS.txt") | Where-Object { $_ -match ("  " + [regex]::Escape($asset) + "$") }
-if (-not $line) { throw "Asset missing from SHA256SUMS." }
+$pattern = "^[0-9a-fA-F]{64}  " + [regex]::Escape($asset) + "$"
+$sumLines = @(Get-Content (Join-Path $tmp "SHA256SUMS.txt") | ForEach-Object { $_.TrimEnd("`r") } | Where-Object { $_ -match $pattern })
+if ($sumLines.Count -ne 1) { throw "Checksum verification failed." }
+$expected = $sumLines[0].Split(" ")[0].ToLower()
 $hash = (Get-FileHash (Join-Path $tmp $asset) -Algorithm SHA256).Hash.ToLower()
-if ($line.Split(" ")[0] -ne $hash) { throw "Checksum verification failed." }
+if ($expected -ne $hash) { throw "Checksum verification failed." }
 New-Item -ItemType Directory -Force -Path $dest | Out-Null
 if (Test-Path $target) { Copy-Item $target $previous -Force }
 Copy-Item (Join-Path $tmp $asset) $target -Force

@@ -30,13 +30,17 @@ async function main() {
   const sumsReply = await fetch(`${base}/AnywhereMCP-${version}-SHA256SUMS.txt`);
   if (!sumsReply.ok) throw new Error(`checksum manifest download failed: HTTP ${sumsReply.status}`);
   const sums = await sumsReply.text();
-  const line = sums.split(/\r?\n/).find((l) => l.endsWith('  ' + asset));
-  if (!line) throw new Error('asset missing from SHA256SUMS');
+  const suffix = '  ' + asset;
+  const matches = sums
+    .split(/\r?\n/)
+    .filter((l) => l.endsWith(suffix) && /^[0-9a-fA-F]{64}$/.test(l.slice(0, -suffix.length)));
+  if (matches.length !== 1) throw new Error('checksum verification failed');
+  const expected = matches[0].slice(0, 64).toLowerCase();
   const reply = await fetch(`${base}/${asset}`);
   if (!reply.ok) throw new Error(`download failed: HTTP ${reply.status}`);
   const buffer = Buffer.from(await reply.arrayBuffer());
   const hash = createHash('sha256').update(buffer).digest('hex');
-  if (hash !== line.split(' ')[0]) throw new Error('checksum verification failed');
+  if (hash !== expected) throw new Error('checksum verification failed');
   fs.mkdirSync(vendor, { recursive: true });
   if (asset.endsWith('.tar.gz')) {
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'anywheremcp-'));
