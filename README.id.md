@@ -226,7 +226,7 @@ Tabel [Diuji secara terbuka](#diuji-secara-terbuka) menautkan uji Windows 25 pem
 
 ## Batas dan deployment
 
-Build ini melayani satu pemilik dan satu checkout tepercaya. Gateway menerima permintaan POST Streamable HTTP di loopback dan mendukung proxy HTTPS terpisah yang dikelola operator. Biarkan owner API di loopback; aplikasi desktop memanggilnya di sana. Proyek ini tidak mengoperasikan relay publik. Lihat [Opsi deployment](docs/DEPLOYMENT.md).
+Build ini melayani satu pemilik dan satu checkout tepercaya. Gateway menerima permintaan POST Streamable HTTP di loopback dan mendukung proxy HTTPS terpisah yang dikelola operator atau reverse tunnel bawaan di VPS Anda sendiri. Biarkan owner API di loopback; aplikasi desktop memanggilnya di sana. Proyek ini tidak mengoperasikan relay publik. Lihat [Reverse tunnel bawaan](docs/tunnel.md) dan [Opsi deployment](docs/DEPLOYMENT.md).
 
 | Batas | Bawaan |
 | --- | --- |
@@ -250,7 +250,7 @@ Build ini melayani satu pemilik dan satu checkout tepercaya. Gateway menerima pe
 
 | Mulai | Pelajari lebih dalam | Bukti dan kepercayaan |
 | --- | --- | --- |
-| [Demo offline](docs/index.html) (buka dari salinan yang sudah diekstrak)<br>[Instalasi Linux](docs/linux.md)<br>[Hubungkan klien](docs/access.md)<br>[Kanal persetujuan](docs/approvals.md) | [Aplikasi desktop](desktop/README.md)<br>[Arsitektur](docs/ARCHITECTURE.md)<br>[Model dan memori](docs/models.md)<br>[Job dan alur kerja](docs/workflows.md)<br>[Konektor dan integrasi](docs/integrations.md)<br>[Desktop virtual](docs/desktop.md) | [Evaluasi](docs/EVALUATION.md)<br>[Reliability](docs/RELIABILITY.md)<br>[Metodologi performa](docs/PERFORMANCE.md)<br>[Keamanan](SECURITY.md)<br>[Audit](docs/AUDIT.md) dan [analisis pesaing](docs/COMPETITOR-ANALYSIS.md) |
+| [Demo offline](docs/index.html) (buka dari salinan yang sudah diekstrak)<br>[Instalasi Linux](docs/linux.md)<br>[Hubungkan klien](docs/access.md)<br>[Tunnel bawaan](docs/tunnel.md)<br>[Kanal persetujuan](docs/approvals.md) | [Aplikasi desktop](desktop/README.md)<br>[Arsitektur](docs/ARCHITECTURE.md)<br>[Model dan memori](docs/models.md)<br>[Job dan alur kerja](docs/workflows.md)<br>[Konektor dan integrasi](docs/integrations.md)<br>[Desktop virtual](docs/desktop.md) | [Evaluasi](docs/EVALUATION.md)<br>[Reliability](docs/RELIABILITY.md)<br>[Metodologi performa](docs/PERFORMANCE.md)<br>[Keamanan](SECURITY.md)<br>[Audit](docs/AUDIT.md) dan [analisis pesaing](docs/COMPETITOR-ANALYSIS.md) |
 | [Opsi deployment](docs/DEPLOYMENT.md) | [Roadmap](docs/ROADMAP.md) | [Kompatibilitas](docs/COMPATIBILITY.md)<br>[Changelog](CHANGELOG.md) |
 
 ## Kontribusi

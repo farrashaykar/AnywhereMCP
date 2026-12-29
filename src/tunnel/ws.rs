@@ -25,10 +25,10 @@ pub type ClientTls = tokio_rustls::client::TlsStream<TcpStream>;
 
 pub enum WsFrame {
     Text(Vec<u8>),
-    Binary(Vec<u8>),
+    Binary,
     Close,
     Ping(Vec<u8>),
-    Pong(Vec<u8>),
+    Pong,
 }
 
 /// A byte stream with already-read bytes pushed back in front of it.
@@ -292,10 +292,10 @@ pub async fn read_frame<S: AsyncRead + Unpin>(
     }
     let frame = match opcode {
         0x1 => WsFrame::Text(payload),
-        0x2 => WsFrame::Binary(payload),
+        0x2 => WsFrame::Binary,
         0x8 => WsFrame::Close,
         0x9 => WsFrame::Ping(payload),
-        0xa => WsFrame::Pong(payload),
+        0xa => WsFrame::Pong,
         _ => bail!("Unsupported WebSocket opcode"),
     };
     Ok(Some(frame))
@@ -362,9 +362,9 @@ pub async fn read_json_ignoring_control<S: AsyncRead + AsyncWrite + Unpin>(
             Some(WsFrame::Ping(payload)) => {
                 write_frame(stream, 0xa, &payload, outgoing_masked).await?;
             }
-            Some(WsFrame::Pong(_)) => {}
+            Some(WsFrame::Pong) => {}
             Some(WsFrame::Close) => return Ok(None),
-            Some(WsFrame::Binary(_)) => bail!("Unexpected binary WebSocket message"),
+            Some(WsFrame::Binary) => bail!("Unexpected binary WebSocket message"),
         }
     }
 }
@@ -384,6 +384,10 @@ pub fn websocket_accept(key: &str) -> String {
     STANDARD.encode(context.finish().as_ref())
 }
 
+// rustls 0.23 marks ring's provider and builder() deprecated in favor of a
+// process-wide provider; the crate intentionally builds only with the ring
+// feature, so keep the explicit ring default without pulling aws-lc.
+#[allow(deprecated)]
 pub fn server_tls(cert: &Path, key: &Path) -> Result<TlsAcceptor> {
     let certs = CertificateDer::pem_file_iter(cert)
         .with_context(|| format!("Read certificate {}", cert.display()))?
@@ -398,6 +402,7 @@ pub fn server_tls(cert: &Path, key: &Path) -> Result<TlsAcceptor> {
     Ok(TlsAcceptor::from(Arc::new(config)))
 }
 
+#[allow(deprecated)]
 pub fn client_tls(extra_ca: Option<&Path>) -> Result<TlsConnector> {
     let mut roots = rustls::RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());

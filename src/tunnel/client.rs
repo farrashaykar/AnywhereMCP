@@ -491,11 +491,11 @@ async fn run_session(
                     return SessionEnd::Failed(error.to_string());
                 }
             }
-            SessionEvent::Frame(Ok(Some(WsFrame::Pong(_)))) => {}
+            SessionEvent::Frame(Ok(Some(WsFrame::Pong))) => {}
             SessionEvent::Frame(Ok(Some(WsFrame::Close))) | SessionEvent::Frame(Ok(None)) => {
                 return SessionEnd::Closed;
             }
-            SessionEvent::Frame(Ok(Some(WsFrame::Binary(_)))) => {
+            SessionEvent::Frame(Ok(Some(WsFrame::Binary))) => {
                 return SessionEnd::Failed("Unexpected binary tunnel frame".into());
             }
             SessionEvent::Frame(Err(error)) => return SessionEnd::Failed(error.to_string()),

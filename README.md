@@ -236,7 +236,7 @@ The [Tested in the open](#tested-in-the-open) table links the raw 25-check Windo
 
 ## Limits and deployment
 
-This build serves one owner and one trusted checkout. It accepts Streamable HTTP POST requests on loopback and supports a separate, operator-managed HTTPS proxy. Keep the owner API on loopback; the desktop app calls it there. The project operates no public relay. See [Deployment options](docs/DEPLOYMENT.md).
+This build serves one owner and one trusted checkout. It accepts Streamable HTTP POST requests on loopback and supports a separate, operator-managed HTTPS proxy or the self-hosted built-in reverse tunnel on your own VPS. Keep the owner API on loopback; the desktop app calls it there. The project operates no public relay. See [Built-in reverse tunnel](docs/tunnel.md) and [Deployment options](docs/DEPLOYMENT.md).
 
 | Limit | Default |
 | --- | --- |
@@ -265,7 +265,7 @@ This build serves one owner and one trusted checkout. It accepts Streamable HTTP
 
 | Get started | Go deeper | Trust and evidence |
 | --- | --- | --- |
-| [Offline demo](docs/index.html) (open from an extracted copy)<br>[Linux installation](docs/linux.md)<br>[Connect a client](docs/access.md)<br>[Approval channels](docs/approvals.md) | [Desktop app](desktop/README.md)<br>[Architecture](docs/ARCHITECTURE.md)<br>[Models and memory](docs/models.md)<br>[Jobs and workflows](docs/workflows.md)<br>[Connectors and integrations](docs/integrations.md)<br>[Virtual desktop](docs/desktop.md) | [Evaluation](docs/EVALUATION.md)<br>[Reliability](docs/RELIABILITY.md)<br>[Performance methodology](docs/PERFORMANCE.md)<br>[Security](SECURITY.md)<br>[Audit](docs/AUDIT.md) and [competitor analysis](docs/COMPETITOR-ANALYSIS.md) |
+| [Offline demo](docs/index.html) (open from an extracted copy)<br>[Linux installation](docs/linux.md)<br>[Connect a client](docs/access.md)<br>[Built-in tunnel](docs/tunnel.md)<br>[Approval channels](docs/approvals.md) | [Desktop app](desktop/README.md)<br>[Architecture](docs/ARCHITECTURE.md)<br>[Models and memory](docs/models.md)<br>[Jobs and workflows](docs/workflows.md)<br>[Connectors and integrations](docs/integrations.md)<br>[Virtual desktop](docs/desktop.md) | [Evaluation](docs/EVALUATION.md)<br>[Reliability](docs/RELIABILITY.md)<br>[Performance methodology](docs/PERFORMANCE.md)<br>[Security](SECURITY.md)<br>[Audit](docs/AUDIT.md) and [competitor analysis](docs/COMPETITOR-ANALYSIS.md) |
 | [Deployment options](docs/DEPLOYMENT.md) | [Roadmap](docs/ROADMAP.md) | [Compatibility](docs/COMPATIBILITY.md)<br>[Changelog](CHANGELOG.md) |
 
 ## Contribute

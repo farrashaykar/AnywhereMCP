@@ -719,11 +719,11 @@ async fn connection_loop(
             ServerEvent::Frame(Ok(Some(WsFrame::Ping(payload)))) => {
                 ws::write_frame(stream, 0xa, &payload, false).await?;
             }
-            ServerEvent::Frame(Ok(Some(WsFrame::Pong(_)))) => {}
+            ServerEvent::Frame(Ok(Some(WsFrame::Pong))) => {}
             ServerEvent::Frame(Ok(Some(WsFrame::Close))) | ServerEvent::Frame(Ok(None)) => {
                 return Ok(());
             }
-            ServerEvent::Frame(Ok(Some(WsFrame::Binary(_)))) => {
+            ServerEvent::Frame(Ok(Some(WsFrame::Binary))) => {
                 bail!("Unexpected binary tunnel frame");
             }
             ServerEvent::Frame(Err(error)) => return Err(error),

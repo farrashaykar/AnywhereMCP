@@ -126,6 +126,15 @@ export type Snapshot = {
   endpoint: string
   local_endpoint: string
   tunnels: string[]
+  reverse_tunnel: {
+    configured: boolean
+    host: string | null
+    server: string | null
+    endpoint: string | null
+    state: string
+    error: string | null
+    connected_at: number | null
+  }
   concurrency: {
     limits: { agents: number; calls: number; idle_seconds: number; tunnels: number }
     active: { id: number; running: number; remaining: number | null }[]
