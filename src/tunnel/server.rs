@@ -467,8 +467,7 @@ fn upgrade_header<'a>(
     head: &'a RequestHead,
     name: &str,
 ) -> std::result::Result<Option<&'a str>, (u16, &'static str)> {
-    head.header(name)
-        .map_err(|_| (400u16, "Invalid header"))
+    head.header(name).map_err(|_| (400u16, "Invalid header"))
 }
 
 fn validate_upgrade(
@@ -492,8 +491,7 @@ fn validate_upgrade(
     if upgrade_header(head, "sec-websocket-version")? != Some("13") {
         return Err((400, "Unsupported WebSocket version"));
     }
-    let key =
-        upgrade_header(head, "sec-websocket-key")?.ok_or((400, "Missing WebSocket key"))?;
+    let key = upgrade_header(head, "sec-websocket-key")?.ok_or((400, "Missing WebSocket key"))?;
     if !ws::valid_websocket_key(key) {
         return Err((400, "Invalid WebSocket key"));
     }

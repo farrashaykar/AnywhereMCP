@@ -58,6 +58,8 @@ jobs:
       - if: runner.os == 'Linux'
         run: python tests/proxy.py -v
       - if: runner.os == 'Linux'
+        run: python tests/tunnel.py -v
+      - if: runner.os == 'Linux'
         run: python tests/load.py -v
       - if: runner.os == 'Linux'
         run: |
