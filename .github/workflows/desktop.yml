@@ -65,6 +65,9 @@ jobs:
       - name: Desktop launch smoke (Windows)
         if: runner.os == 'Windows'
         run: python desktop/launch_smoke.py "${{ matrix.binary }}"
+      - name: Desktop launch smoke (macOS)
+        if: runner.os == 'macOS'
+        run: python desktop/launch_smoke.py "${{ matrix.binary }}"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}

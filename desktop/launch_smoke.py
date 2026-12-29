@@ -1,9 +1,9 @@
 """Open the desktop window and confirm the app stays alive.
 
 On Linux run with xvfb-run (and a session bus when available); uses xwininfo
-from x11-utils. On Windows uses EnumWindows through ctypes. Does not spawn a
-gateway: the AMCP_DESKTOP_BIN override points at a missing path so discovery
-stops early.
+from x11-utils. On Windows uses EnumWindows through ctypes. On macOS compiles
+a tiny CoreGraphics window probe with swiftc. Does not spawn a gateway: the
+AMCP_DESKTOP_BIN override points at a missing path so discovery stops early.
 """
 
 import ctypes
@@ -18,8 +18,39 @@ binary = pathlib.Path(sys.argv[1]).resolve()
 if not binary.is_file():
     raise SystemExit(f"desktop binary missing: {binary}")
 
+SWIFT_PROBE = """
+import CoreGraphics
+import Foundation
+let target = CommandLine.arguments[1].lowercased()
+let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
+if let windows = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] {
+    for window in windows {
+        if let owner = window[kCGWindowOwnerName as String] as? String,
+           owner.lowercased().contains(target) {
+            exit(0)
+        }
+    }
+}
+exit(1)
+"""
 
-def find_window() -> bool:
+
+def compile_macos_probe(root: pathlib.Path) -> pathlib.Path:
+    source = root / "window_probe.swift"
+    output = root / "window_probe"
+    source.write_text(SWIFT_PROBE)
+    built = subprocess.run(
+        ["swiftc", str(source), "-o", str(output)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    if built.returncode != 0:
+        raise SystemExit(f"failed to compile macOS window probe: {built.stderr}")
+    return output
+
+
+def find_window(probe=None) -> bool:
     if os.name == "nt":
         user32 = ctypes.windll.user32
         found = []
@@ -38,6 +69,14 @@ def find_window() -> bool:
 
         user32.EnumWindows(visit, 0)
         return bool(found)
+    if sys.platform == "darwin":
+        found = subprocess.run(
+            [str(probe), "AnywhereMCP"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        return found.returncode == 0
     info = subprocess.run(
         ["xwininfo", "-root", "-tree"],
         capture_output=True,
@@ -53,6 +92,7 @@ with tempfile.TemporaryDirectory() as tmp:
     state = root / "state"
     workspace.mkdir()
     state.mkdir()
+    probe = compile_macos_probe(root) if sys.platform == "darwin" else None
     (state / "config.toml").write_text(
         f'workspace = "{workspace.as_posix()}"\nadmin_port = 18932\nmcp_port = 18931\n'
     )
@@ -81,7 +121,7 @@ with tempfile.TemporaryDirectory() as tmp:
             if code is not None:
                 out = proc.stdout.read() if proc.stdout else ""
                 raise SystemExit(f"desktop exited early with {code}: {out[-2000:]}")
-            if find_window():
+            if find_window(probe):
                 elapsed = time.monotonic() - started
                 rss_kib = None
                 try:
