@@ -31,5 +31,9 @@ elif mode == "tamper":
     for p in directory.iterdir():
         if p.name.endswith("SHA256SUMS.txt"):
             p.write_text("0" * 64 + "  " + name + "\n")
+elif mode == "missing":
+    for p in directory.iterdir():
+        if p.name.endswith("SHA256SUMS.txt"):
+            p.write_text("0" * 64 + "  AnywhereMCP-0.0.0-unrelated\n")
 else:
     raise SystemExit(f"Unknown mode {mode}")

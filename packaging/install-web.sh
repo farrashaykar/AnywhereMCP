@@ -35,6 +35,7 @@ if [ -z "$version" ]; then
   version=$(curl -fsSL "https://api.github.com/repos/$repo/releases/latest" | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"v\([^"]*\)".*/\1/p')
 fi
 [ -n "$version" ] || { echo "Cannot resolve latest release version." >&2; exit 1; }
+case "$version" in ''|*[!a-zA-Z0-9.-]*|.|..) echo "Invalid release version: $version" >&2; exit 1 ;; esac
 os=$(uname -s); arch=$(uname -m)
 case "$os/$arch" in
   Linux/x86_64) kind=bundle; asset="AnywhereMCP-$version-linux-x86_64.tar.gz" ;;
@@ -47,7 +48,29 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 curl -fsSL "$base/$asset" -o "$tmp/$asset"
 curl -fsSL "$base/AnywhereMCP-$version-SHA256SUMS.txt" -o "$tmp/SHA256SUMS.txt"
-(cd "$tmp" && grep "  $asset\$" SHA256SUMS.txt | checksum) || { echo "Checksum verification failed." >&2; exit 1; }
+sum_line=""
+while IFS= read -r line || [ -n "$line" ]; do
+  line=$(printf '%s' "$line" | tr -d '\r')
+  case "$line" in
+    *"  $asset")
+      hash=${line%"  $asset"}
+      case "$hash" in
+        *[!0-9a-fA-F]*) ;;
+        *)
+          if [ "${#hash}" -eq 64 ]; then
+            if [ -n "$sum_line" ]; then
+              echo "Checksum verification failed." >&2
+              exit 1
+            fi
+            sum_line="$line"
+          fi
+          ;;
+      esac
+      ;;
+  esac
+done < "$tmp/SHA256SUMS.txt"
+[ -n "$sum_line" ] || { echo "Checksum verification failed." >&2; exit 1; }
+(cd "$tmp" && printf '%s\n' "$sum_line" | checksum) || { echo "Checksum verification failed." >&2; exit 1; }
 if [ "$kind" = bundle ]; then
   tar -xzf "$tmp/$asset" -C "$tmp"
   sh "$tmp/AnywhereMCP-$version-linux-x86_64/install.sh" install
