@@ -26,7 +26,7 @@ jobs:
           - os: macos-latest
             artifact: anywheremcp-desktop-macos-arm64
             binary: desktop/src-tauri/target/release/anywheremcp-desktop
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-latest' && 'macos-15' || matrix.os }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
