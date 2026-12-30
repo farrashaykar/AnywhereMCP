@@ -26,6 +26,63 @@ If a small model gives an inconsistent answer or loses track of an earlier
 turn, check the source text and try a stronger model. A supplied excerpt
 shows what went into the prompt. It cannot prove what the model relied on.
 
+## Model choices and hardware
+
+AnywhereMCP does not bundle a model or download one. Anything listed below is
+served by Ollama, LM Studio or another OpenAI-compatible server you run. Pick
+one embedding model and, separately, one chat model under **Models**. Keyword
+search needs neither. Model sizes, RAM use and licenses vary by provider and
+quantization; treat the numbers below as planning estimates and test on your
+own hardware.
+
+### Embedding models
+
+Embedding models are small enough for most CPUs. They run during indexing,
+rebuilds and semantic searches, not during every keyword query.
+
+| Model ID (Ollama) | Dimensions | Download / working RAM | Best for | Notes |
+| --- | ---: | --- | --- | --- |
+| `all-minilm` | 384 | ~46 MB / under 0.6 GB | English notes, fast trial on a small laptop | Smallest and fastest option; English-focused |
+| `nomic-embed-text` | 768 | ~274 MB / 0.5 to 1 GB | General English notes and handoffs | Strong baseline, larger vectors than MiniLM |
+| `mxbai-embed-large` | 1024 | ~670 MB / 1 to 1.5 GB | Higher-quality English retrieval | Larger vectors, slower rebuild on 2 cores |
+| `bge-m3` | 1024 | ~1.2 GB / 1.5 to 2.5 GB | Indonesian and multilingual notes | Better multilingual meaning; noticeably slower on a 2-core CPU |
+
+### Chat models
+
+Chat is optional and separate from embeddings. The estimates assume a typical
+4-bit quantization, a short conversation and modest context. Longer context,
+larger quantization or keeping two models loaded uses more memory.
+
+| Model ID (Ollama) | Parameters | Download / working RAM | Practical device | Best for |
+| --- | ---: | --- | --- | --- |
+| `qwen2.5:1.5b` | 1.5B | ~1 GB / 1.5 to 2 GB | 8 GB RAM laptop, CPU only | Quick local chat, Indonesian and English short answers |
+| `llama3.2:3b` | 3B | ~2 GB / 2.5 to 3 GB | 8 GB RAM laptop, CPU only | Better English answers while staying light |
+| `qwen2.5:7b` | 7B | ~4.7 GB / 5.5 to 6 GB | 16 GB RAM or ~6 GB VRAM | Stronger Indonesian reasoning and longer answers |
+| `qwen2.5:14b` | 14B | ~9 GB / 10 to 12 GB | 24 GB RAM or 8 to 12 GB VRAM | Higher quality; slow or swapping on 8 GB machines |
+
+### Recommended device tiers
+
+| Device | Suggested embedding | Suggested chat | Why |
+| --- | --- | --- | --- |
+| 8 GB RAM, 2 to 4 CPU cores, no usable GPU | `all-minilm` or `nomic-embed-text`; `bge-m3` only if multilingual quality matters and slow rebuilds are acceptable | `qwen2.5:1.5b` or `llama3.2:3b` | Keeps enough RAM for Windows, the desktop app and Ollama. Avoid 7B+ chat. |
+| 16 GB RAM or 4 to 6 GB VRAM | `bge-m3` or `nomic-embed-text` | `qwen2.5:7b` or an 8B model at 4-bit | Comfortable for everyday chat and multilingual retrieval |
+| 24 to 32 GB RAM or 8 to 12 GB VRAM | `bge-m3` or `mxbai-embed-large` | `qwen2.5:14b` at 4-bit | Better reasoning; the embedding model still runs fine on CPU |
+| 64 GB RAM or 24 GB VRAM | `bge-m3` | 32B class at 4-bit or a smaller 70B quantization | Larger local models; expect longer load and decode times |
+
+For this machine class (Intel Core i3-7020U, 2 cores / 4 threads, 7.9 GB RAM,
+no useful GPU, Windows 10): start with `all-minilm` plus `qwen2.5:1.5b` or
+`llama3.2:3b`. If most notes are Indonesian and you can tolerate slower
+rebuilds, use `bge-m3` for embeddings and keep chat at 1.5B to 3B. Install
+Ollama separately, pull the chosen model, then in **Models** select the
+provider, choose or type the model ID, run **Test model**, **Save settings**
+and **Rebuild** the memory index.
+
+Changing the embedding model clears stored vectors and keeps the notes, so
+plan a rebuild. Vector storage is small: roughly 1.5 KB per note at 384
+dimensions and 4 KB per note at 1024 dimensions, on top of the text and
+SQLite overhead. A 10,000-note workspace is still well under 100 MB of
+vectors at either size.
+
 <details>
 <summary>Model settings on a phone-sized screen</summary>
 

@@ -105,7 +105,8 @@
       <small>Agents with memory access can read these entries. Leave out secrets.</small>
       <div class="actions">
         <select aria-label="Entry type" bind:value={kind}>
-          <option value="note">Note</option><option value="handoff">Handoff</option>
+          <option value="note">Note</option>
+          <option value="handoff">Handoff for the next assistant</option>
         </select>
         <button type="button" onclick={() => (editing = false)}>Cancel</button>
         <button disabled={busy || !note.trim()} class="primary">Save {kind}</button>
@@ -145,6 +146,10 @@
       {ai.settings.embedding?.name || 'Set up embeddings'} →
     </button>
   </div>
+  <small class="mode-help">
+    Keyword finds exact words without a model. Semantic finds related meaning and needs an embedding
+    model. Hybrid combines both.
+  </small>
   {#if error}<p role="alert">{error}</p>{/if}
   {#if rows.length}
     <div class="ledger">
@@ -208,6 +213,12 @@
   }
   .search-meta small {
     color: var(--sub);
+  }
+  .mode-help {
+    display: block;
+    margin: -4px 0 12px;
+    color: var(--faint);
+    font-size: 11.5px;
   }
   .compose {
     margin: 0 0 14px;

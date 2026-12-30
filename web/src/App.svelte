@@ -9,14 +9,17 @@
   import Desktop from './Desktop.svelte'
   import Connectors from './Connectors.svelte'
   import ChannelSettings from './ChannelSettings.svelte'
+  import HelpGuide from './HelpGuide.svelte'
   import { onMount } from 'svelte'
   import Octagon from '@lucide/svelte/icons/octagon-x'
   import Activity from '@lucide/svelte/icons/activity'
   import Boxes from '@lucide/svelte/icons/boxes'
   import Check from '@lucide/svelte/icons/check'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
+  import CircleHelp from '@lucide/svelte/icons/circle-help'
   import Copy from '@lucide/svelte/icons/copy'
   import Database from '@lucide/svelte/icons/database'
+  import ListChecks from '@lucide/svelte/icons/list-checks'
   import GatewayArt from './GatewayArt.svelte'
   import History from './History.svelte'
   import ChangePreview from './ChangePreview.svelte'
@@ -70,15 +73,16 @@
   ]
   const pageDescriptions: Record<string, string> = {
     Connections:
-      'Tokens and routes that let MCP clients reach this workspace. Every token has its own lease and scope.',
+      'Each connection is one AI client with its own token. Add a connection, copy its address and token into the client, and revoke it when done.',
     Approvals: 'Requests that need your decision. Check the evidence, then approve once or reject.',
     Policies:
       'Defaults for new connections, tool permissions, and concurrent access. Existing token lifetimes stay unchanged.',
     Settings:
       'Desktop app, appearance, connectors and virtual desktop. The gateway itself stays owned by the CLI and this host.',
-    Memory: 'Notes and handoffs shared between sessions and agents. Entries never contain secrets.',
+    Memory:
+      'Notes and handoffs shared between sessions and agents. Never store secrets; agents only see entries when their token and tool rule allow it.',
     Models:
-      'Choose installed models for chat and semantic memory. Credentials and model servers stay on this host.',
+      'Choose models for chat and semantic memory, or open the model guide to compare device requirements. Credentials and model servers stay on this host.',
     Chat: 'Ask the local model about this workspace. Suggested tools run through your agent token and its policy.',
     Workflows:
       'Run registered jobs in sequence. Each step requires Allow. A failed step stops the run and its schedule.',
@@ -120,6 +124,7 @@
     base = $state('')
   let dark = $derived(appearance === 'dark' || (appearance === 'system' && systemDark))
   let issuing = $state(false),
+    helpOpen = $state(false),
     name = $state(''),
     readonly = $state(true),
     unlimited = $state(false),
@@ -166,8 +171,17 @@
     localStorage.setItem('appearance', next)
   }
   function closeDrawer() {
+    if (helpOpen) {
+      helpOpen = false
+      return
+    }
     if (issuing) issuing = false
     else if (issued) issued = ''
+  }
+  function openHelp() {
+    issuing = false
+    issued = ''
+    helpOpen = true
   }
   let ownerLabel = $derived(ownerPort ? '127.0.0.1:' + ownerPort : ownerApi)
   let formEl = $state<HTMLFormElement>()
@@ -187,11 +201,16 @@
   }
   function navigate(next: string) {
     if (page === 'Policies' && changed && !confirm('Discard unsaved policy changes?')) return
+    if (helpOpen) {
+      helpOpen = false
+    } else if (issuing || issued) {
+      issuing = false
+      issued = ''
+    }
     page = next
     if (next === 'Approvals') approvalTab = 'queue'
     if (next === 'Policies') policyTab = 'rules'
-    issuing = false
-    issued = error = message = ''
+    error = message = ''
     resetPolicy()
     window.scrollTo(0, 0)
   }
@@ -244,6 +263,7 @@
   })
   function newConnection() {
     if (!snapshot) return
+    helpOpen = false
     navigate('Connections')
     const p = snapshot.policy
     name = ''
@@ -325,7 +345,7 @@
 
 <svelte:window
   onkeydown={(event) => {
-    if (event.key === 'Escape' && (issuing || issued)) closeDrawer()
+    if (event.key === 'Escape' && (issuing || issued || helpOpen)) closeDrawer()
   }}
 />
 
@@ -360,7 +380,11 @@
       <div class="login-art"><GatewayArt /></div>
       <h1>Unlock your workspace</h1>
       <p>
-        Run this command on the gateway host to get the owner key. Without a terminal, open the
+        The owner key unlocks this console on this computer. It is separate from the connection
+        tokens you give AI clients, so never paste it into a client.
+      </p>
+      <p>
+        Run <code>anywheremcp admin-key</code> on the gateway host, or open the
         <code>admin.key</code> file in the private state directory (default
         <code>~/.anywheremcp</code>) created by <code>init</code> and copy its single line.
       </p>
@@ -433,14 +457,19 @@
         {/each}
       </nav>
       <footer>
-        <button
-          class={['footer-settings', { active: page === 'Settings' }]}
-          aria-label="Settings"
-          aria-current={page === 'Settings' ? 'page' : undefined}
-          onclick={() => navigate('Settings')}
-        >
-          <Settings2 size={15} />Settings
-        </button>
+        <div class="footer-links">
+          <button
+            class={['footer-settings', { active: page === 'Settings' }]}
+            aria-label="Settings"
+            aria-current={page === 'Settings' ? 'page' : undefined}
+            onclick={() => navigate('Settings')}
+          >
+            <Settings2 size={15} />Settings
+          </button>
+          <button class="footer-settings" aria-label="Help & guide" onclick={openHelp}>
+            <CircleHelp size={15} />Help & guide
+          </button>
+        </div>
         <div class="footer-meta">
           <span>v{snapshot.version}</span>
           <span>Owner API {ownerLabel}</span>
@@ -575,6 +604,39 @@
             New tool calls are paused. Resume access from Overview.
           </p>{/if}
         {#if page === 'Overview'}
+          {#if snapshot.agents.length === 0 && recentRuns.length === 0 && !snapshot.locked && !snapshot.policy.paused}
+            <section class="start-here" aria-labelledby="start-title">
+              <div class="start-head">
+                <span class="badge"><ListChecks size={20} /></span>
+                <div>
+                  <h2 id="start-title">Start here</h2>
+                  <p>Three steps to connect your first AI assistant. Every change still waits for your approval when a rule says Ask.</p>
+                </div>
+              </div>
+              <ol class="start-steps">
+                <li>
+                  <strong>Create a connection.</strong>
+                  <span>Give this AI client its own token. Read only and a timed lease are the safest first settings.</span>
+                </li>
+                <li>
+                  <strong>Paste the address and token into your AI client.</strong>
+                  <span>The address is below. Paste the token into the client's MCP settings as a Bearer token, never into a chat message.</span>
+                </li>
+                <li>
+                  <strong>Review requests when they arrive.</strong>
+                  <span>Anything set to Ask waits under Approvals. Approve once or reject; a request expires if you do nothing.</span>
+                </li>
+              </ol>
+              <div class="start-actions">
+                <button class="primary" type="button" onclick={newConnection}>
+                  <Plus size={16} />Add your first connection
+                </button>
+                <button type="button" onclick={openHelp}>
+                  <CircleHelp size={15} />Open the guide
+                </button>
+              </div>
+            </section>
+          {/if}
           <div class="ov-grid">
             <div>
               <div class="ov-head">
@@ -696,7 +758,7 @@
             <div class="ov-side">
               <section class="panel">
                 <div class="ov-panel-title">
-                  <Monitor size={16} />MCP endpoint<span class="right tag">Local</span>
+                  <Monitor size={16} />Address for AI clients<span class="right tag">Local</span>
                 </div>
                 <div class="ov-endpoint">
                   <code>{snapshot.local_endpoint}</code>
@@ -709,7 +771,9 @@
                   </button>
                 </div>
                 <p class="ov-help">
-                  Send an agent token as a Bearer token. The owner API stays on loopback.
+                  Paste this MCP address into your AI client and send that connection's token as a
+                  Bearer token. It stays on this computer unless you connect a tunnel. The owner key
+                  is only for this console.
                 </p>
               </section>
 
@@ -1057,8 +1121,10 @@
               </div>
               <section>
                 <p class="section-help">
-                  Rules apply to all tokens. Read-only tokens can never write or start jobs. Changing
-                  a rule takes effect for every token after saving.
+                  <strong>Allow</strong> runs without asking. <strong>Ask</strong> waits for your
+                  decision. <strong>Deny</strong> blocks the tool. Rules apply to all connections;
+                  read-only connections can never write or start jobs. Changes take effect after
+                  saving.
                 </p>
                 <div class="rules">
                   {#each Object.keys(draft.rules) as tool}
@@ -1189,8 +1255,9 @@
               <small class="mono">{Object.keys(snapshot.jobs).length} registered</small>
             </div>
             <p class="section-help">
-              Define fixed commands in <code>jobs.toml</code> in the state directory. Restart the
-              gateway to load changes. Run-task jobs stay denied until their policy is changed.
+              Jobs are fixed commands chosen by whoever set up this gateway, in
+              <code>jobs.toml</code> inside the state directory. Restart the gateway after editing
+              that file. New jobs stay denied until you change their rule above.
             </p>
             <div class="ledger">
               {#each Object.entries(snapshot.jobs) as [id, job]}
@@ -1271,7 +1338,10 @@
             <X size={18} />
           </button>
         </div>
-        <p class="drawer-help">Create a scoped token for one MCP client. The token is shown once.</p>
+        <p class="drawer-help">
+          Create a token for one AI client. You will copy the address and token into its MCP settings.
+          The token is shown only once.
+        </p>
         <form
           bind:this={formEl}
           onsubmit={preventDefault(() =>
@@ -1295,6 +1365,7 @@
               placeholder="Coding assistant"
               bind:value={name}
             />
+            <small>A name you will recognize later, such as the app or person using it.</small>
           </label>
           <div class="fields two">
             <label>
@@ -1303,6 +1374,7 @@
                   Follow tool rules
                 </option>
               </select>
+              <small>Read only is safest for a first trial. It cannot write files or start jobs.</small>
             </label>
             <label>
               Lifetime<select bind:value={unlimited}>
@@ -1310,6 +1382,7 @@
                   No lease · until revoked
                 </option>
               </select>
+              <small>A timed lease expires by itself. No lease lasts until you revoke it.</small>
             </label>
           </div>
           {#if !unlimited}
@@ -1370,18 +1443,41 @@
           </button>
         </div>
         <p class="drawer-help">
-          You won't be able to retrieve it again. Send it as a Bearer token to the MCP listener.
+          Paste both values into your AI client's MCP or custom connector settings. The token cannot
+          be shown again after you close this panel.
         </p>
+        <small class="reveal-label">MCP address</small>
+        <div class="endpoint reveal">
+          <code>{snapshot.endpoint}</code>
+          <button aria-label="Copy address" class="icon" onclick={() => copy(snapshot!.endpoint)}>
+            <Copy size={16} />
+          </button>
+        </div>
+        <small class="reveal-label">Connection token</small>
         <div class="endpoint reveal">
           <code>{issued}</code>
           <button aria-label="Copy token" class="icon" onclick={() => copy(issued)}>
             <Copy size={16} />
           </button>
         </div>
+        <small class="drawer-help">
+          Add the token as a Bearer token in the Authorization header. Keep it out of chat messages and
+          screenshots.
+        </small>
         <div class="drawer-actions">
           <button class="primary" onclick={() => (issued = '')}>Done</button>
         </div>
       {/if}
     </div>
+  {/if}
+  {#if helpOpen}
+    <HelpGuide
+      endpoint={snapshot.endpoint}
+      paused={snapshot.policy.paused}
+      copy={(text) => void copy(text)}
+      onclose={() => (helpOpen = false)}
+      addConnection={newConnection}
+      navigate={navigate}
+    />
   {/if}
 {/if}

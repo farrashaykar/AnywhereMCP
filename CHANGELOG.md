@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Add a model guide for different devices: `docs/models.md` and the Models
+  console now compare embedding and chat models with dimensions, parameter
+  counts, working RAM, VRAM guidance, use cases and suggested tiers from 8 GB
+  laptops to 64 GB or 24 GB VRAM machines. The measured i3-7020U / 7.9 GB
+  laptop gets a concrete starting choice.
+- Add a non-developer usability pass: a sidebar **Help & guide** with a
+  three-step walkthrough, glossary and common questions; a first-run **Start
+  here** panel on Overview; the MCP address next to the one-time connection
+  token; plain-language hints for Policies, Memory search modes and Workflows;
+  and updated sign-in copy. Add `docs/getting-started.md` and
+  `docs/getting-started.id.md`, the source and copy review in
+  `docs/USABILITY-AUDIT.md`, links from both READMEs, and fix the stale
+  `v1.0.0` browser-console copy in `docs/index.html` and `desktop/README.md`.
 - Maintenance release v1.0.2 published on 2026-12-30 from the 1.0.x line with
   #14, #15 and #16 backported and all five platform assets plus npm
   `anywheremcp@1.0.2`. The browser console stays in 1.0.2; the breaking desktop

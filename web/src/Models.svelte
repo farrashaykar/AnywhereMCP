@@ -240,6 +240,116 @@
       Restart the gateway after changing the environment.
     </p>
   </details>
+  <details>
+    <summary>Choose a model and check device requirements</summary>
+    <p>
+      Models are served by Ollama, LM Studio or another local server. AnywhereMCP does not bundle or
+      download one. Keyword search needs no model; semantic search needs an embedding model, and chat
+      needs a separate chat model. Figures below are rough estimates for 4-bit chat weights and short
+      context. Licenses vary by model, so review them before use.
+    </p>
+    <p class="quick-pick">
+      On an 8 GB laptop without a usable GPU, start with <code>all-minilm</code> for embeddings and
+      <code>qwen2.5:1.5b</code> or <code>llama3.2:3b</code> for chat. Skip chat if you only need
+      approvals and keyword memory.
+    </p>
+    <div class="guide-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Embedding model</th>
+            <th>Dimensions</th>
+            <th>Approx. RAM</th>
+            <th>Best for</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>all-minilm</code></td>
+            <td>384</td>
+            <td>Under 0.6 GB</td>
+            <td>Fast English notes on a small laptop</td>
+          </tr>
+          <tr>
+            <td><code>nomic-embed-text</code></td>
+            <td>768</td>
+            <td>0.5 to 1 GB</td>
+            <td>General English notes and handoffs</td>
+          </tr>
+          <tr>
+            <td><code>mxbai-embed-large</code></td>
+            <td>1024</td>
+            <td>1 to 1.5 GB</td>
+            <td>Better English retrieval, larger vectors</td>
+          </tr>
+          <tr>
+            <td><code>bge-m3</code></td>
+            <td>1024</td>
+            <td>1.5 to 2.5 GB</td>
+            <td>Indonesian and multilingual notes; slower on 2 cores</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="guide-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Chat model</th>
+            <th>Params</th>
+            <th>Approx. RAM</th>
+            <th>Practical device</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>qwen2.5:1.5b</code></td>
+            <td>1.5B</td>
+            <td>1.5 to 2 GB</td>
+            <td>8 GB laptop, CPU only</td>
+          </tr>
+          <tr>
+            <td><code>llama3.2:3b</code></td>
+            <td>3B</td>
+            <td>2.5 to 3 GB</td>
+            <td>8 GB laptop, CPU only</td>
+          </tr>
+          <tr>
+            <td><code>qwen2.5:7b</code></td>
+            <td>7B</td>
+            <td>5.5 to 6 GB</td>
+            <td>16 GB RAM or 6 GB VRAM</td>
+          </tr>
+          <tr>
+            <td><code>qwen2.5:14b</code></td>
+            <td>14B</td>
+            <td>10 to 12 GB</td>
+            <td>24 GB RAM or 8 to 12 GB VRAM</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="device-list">
+      <li>
+        <strong>8 GB RAM laptop, no useful GPU:</strong> <code>all-minilm</code> or
+        <code>nomic-embed-text</code> plus <code>qwen2.5:1.5b</code> or <code>llama3.2:3b</code>. Use
+        <code>bge-m3</code> only if you need multilingual retrieval and accept slow rebuilds.
+      </li>
+      <li>
+        <strong>16 GB RAM or 4 to 6 GB VRAM:</strong> <code>bge-m3</code> or
+        <code>nomic-embed-text</code> plus <code>qwen2.5:7b</code>.
+      </li>
+      <li>
+        <strong>24 to 32 GB RAM or 8 to 12 GB VRAM:</strong> <code>bge-m3</code> plus
+        <code>qwen2.5:14b</code>.
+      </li>
+    </ul>
+    <small>
+      Installing Ollama and pulling a model is separate. Pick the model ID from the list after
+      clicking Find models, or type it in, then Test model, Save settings and Rebuild the memory
+      index. See docs/models.md for the full table and notes.
+    </small>
+  </details>
 </form>
 
 <style>
@@ -259,5 +369,41 @@
   }
   .split {
     flex-wrap: wrap;
+  }
+  .guide-scroll {
+    overflow-x: auto;
+    margin: 10px 0;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  th,
+  td {
+    text-align: left;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    color: var(--sub);
+    font-weight: 500;
+  }
+  .device-list {
+    margin: 10px 0;
+    padding-left: 18px;
+    font-size: 12.5px;
+  }
+  .device-list li {
+    margin: 6px 0;
+  }
+  .quick-pick {
+    padding: 9px 11px;
+    border-left: 3px solid var(--accent);
+    background: var(--bg);
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 12px;
   }
 </style>

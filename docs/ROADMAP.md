@@ -4,7 +4,7 @@ AnywhereMCP ships v2.0.0 as a desktop-first release, followed by v2.1.0 with a b
 
 The plan comes from `docs/AUDIT.md` and `docs/COMPETITOR-ANALYSIS.md`. A feature is not added just because a competitor has it. Each item has to fit a single-owner gateway that binds to loopback first and keeps a human in control of risky actions.
 
-Status on 2026-12-30: D2, D3, D4, D5, D7, D11 and D12 are done. P0.1 to P0.6 are done. Maintenance release `v1.0.2` is live with all five platform assets and backports #14, #15 and #16 to the 1.0.x browser-console line; `anywheremcp@1.0.2` is live on npm and published to the MCP Registry. The v2.0 desktop work remains on main. D6 has the EN and ID rewrite, live npm badge and release paths; its final desktop path and pass wait for D1. D1, D6, D8, D9 and D10 remain open.
+Status on 2026-12-30: D2, D3, D4, D5, D7, D11 and D12 are done. P0.1 to P0.6 are done. A non-developer usability pass added the in-app Help guide, the first-run Overview panel, bilingual getting-started guides and `docs/USABILITY-AUDIT.md` with the remaining suggestions. Maintenance release `v1.0.2` is live with all five platform assets and backports #14, #15 and #16 to the 1.0.x browser-console line; `anywheremcp@1.0.2` is live on npm and published to the MCP Registry. The v2.0 desktop work remains on main. D6 has the EN and ID rewrite, live npm badge and release paths; its final desktop path and pass wait for D1. D1, D6, D8, D9 and D10 remain open.
 
 ## v2.0.0: Desktop-first
 

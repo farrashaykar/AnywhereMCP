@@ -4,10 +4,11 @@ Tauri v2 shell in `desktop/src-tauri` wraps the Svelte console built in
 `web/dist`. It is a separate Cargo workspace so root builds and the 5-OS Checks
 matrix stay unchanged.
 
-Current status: the Night Watch console is ported and the desktop security
-checks are in place. The browser console, PWA and Python tray are still present
-until D2 lands. The desktop workflow builds unsigned binaries and runs a
-headless check plus Rust unit tests, not a signed installer.
+Current status: the Night Watch console is ported, the browser console, PWA and
+Python tray are removed from main (D2), and the desktop security checks are in
+place. The desktop workflow builds unsigned binaries and runs a headless check
+plus Rust unit tests, not a signed installer. Release `v1.0.2` still includes the
+older browser console on the 1.0.x line.
 
 ## Behaviour
 
@@ -74,6 +75,5 @@ missing key.
 ## Still open
 
 - Owner walkthrough of the final Figma Screens page (D8).
-- Remove the browser console, PWA and Python tray in D2, and update tests.
-- Signed installers/bundles, open-window launch smoke on macOS, a real tray
-  test and D10 sign-off.
+- Signed installers and bundles for Windows, macOS and Linux.
+- Open-window launch smoke on macOS, a real tray test and D10 sign-off.

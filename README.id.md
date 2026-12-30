@@ -39,6 +39,7 @@
 
 Asisten jarak jauh berguna sampai ia butuh akses ke checkout Anda. Memberi agen hosted sebuah shell di laptop bukanlah tukar-menukar yang menarik. AnywhereMCP menaruh gerbang sempit yang tercatat di depan workspace: satu token per klien, aturan tool yang eksplisit, persetujuan manusia saat aturan meminta, dan catatan tentang apa yang terjadi.
 
+- [Panduan mulai untuk yang belum terbiasa dengan terminal](docs/getting-started.id.md): langkah sederhana untuk instalasi, koneksi pertama, pengaturan klien, persetujuan dan solusi masalah. Tersedia juga dalam [English](docs/getting-started.md).
 - [Audit repositori](docs/AUDIT.md): inventaris fitur, celah, dan perbaikan yang sudah masuk sejak baseline.
 - [Arsitektur](docs/ARCHITECTURE.md): batas kepercayaan dan alur data.
 - [Analisis pesaing](docs/COMPETITOR-ANALYSIS.md): perbandingan berbasis sumber resmi dengan Obot, Docker MCP Gateway, IBM ContextForge, Bifrost, dan Composio.
@@ -203,7 +204,7 @@ Tidak. Pemakaian loopback tidak butuh keduanya. Untuk klien jarak jauh, Anda bis
 
 ### Apakah perlu model lokal atau GPU?
 
-Tidak untuk pemakaian tool dan persetujuan biasa. Pencarian memori mode kata kunci berjalan tanpa model. Pencarian semantik atau hibrida butuh model embedding, dan chat butuh model chat terpisah; keduanya bisa lokal lewat Ollama atau endpoint kompatibel. Mesin kecil cukup untuk model embedding dan chat kecil, dan Anda bisa melewati model sama sekali. Lihat [Model dan memori](docs/models.md).
+Tidak untuk pemakaian tool dan persetujuan biasa. Pencarian memori mode kata kunci berjalan tanpa model. Pencarian semantik atau hibrida butuh model embedding, dan chat butuh model chat terpisah; keduanya bisa lokal lewat Ollama atau endpoint kompatibel. Mesin kecil cukup untuk model embedding dan chat kecil, dan Anda bisa melewati model sama sekali. Lihat [Model dan memori](docs/models.md#model-choices-and-hardware) untuk pilihan model, kebutuhan RAM dan rekomendasi spek perangkat.
 
 ### Apakah aman mengarahkan agen ke checkout utama saya?
 
@@ -251,7 +252,7 @@ Build ini melayani satu pemilik dan satu checkout tepercaya. Gateway menerima pe
 
 | Mulai | Pelajari lebih dalam | Bukti dan kepercayaan |
 | --- | --- | --- |
-| [Demo offline](docs/index.html) (buka dari salinan yang sudah diekstrak)<br>[Instalasi Linux](docs/linux.md)<br>[Hubungkan klien](docs/access.md)<br>[Tunnel bawaan](docs/tunnel.md)<br>[Kanal persetujuan](docs/approvals.md) | [Aplikasi desktop](desktop/README.md)<br>[Arsitektur](docs/ARCHITECTURE.md)<br>[Model dan memori](docs/models.md)<br>[Job dan alur kerja](docs/workflows.md)<br>[Konektor dan integrasi](docs/integrations.md)<br>[Desktop virtual](docs/desktop.md) | [Evaluasi](docs/EVALUATION.md)<br>[Reliability](docs/RELIABILITY.md)<br>[Metodologi performa](docs/PERFORMANCE.md)<br>[Keamanan](SECURITY.md)<br>[Audit](docs/AUDIT.md) dan [analisis pesaing](docs/COMPETITOR-ANALYSIS.md) |
+| [Panduan mulai](docs/getting-started.id.md) ([EN](docs/getting-started.md))<br>[Demo offline](docs/index.html) (buka dari salinan yang sudah diekstrak)<br>[Instalasi Linux](docs/linux.md)<br>[Hubungkan klien](docs/access.md)<br>[Tunnel bawaan](docs/tunnel.md)<br>[Kanal persetujuan](docs/approvals.md) | [Aplikasi desktop](desktop/README.md)<br>[Arsitektur](docs/ARCHITECTURE.md)<br>[Model dan memori](docs/models.md)<br>[Job dan alur kerja](docs/workflows.md)<br>[Konektor dan integrasi](docs/integrations.md)<br>[Desktop virtual](docs/desktop.md) | [Evaluasi](docs/EVALUATION.md)<br>[Reliability](docs/RELIABILITY.md)<br>[Metodologi performa](docs/PERFORMANCE.md)<br>[Keamanan](SECURITY.md)<br>[Audit](docs/AUDIT.md) dan [analisis pesaing](docs/COMPETITOR-ANALYSIS.md)<br>[Audit kegunaan](docs/USABILITY-AUDIT.md) |
 | [Opsi deployment](docs/DEPLOYMENT.md) | [Roadmap](docs/ROADMAP.md) | [Kompatibilitas](docs/COMPATIBILITY.md)<br>[Changelog](CHANGELOG.md) |
 
 ## Kontribusi

@@ -45,6 +45,7 @@
 
 Remote assistants are useful until they need your checkout. Giving a hosted agent a shell on your laptop is not a trade most people want to make. AnywhereMCP puts a narrow, auditable gate in front of the workspace instead: a token per client, explicit tool rules, human approval when a rule asks, and a record of what happened.
 
+- [Getting started without a developer background](docs/getting-started.md): plain steps for install, the first connection, client settings, approvals and troubleshooting. Also available in [Bahasa Indonesia](docs/getting-started.id.md).
 - [Repository audit](docs/AUDIT.md): feature inventory, gaps and fixes landed since the baseline.
 - [Architecture](docs/ARCHITECTURE.md): trust boundaries and data flow.
 - [Competitor analysis](docs/COMPETITOR-ANALYSIS.md): official-source comparison with Obot, Docker MCP Gateway, IBM ContextForge, Bifrost and Composio.
@@ -213,7 +214,7 @@ No. Loopback use needs neither. For remote clients you can run your own HTTPS pr
 
 ### Do I need a local model or a GPU?
 
-No for normal tool approval. Keyword memory search works without a model. Semantic or hybrid search needs an embedding model, and chat needs a separate chat model; both can stay local through Ollama or a compatible endpoint. Small machines work for small embedding and chat models, and you can skip models entirely. See [Models and memory](docs/models.md).
+No for normal tool approval. Keyword memory search works without a model. Semantic or hybrid search needs an embedding model, and chat needs a separate chat model; both can stay local through Ollama or a compatible endpoint. Small machines work for small embedding and chat models, and you can skip models entirely. See [Models and memory](docs/models.md#model-choices-and-hardware) for model choices, RAM needs and recommended device specs.
 
 ### Is it safe to point an agent at my main checkout?
 
@@ -266,7 +267,7 @@ This build serves one owner and one trusted checkout. It accepts Streamable HTTP
 
 | Get started | Go deeper | Trust and evidence |
 | --- | --- | --- |
-| [Offline demo](docs/index.html) (open from an extracted copy)<br>[Linux installation](docs/linux.md)<br>[Connect a client](docs/access.md)<br>[Built-in tunnel](docs/tunnel.md)<br>[Approval channels](docs/approvals.md) | [Desktop app](desktop/README.md)<br>[Architecture](docs/ARCHITECTURE.md)<br>[Models and memory](docs/models.md)<br>[Jobs and workflows](docs/workflows.md)<br>[Connectors and integrations](docs/integrations.md)<br>[Virtual desktop](docs/desktop.md) | [Evaluation](docs/EVALUATION.md)<br>[Reliability](docs/RELIABILITY.md)<br>[Performance methodology](docs/PERFORMANCE.md)<br>[Security](SECURITY.md)<br>[Audit](docs/AUDIT.md) and [competitor analysis](docs/COMPETITOR-ANALYSIS.md) |
+| [Getting started](docs/getting-started.md) ([ID](docs/getting-started.id.md))<br>[Offline demo](docs/index.html) (open from an extracted copy)<br>[Linux installation](docs/linux.md)<br>[Connect a client](docs/access.md)<br>[Built-in tunnel](docs/tunnel.md)<br>[Approval channels](docs/approvals.md) | [Desktop app](desktop/README.md)<br>[Architecture](docs/ARCHITECTURE.md)<br>[Models and memory](docs/models.md)<br>[Jobs and workflows](docs/workflows.md)<br>[Connectors and integrations](docs/integrations.md)<br>[Virtual desktop](docs/desktop.md) | [Evaluation](docs/EVALUATION.md)<br>[Reliability](docs/RELIABILITY.md)<br>[Performance methodology](docs/PERFORMANCE.md)<br>[Security](SECURITY.md)<br>[Audit](docs/AUDIT.md) and [competitor analysis](docs/COMPETITOR-ANALYSIS.md)<br>[Usability audit](docs/USABILITY-AUDIT.md) |
 | [Deployment options](docs/DEPLOYMENT.md) | [Roadmap](docs/ROADMAP.md) | [Compatibility](docs/COMPATIBILITY.md)<br>[Changelog](CHANGELOG.md) |
 
 ## Contribute
