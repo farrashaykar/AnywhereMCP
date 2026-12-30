@@ -129,6 +129,8 @@ In the console:
 6. Copy both values shown in the panel:
    - the **MCP address**, usually `http://127.0.0.1:8931/mcp`;
    - the **connection token**. It is shown only once.
+7. Optional: choose **Test connection** to check that the token is valid and
+   see whether a read tool is allowed. It does not create an approval request.
 
 If you close the panel before copying the token, you cannot see it again.
 Revoke that connection and create a new one.

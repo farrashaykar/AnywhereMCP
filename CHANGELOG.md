@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Add **Test connection** to the one-time token panel and the additive
+  `connection_test` owner operation. It validates the token, pause state, scope
+  and tool rules without returning the token or creating an approval request,
+  and is included in the desktop owner-operation allowlist.
+- Lead approval, policy and activity rows with plain task labels such as
+  **Read a file**, **Change a file** and **Run a job**, while keeping the raw
+  MCP tool name beside them in monospace.
 - Keep npm wrapper smoke aligned with the source version: the `npm-smoke` job
   syncs `npm/package.json` to `Cargo.toml` before installing, matching the
   publish workflow. This fixes the v1.0.2 wrapper mismatch on main where the

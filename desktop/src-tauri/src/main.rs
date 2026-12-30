@@ -27,6 +27,7 @@ const OWNER_OPERATIONS: &[&str] = &[
     "channels",
     "channel_config",
     "channel_test",
+    "connection_test",
     "checkpoints",
     "preview",
     "rollback",
@@ -594,6 +595,7 @@ mod tests {
         for op in [
             "state",
             "issue",
+            "connection_test",
             "workflow_save",
             "kill_switch",
             "unlock",

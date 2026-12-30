@@ -187,6 +187,8 @@ class Clients(unittest.TestCase):
             expect(tab.get_by_text("MCP address", exact=True)).to_be_visible()
             expect(tab.locator(".drawer .endpoint code").first).to_contain_text("/mcp")
             token = tab.locator(".drawer .endpoint code").last.inner_text()
+            click("Test connection")
+            expect(tab.get_by_role("status")).to_contain_text("Token is valid")
             self.assertIsNone(h.owner()["agents"][0]["expires"])
             click("Done")
             click("Add connection")

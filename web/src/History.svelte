@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { runOutcomeLabel, runOutcomeTone, timestamp, type Snapshot } from './api'
+  import { runOutcomeLabel, runOutcomeTone, timestamp, toolLabel, type Snapshot } from './api'
   import Download from '@lucide/svelte/icons/download'
   let {
     history,
@@ -64,7 +64,8 @@
       {#each runs as run}
         <article class="entry">
           <div class="entry-head">
-            <strong>{run.tool}</strong>
+            <strong>{toolLabel(run.tool)}</strong>
+            <code class="tool-raw">{run.tool}</code>
             <span class={['tag', runOutcomeTone(run.outcome)]}>{runOutcomeLabel(run.outcome)}</span>
             <span class="right mono">{run.ms === null ? '-' : run.ms + ' ms'}</span>
           </div>

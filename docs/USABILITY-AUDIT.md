@@ -42,6 +42,8 @@ surfaces.
 | 11 | Low | The Workflows page told a non-developer to edit `jobs.toml` with no context. | Copy now says jobs are fixed commands chosen by whoever set up the gateway, that existing workflows can still be run, and that new jobs stay denied until their rule changes. | Done |
 | 12 | Low | Raw activity operation names are still shown to all owners. | Left as-is; they are useful for audit and export. | Open, suggestion |
 | 13 | Low | The browser console at `v1.0.2` still uses a technical sign-in page, while the v2 desktop app signs in automatically. | Improved the browser sign-in explanation, but did not redesign the old 1.0.x line beyond patch scope. | Open, accepted difference |
+| 14 | Medium | After copying the token there was no quick way to tell whether the token, scope and policy would work before pasting it into the AI client. | Added **Test connection** in the token reveal panel and the additive `connection_test` owner operation. It validates the token, pause state, scope and policy without echoing the token or creating an approval request. | Done |
+| 15 | Medium | Approval, policy and activity rows led with raw MCP tool names such as `read_file` and `write_file`. | Rows now lead with a plain task label such as **Read a file**, **Change a file** or **Run a job**, while the technical name stays visible beside it in monospace. | Done |
 
 ## What the new in-app guide covers
 
@@ -67,36 +69,27 @@ Ordered by user impact for a non-developer. None of these are claimed as done.
    and open the desktop app without Cargo or Node.js, the primary flow still
    starts in a terminal. Gate: Windows, macOS and Linux signed artifacts plus a
    plain download page and update path.
-2. **Add a one-click connection check.** After creating a connection, offer a
-   **Run a quick check** button that uses the new token to call `list_files` on
-   a harmless file and shows a plain pass or fail message. It should never echo
-   the token and should expire the check token on failure. This would replace
-   the vague "nothing happens" moment in most first trials.
-3. **Localize the console for Indonesian.** The README and getting-started
+2. **Localize the console for Indonesian.** The README and getting-started
    guide are bilingual, but the console copy is English. Add a language
    preference and Indonesian strings for navigation, approvals, Connections and
    the Help guide after the Night Watch UI is frozen.
-4. **Run a moderated test with five non-developers.** Give each participant a
+3. **Run a moderated test with five non-developers.** Give each participant a
    disposable workspace and the task "connect your AI client and approve one
    read". Measure time to first successful approval, where they look for the
    token, and whether they confuse the owner key with an agent token. Record
    observations without claiming generalization from five people.
-5. **Replace raw tool names in Connections, Approvals and Workflows.** Keep the
-   technical name visible in monospace, but lead with a task label such as
-   "Read a file", "Change a file", "Run a job" and "Search notes". This helps
-   owners who do not know the MCP tool vocabulary.
-6. **Add a job setup helper and clearer Jobs split.** A non-developer cannot add
+4. **Add a job setup helper and clearer Jobs split.** A non-developer cannot add
    a new job without editing `jobs.toml`. Either provide a form for the fixed
    command fields with a preview of the exact command, or keep jobs explicitly
    documented as an advanced setup task. The current empty state now says so.
-7. **Make the model guide device-aware.** Detect available RAM and whether a
+5. **Make the model guide device-aware.** Detect available RAM and whether a
    GPU is present on the host and label the matching tier in Models. Do not send
    hardware details anywhere or block manual choice.
-8. **Give plain-language error messages for the most common failures.** Map
+6. **Give plain-language error messages for the most common failures.** Map
    gateway errors for wrong token, expired token, paused access, missing model
    and tunnel pairing failure to one sentence plus a next action. Keep the raw
    error available behind a details control.
-9. **Add a printable one-page quick card.** A single page with the four values
+7. **Add a printable one-page quick card.** A single page with the four values
    an owner needs (console address, MCP address, where the owner key lives,
    where to click) is useful for handing a machine to a less technical owner.
 
@@ -111,7 +104,10 @@ npm run build --prefix web
 ```
 
 CI runs the Playwright console test, which opens **Help & guide**, checks the
-**Start here** panel and verifies the token reveal contains both the address and
-the token. That run is the source of truth for the UI assertions. The model
-tables, getting-started guides and docs site are static content checked by the
-link test and the offline site test.
+**Start here** panel, verifies the token reveal contains both the address and
+the token, and clicks **Test connection** to confirm the token check reports a
+valid connection. The integration suite also checks that `connection_test`
+never creates an approval request and rejects revoked or invalid tokens. That
+run is the source of truth for the UI assertions. The model tables,
+getting-started guides and docs site are static content checked by the link
+test and the offline site test.

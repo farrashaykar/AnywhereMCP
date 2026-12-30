@@ -335,6 +335,27 @@ class Gateway(unittest.TestCase):
             self.assertTrue(self.call(token, tool, **args)["isError"])
         self.assertFalse(self.owner()["approvals"])
 
+    def test_connection_test_is_read_only(self):
+        issued = self.issue("--read-only", "--tool", "list_files")
+        result = self.owner("connection_test", token=issued["token"])
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["tool"], "list_files")
+        self.assertEqual(result["rule"], "allow")
+        policy = self.owner()["policy"]
+        policy["rules"]["list_files"] = "ask"
+        self.owner("policy", **policy)
+        asked = self.owner("connection_test", token=issued["token"])
+        self.assertTrue(asked["ok"])
+        self.assertEqual(asked["rule"], "ask")
+        self.assertFalse(self.owner()["approvals"])
+        self.owner("revoke", id=issued["id"])
+        with self.assertRaises(httpx.HTTPStatusError) as error:
+            self.owner("connection_test", token=issued["token"])
+        self.assertEqual(error.exception.response.status_code, 400)
+        with self.assertRaises(httpx.HTTPStatusError) as error:
+            self.owner("connection_test", token="0" * 64)
+        self.assertEqual(error.exception.response.status_code, 400)
+
     def test_limits_per_token_and_deduplication(self):
         token = self.issue()["token"]
         for i in range(8):

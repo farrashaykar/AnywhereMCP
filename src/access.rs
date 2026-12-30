@@ -1,5 +1,10 @@
 //! Optional grants narrow what a token can do. They never override policy.
-use crate::{Config, harness::Jobs, policy::Policy, store::Store};
+use crate::{
+    Config,
+    harness::Jobs,
+    policy::{Policy, Rule},
+    store::Store,
+};
 use anyhow::{Context, Result, ensure};
 use rusqlite::OptionalExtension;
 use serde::{Deserialize, Serialize};
@@ -78,6 +83,72 @@ pub fn issue(db: &mut Store, args: &Value, jobs: &Jobs) -> Result<Value> {
     let mut args = args.clone();
     args["scope"] = json!(scope);
     db.admin("issue", &args)
+}
+
+pub fn test(db: &Store, args: &Value) -> Result<Value> {
+    let token = args["token"]
+        .as_str()
+        .context("Provide a connection token")?;
+    let agent = match db.authenticate(token) {
+        Ok(agent) => agent,
+        Err(error) => {
+            let _ = db.audit("Unknown", "connection_test", "unauthorized");
+            return Err(error);
+        }
+    };
+    let policy = db.policy()?;
+    ensure!(
+        !policy.paused,
+        "Access is paused. Resume access before testing."
+    );
+    let scope = db.scope(agent.id)?;
+    let probe = json!({"path": ""});
+    let tool = [
+        "list_files",
+        "read_file",
+        "git_status",
+        "git_diff",
+        "memory_search",
+        "handoff_read",
+    ]
+    .into_iter()
+    .find(|tool| {
+        scope
+            .as_ref()
+            .is_none_or(|saved| saved.permits(tool, &probe))
+            && policy.resolve(tool, agent.readonly) != Rule::Deny
+    });
+    let Some(tool) = tool else {
+        let _ = db.audit("Owner", "connection_test", "blocked");
+        return Ok(json!({
+            "ok": false,
+            "id": agent.id,
+            "name": agent.name,
+            "message": "Token is valid, but no read tool is allowed by this connection's scope and rules."
+        }));
+    };
+    let rule = policy.resolve(tool, agent.readonly);
+    let outcome = match rule {
+        Rule::Allow => "allow",
+        Rule::Ask => "ask",
+        Rule::Deny => unreachable!(),
+    };
+    let message = match rule {
+        Rule::Allow => format!("Token is valid. {tool} is allowed for this connection."),
+        Rule::Ask => {
+            format!("Token is valid. {tool} will ask for approval when your client calls it.")
+        }
+        Rule::Deny => unreachable!(),
+    };
+    db.audit("Owner", "connection_test", "ok")?;
+    Ok(json!({
+        "ok": true,
+        "id": agent.id,
+        "name": agent.name,
+        "tool": tool,
+        "rule": outcome,
+        "message": message
+    }))
 }
 
 impl Store {

@@ -235,6 +235,10 @@ async fn operation(app: &App, op: &str, args: Value) -> Result<Value> {
             crate::workflows::admin(app, op, args).await
         }
         "issue" => crate::access::issue(&mut *app.db.lock().await, &args, &app.jobs),
+        "connection_test" => {
+            let db = app.db.lock().await;
+            crate::access::test(&db, &args)
+        }
         "tunnel" => app.db.lock().await.tunnel(&app.config, args),
         "tunnel_connect" => crate::tunnel::connect(app, args).await,
         "tunnel_disconnect" => crate::tunnel::disconnect(app, args).await,

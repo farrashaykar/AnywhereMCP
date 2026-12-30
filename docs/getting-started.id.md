@@ -132,6 +132,8 @@ Di konsol:
 6. Salin dua nilai yang muncul di panel:
    - **MCP address**, biasanya `http://127.0.0.1:8931/mcp`;
    - **connection token**. Token hanya ditampilkan sekali.
+7. Opsional: pilih **Test connection** untuk memastikan token valid dan melihat
+   apakah tool baca diizinkan. Tombol ini tidak membuat permintaan persetujuan.
 
 Jika panel ditutup sebelum token disalin, token tidak bisa dilihat lagi. Cabut
 koneksi itu lalu buat koneksi baru.

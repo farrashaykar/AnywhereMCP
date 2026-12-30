@@ -64,6 +64,22 @@ export const TOOL_DESCRIPTIONS: Record<ToolName, string> = {
   desktop: 'Control the optional virtual desktop',
 }
 
+export const TOOL_LABELS: Record<ToolName, string> = {
+  list_files: 'List a folder',
+  read_file: 'Read a file',
+  write_file: 'Change a file',
+  git_status: 'Check Git status',
+  git_diff: 'Review Git changes',
+  memory_save: 'Save a note',
+  memory_search: 'Search notes',
+  handoff_create: 'Leave a handoff',
+  handoff_read: 'Read handoffs',
+  run_task: 'Run a job',
+  browser_snapshot: 'Inspect a page',
+  connector_call: 'Use a connector',
+  desktop: 'Use virtual desktop',
+}
+
 export const RUN_OUTCOME_LABELS: Record<RunOutcome, string> = {
   ok: 'Completed',
   failed: 'Failed',
@@ -79,6 +95,10 @@ export function toolDescription(tool: string): string {
   return tool in TOOL_DESCRIPTIONS
     ? TOOL_DESCRIPTIONS[tool as ToolName]
     : 'Uses the gateway policy and approval rules.'
+}
+
+export function toolLabel(tool: string): string {
+  return tool in TOOL_LABELS ? TOOL_LABELS[tool as ToolName] : tool.replaceAll('_', ' ')
 }
 
 export function runOutcomeLabel(outcome: string): string {

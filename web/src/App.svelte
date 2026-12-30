@@ -57,6 +57,7 @@
     runOutcomeTone,
     timestamp,
     toolDescription,
+    toolLabel,
     type Snapshot,
     type Policy,
   } from './api'
@@ -129,7 +130,8 @@
     readonly = $state(true),
     unlimited = $state(false),
     duration = $state(60),
-    issued = $state('')
+    issued = $state(''),
+    revealTest = $state<{ ok: boolean; message: string } | null>(null)
   let limited = $state(false),
     grants = $state<string[]>([]),
     jobs = $state<string[]>([])
@@ -176,7 +178,26 @@
       return
     }
     if (issuing) issuing = false
-    else if (issued) issued = ''
+    else if (issued) {
+      issued = ''
+      revealTest = null
+    }
+  }
+  async function testConnection() {
+    if (!issued || busy) return
+    busy = true
+    error = ''
+    revealTest = null
+    try {
+      const result = await request<{ ok: boolean; message: string }>(key, 'connection_test', {
+        token: issued,
+      })
+      revealTest = { ok: result.ok, message: result.message }
+    } catch (e) {
+      revealTest = { ok: false, message: (e as Error).message }
+    } finally {
+      busy = false
+    }
   }
   function openHelp() {
     issuing = false
@@ -206,6 +227,7 @@
     } else if (issuing || issued) {
       issuing = false
       issued = ''
+      revealTest = null
     }
     page = next
     if (next === 'Approvals') approvalTab = 'queue'
@@ -264,6 +286,7 @@
   function newConnection() {
     if (!snapshot) return
     helpOpen = false
+    revealTest = null
     navigate('Connections')
     const p = snapshot.policy
     name = ''
@@ -283,6 +306,7 @@
       const result = await request<{ token?: string }>(key, op, args)
       if (op === 'issue') {
         issued = result.token || ''
+        revealTest = null
         issuing = false
       }
       if (op === 'policy') base = JSON.stringify(draft)
@@ -652,7 +676,8 @@
                 {#if firstApproval}
                   <article class="ov-row pending">
                     <div class="ov-entry-head">
-                      <strong>{firstApproval.tool}</strong>
+                      <strong>{toolLabel(firstApproval.tool)}</strong>
+                      <code class="tool-raw">{firstApproval.tool}</code>
                       <span class="path">{approvalPath(firstApproval)}</span>
                       <span class="when">{minutesLeft(firstApproval.expires)}</span>
                     </div>
@@ -689,7 +714,8 @@
                       <div class="body">
                         <div class="title">
                           <span class="ov-state-dot" style="color: var(--attention)"></span>
-                          {item.tool} · {approvalPath(item)}
+                          {toolLabel(item.tool)} <code class="tool-raw">{item.tool}</code> ·
+                          {approvalPath(item)}
                         </div>
                         <div class="meta">
                           {item.name} #{item.agent} · {approvalSummary(item)}
@@ -969,7 +995,8 @@
               {#each snapshot.approvals as a (a.id)}
                 <article class={['entry', { pending: a.state === 'pending', approved: a.state !== 'pending' }]}>
                   <div class="entry-head">
-                    <strong>{a.tool}</strong>
+                    <strong>{toolLabel(a.tool)}</strong>
+                    <code class="tool-raw">{a.tool}</code>
                     {#if a.state === 'pending'}
                       <span class="tag pending">Pending</span>
                     {:else}
@@ -1130,6 +1157,7 @@
                   {#each Object.keys(draft.rules) as tool}
                     <div class="rule-row">
                       <div class="rule-info">
+                        <strong class="rule-title">{toolLabel(tool)}</strong>
                         <code>{tool}</code>
                         <small>{toolDescription(tool)}</small>
                       </div>
@@ -1464,8 +1492,28 @@
           Add the token as a Bearer token in the Authorization header. Keep it out of chat messages and
           screenshots.
         </small>
+        <div class="connection-test">
+          <button type="button" onclick={testConnection} disabled={busy}>
+            {busy ? 'Testing connection...' : 'Test connection'}
+          </button>
+          <small>
+            Checks that the token is valid and whether a read tool is allowed. It does not open your
+            AI client or create an approval request.
+          </small>
+        </div>
+        {#if revealTest}
+          <p class={['test-result', { bad: !revealTest.ok }]} role="status">{revealTest.message}</p>
+        {/if}
         <div class="drawer-actions">
-          <button class="primary" onclick={() => (issued = '')}>Done</button>
+          <button
+            class="primary"
+            onclick={() => {
+              issued = ''
+              revealTest = null
+            }}
+          >
+            Done
+          </button>
         </div>
       {/if}
     </div>
