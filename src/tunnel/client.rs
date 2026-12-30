@@ -298,6 +298,7 @@ async fn run(
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(65))
+        .tcp_nodelay(true)
         .build()
     {
         Ok(client) => client,

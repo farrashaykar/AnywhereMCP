@@ -160,6 +160,7 @@ async fn handle_connection(
     tcp: TcpStream,
     shared: Arc<ServerShared>,
 ) -> Result<()> {
+    tcp.set_nodelay(true)?;
     let tls = timeout(Duration::from_secs(15), acceptor.accept(tcp))
         .await
         .context("TLS handshake timed out")??;

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Enable TCP_NODELAY on accepted tunnel relay sockets and the gateway's
+  loopback HTTP client used to forward tunnel requests. The first loopback
+  tunnel evaluation measured about 43 to 83 ms overhead, consistent with Nagle
+  and delayed-ACK stalls; re-run after this change.
 - Add tunnel evaluation and review preparation for T1: `tests/tunnel_evaluation.py`
   measures direct loopback MCP calls against the public HTTPS route through the
   local TLS WebSocket relay; `.github/workflows/tunnel-evaluation.yml` publishes
