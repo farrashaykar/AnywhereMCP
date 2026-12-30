@@ -25,6 +25,7 @@
   import History from './History.svelte'
   import ChangePreview from './ChangePreview.svelte'
   import Workflows from './Workflows.svelte'
+  import JobHelper from './JobHelper.svelte'
   import Concurrency from './Concurrency.svelte'
   import Tunnel from './Tunnel.svelte'
   import BuiltinTunnel from './BuiltinTunnel.svelte'
@@ -1399,6 +1400,7 @@
                 </div>
               {/each}
             </div>
+            <JobHelper />
           {/if}
           <div class="chat-tab" hidden={page !== 'Chat'}>
             {#key JSON.stringify(snapshot.ai.settings.chat)}

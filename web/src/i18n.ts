@@ -759,6 +759,30 @@ const en = {
   'err.modelBusy': 'The model server is busy. Wait a moment and try again.',
   'err.writeFailed': 'Write failed. Check the path, file type and that the revision is current.',
   'err.workspace': 'Workspace operation failed. Check the path and file type.',
+  'jh.summary': 'Job setup helper',
+  'jh.intro':
+    'Build a fixed-command job entry to paste into jobs.toml. This helper only shows a preview and copies text; it does not change the gateway or run anything.',
+  'jh.id': 'Job ID',
+  'jh.idPlaceholder': 'lint',
+  'jh.program': 'Program path',
+  'jh.programPlaceholder': 'C:\\Program Files\\nodejs\\npm.cmd',
+  'jh.args': 'Arguments, one per line',
+  'jh.argsPlaceholder': '--version',
+  'jh.argsHelp': 'Each non-empty line becomes one fixed argument. The agent cannot change them.',
+  'jh.tool': 'Job type',
+  'jh.toolRun': 'Run a fixed command',
+  'jh.toolBrowser': 'Inspect a page',
+  'jh.seconds': 'Timeout in seconds',
+  'jh.workflowOnly': 'Only run inside a workflow',
+  'jh.preview': 'Preview for jobs.toml',
+  'jh.copy': 'Copy snippet',
+  'jh.copied': 'Snippet copied.',
+  'jh.copyFailed': 'Copy the snippet manually.',
+  'jh.invalidId': 'Use 1 to 48 letters, digits, underscore or hyphen for the job ID.',
+  'jh.invalidProgram': 'Enter the full absolute path to the program.',
+  'jh.invalidSeconds': 'Timeout must be 1 to 120 seconds.',
+  'jh.note':
+    'Paste this into jobs.toml in the state directory, restart the gateway, then change the matching rule under Policies. New jobs stay denied until then.',
 } as const
 
 export type MessageKey = keyof typeof en
@@ -1495,6 +1519,30 @@ const id: Record<MessageKey, string> = {
   'err.modelBusy': 'Server model sedang sibuk. Tunggu sebentar lalu coba lagi.',
   'err.writeFailed': 'Penulisan gagal. Cek path, jenis file dan pastikan revisinya masih terbaru.',
   'err.workspace': 'Operasi ruang kerja gagal. Cek path dan jenis file.',
+  'jh.summary': 'Bantuan setup job',
+  'jh.intro':
+    'Susun entri job perintah tetap untuk ditempel ke jobs.toml. Bantuan ini hanya menampilkan pratinjau dan menyalin teks; tidak mengubah gateway atau menjalankan apa pun.',
+  'jh.id': 'ID job',
+  'jh.idPlaceholder': 'lint',
+  'jh.program': 'Path program',
+  'jh.programPlaceholder': 'C:\\Program Files\\nodejs\\npm.cmd',
+  'jh.args': 'Argumen, satu per baris',
+  'jh.argsPlaceholder': '--version',
+  'jh.argsHelp': 'Setiap baris tidak kosong menjadi satu argumen tetap. Agen tidak bisa mengubahnya.',
+  'jh.tool': 'Jenis job',
+  'jh.toolRun': 'Jalankan perintah tetap',
+  'jh.toolBrowser': 'Periksa halaman',
+  'jh.seconds': 'Batas waktu dalam detik',
+  'jh.workflowOnly': 'Hanya jalan di dalam alur kerja',
+  'jh.preview': 'Pratinjau untuk jobs.toml',
+  'jh.copy': 'Salin cuplikan',
+  'jh.copied': 'Cuplikan disalin.',
+  'jh.copyFailed': 'Salin cuplikan secara manual.',
+  'jh.invalidId': 'Pakai 1 sampai 48 huruf, angka, garis bawah atau tanda hubung untuk ID job.',
+  'jh.invalidProgram': 'Masukkan path absolut lengkap ke program.',
+  'jh.invalidSeconds': 'Batas waktu harus 1 sampai 120 detik.',
+  'jh.note':
+    'Tempel ke jobs.toml di direktori state, restart gateway, lalu ubah aturan yang sesuai di Kebijakan. Job baru tetap ditolak sampai itu dilakukan.',
 }
 
 export function t(

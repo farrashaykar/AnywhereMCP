@@ -72,15 +72,15 @@ Ordered by user impact for a non-developer. None of these are claimed as done.
    and open the desktop app without Cargo or Node.js, the primary flow still
    starts in a terminal. Gate: Windows, macOS and Linux signed artifacts plus a
    plain download page and update path.
-2. **Run a moderated test with five non-developers.** Give each participant a
-   disposable workspace and the task "connect your AI client and approve one
-   read". Measure time to first successful approval, where they look for the
-   token, and whether they confuse the owner key with an agent token. Record
-   observations without claiming generalization from five people.
-3. **Add a job setup helper and clearer Jobs split.** A non-developer cannot add
-   a new job without editing `jobs.toml`. Either provide a form for the fixed
-   command fields with a preview of the exact command, or keep jobs explicitly
-   documented as an advanced setup task. The current empty state now says so.
+2. **Run a moderated test with five non-developers.** The protocol, tasks,
+   observation sheet and analysis notes are ready in
+   [Usability test kit](usability-test-kit.md). The session itself still needs
+   five real participants; record observations without claiming generalization
+   from a small sample.
+3. **Add a job setup helper and clearer Jobs split.** Workflows now includes a
+   collapsible preview helper that generates a `jobs.toml` entry for a fixed
+   command without writing it or running it. A fully in-console job save with
+   validation and restart handling remains open.
 4. **Make the model guide device-aware.** Detect available RAM and whether a
    GPU is present on the host and label the matching tier in Models. Do not send
    hardware details anywhere or block manual choice.

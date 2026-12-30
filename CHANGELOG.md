@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add a collapsible **Job setup helper** under Workflows that builds and copies
+  a `jobs.toml` snippet for a fixed command with validation and a preview,
+  without changing the gateway or running anything. Add `docs/usability-test-kit.md`
+  with a 30 minute moderation plan, tasks, observation sheet and analysis notes.
 - Add `friendlyError` mappings so common gateway, token, policy, pairing and
   model-server failures reach the console as plain sentences with a next action
   in English and Indonesian; unknown errors keep the raw message. Add printable
