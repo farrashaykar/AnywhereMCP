@@ -22,6 +22,7 @@
   <a href="https://github.com/farrashaykar/AnywhereMCP/stargazers"><img src="https://img.shields.io/github/stars/farrashaykar/AnywhereMCP?style=flat-square&label=stars&color=4f8cff" alt="Bintang GitHub"></a>
   <a href="https://mcpservers.org/servers/farrashaykar/anywheremcp"><img src="https://mcpservers.org/badge.svg" alt="Terdaftar di mcpservers.org"></a>
   <a href="https://glama.ai/mcp/servers/farrashaykar/AnywhereMCP"><img src="https://glama.ai/mcp/servers/farrashaykar/AnywhereMCP/badges/score.svg" alt="AnywhereMCP di Glama"></a>
+  <a href="https://toolindex.org/tools/anywheremcp/"><img src="https://toolindex.org/badges/anywheremcp.svg" alt="Listed in ToolIndex" height="20" width="156"></a>
   <a href="https://mcptoplist.com/server/io.github.farrashaykar%2Fanywheremcp"><img src="https://mcptoplist.com/badge/io.github.farrashaykar%2Fanywheremcp.svg" alt="MCP Toplist: Top 5% server MCP"></a>
   <a href="https://aihot0818.com/tool/farrashaykar-anywheremcp/?ref=badge"><img src="https://img.shields.io/badge/Featured%20on-AI%20Hot%20List-6366f1?style=flat-square&labelColor=111827" alt="Unggulan di AI Hot List"></a>
 </p>
