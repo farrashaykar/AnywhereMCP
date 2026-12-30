@@ -726,6 +726,39 @@ const en = {
   'models.saved': 'Settings saved.',
   'models.rebuilt': 'Index rebuilt.',
   'models.cleared': 'Index cleared. Notes kept.',
+  'err.requestFailed': 'Request failed. Check the gateway and try again.',
+  'err.invalidToken':
+    'That token is not valid. Check that you copied the complete connection token, not the owner key, and that it has not expired or been revoked.',
+  'err.accessExpired':
+    'Access is paused or the token has expired. Resume access from Overview or create a new connection.',
+  'err.gatewayPaused': 'The gateway is paused. Resume access from Overview first.',
+  'err.locked':
+    'The gateway is locked by the kill switch. Unlock it and resume access first.',
+  'err.scope':
+    'This tool is outside the connection scope. Add it to the connection or use a different token.',
+  'err.denied':
+    'A policy rule blocks this action. Change the tool rule under Policies if needed.',
+  'err.queueFull':
+    'The approval queue is full. Resolve older requests before creating more.',
+  'err.unknownTool': 'This tool is not known or is not registered yet.',
+  'err.jobNotRegistered': 'This job is not registered in jobs.toml yet.',
+  'err.pairingFormat': 'The pairing code must be the 64-character hex code from tunnel serve.',
+  'err.pairingUsed':
+    'The pairing code was rejected or already used. Run tunnel serve again for a new code.',
+  'err.tunnelCredentials':
+    'Tunnel credentials were rejected. Pair again with a fresh code.',
+  'err.tunnelHost': 'The tunnel hostname does not match the server configuration.',
+  'err.ownerKey': 'Check your owner key and try again.',
+  'err.modelServer': 'Cannot reach the model server. Check the address and that the server is running.',
+  'err.modelHttp':
+    'The model server answered with an error. Check the model name, credentials and context limit.',
+  'err.modelRemote':
+    'Remote model sharing is off. Enable the remote consent checkbox or use a local server.',
+  'err.modelEndpoint': 'The model server address changed. Select Off, then choose the provider again.',
+  'err.modelName': 'Enter the model name first.',
+  'err.modelBusy': 'The model server is busy. Wait a moment and try again.',
+  'err.writeFailed': 'Write failed. Check the path, file type and that the revision is current.',
+  'err.workspace': 'Workspace operation failed. Check the path and file type.',
 } as const
 
 export type MessageKey = keyof typeof en
@@ -1430,6 +1463,38 @@ const id: Record<MessageKey, string> = {
   'models.saved': 'Pengaturan disimpan.',
   'models.rebuilt': 'Indeks dibangun ulang.',
   'models.cleared': 'Indeks dihapus. Catatan tetap ada.',
+  'err.requestFailed': 'Permintaan gagal. Periksa gateway lalu coba lagi.',
+  'err.invalidToken':
+    'Token tidak valid. Pastikan Anda menyalin token koneksi lengkap, bukan kunci pemilik, dan token belum kedaluwarsa atau dicabut.',
+  'err.accessExpired':
+    'Akses dijeda atau token kedaluwarsa. Lanjutkan akses dari Ringkasan atau buat koneksi baru.',
+  'err.gatewayPaused': 'Gateway sedang dijeda. Lanjutkan akses dari Ringkasan dulu.',
+  'err.locked':
+    'Gateway terkunci karena kill switch. Buka kunci lalu lanjutkan akses dulu.',
+  'err.scope':
+    'Tool ini di luar cakupan koneksi. Tambahkan ke koneksi atau pakai token lain.',
+  'err.denied':
+    'Aturan kebijakan memblokir aksi ini. Ubah aturan tool di Kebijakan jika perlu.',
+  'err.queueFull':
+    'Antrean persetujuan penuh. Selesaikan permintaan lama sebelum membuat yang baru.',
+  'err.unknownTool': 'Tool ini tidak dikenal atau belum terdaftar.',
+  'err.jobNotRegistered': 'Job ini belum terdaftar di jobs.toml.',
+  'err.pairingFormat': 'Kode pairing harus berupa kode hex 64 karakter dari tunnel serve.',
+  'err.pairingUsed':
+    'Kode pairing ditolak atau sudah dipakai. Jalankan tunnel serve lagi untuk kode baru.',
+  'err.tunnelCredentials': 'Kredensial tunnel ditolak. Pairing ulang dengan kode baru.',
+  'err.tunnelHost': 'Hostname tunnel tidak cocok dengan konfigurasi server.',
+  'err.ownerKey': 'Periksa kunci pemilik lalu coba lagi.',
+  'err.modelServer': 'Server model tidak bisa dihubungi. Cek alamat dan pastikan server berjalan.',
+  'err.modelHttp':
+    'Server model menjawab dengan error. Cek nama model, kredensial dan batas konteks.',
+  'err.modelRemote':
+    'Berbagi ke model jarak jauh nonaktif. Centang persetujuan remote atau pakai server lokal.',
+  'err.modelEndpoint': 'Alamat server model berubah. Pilih Nonaktif, lalu pilih provider lagi.',
+  'err.modelName': 'Isi nama model dulu.',
+  'err.modelBusy': 'Server model sedang sibuk. Tunggu sebentar lalu coba lagi.',
+  'err.writeFailed': 'Penulisan gagal. Cek path, jenis file dan pastikan revisinya masih terbaru.',
+  'err.workspace': 'Operasi ruang kerja gagal. Cek path dan jenis file.',
 }
 
 export function t(
@@ -1444,4 +1509,45 @@ export function t(
     }
   }
   return text
+}
+
+const exactErrors: Record<string, MessageKey> = {
+  'Invalid token': 'err.invalidToken',
+  'Access paused or expired': 'err.accessExpired',
+  'Access expired or paused': 'err.accessExpired',
+  'Gateway paused': 'err.gatewayPaused',
+  'Outside the scope of this connection': 'err.scope',
+  'Denied by policy': 'err.denied',
+  'Unknown tool': 'err.unknownTool',
+  'Job not registered': 'err.jobNotRegistered',
+  'Enter the 64-character pairing code': 'err.pairingFormat',
+  'Pairing code rejected or already used': 'err.pairingUsed',
+  'Tunnel credentials rejected. Pair again with a new code.': 'err.tunnelCredentials',
+  'Tunnel host does not match the server configuration': 'err.tunnelHost',
+  'Check your owner key and try again.': 'err.ownerKey',
+  'Model returned no message': 'err.modelHttp',
+  'Invalid vector magnitude': 'err.modelHttp',
+  'Model endpoint changed. Review and save the model again': 'err.modelEndpoint',
+  'Invalid model name': 'err.modelName',
+  'Confirm sending data to this remote server': 'err.modelRemote',
+  'Write failed. Check the path, file type and revision.': 'err.writeFailed',
+  'Workspace operation failed. Check the path, file type and revision.': 'err.workspace',
+}
+
+export function friendlyError(message: string, lang: Locale): string {
+  const raw = message.trim()
+  if (!raw) return t(lang, 'err.requestFailed')
+  if (raw in exactErrors) return t(lang, exactErrors[raw])
+  if (raw.startsWith('Emergency lock active')) return t(lang, 'err.locked')
+  if (raw.startsWith('Approval queue full')) return t(lang, 'err.queueFull')
+  if (raw.startsWith('Model server returned HTTP')) return t(lang, 'err.modelHttp')
+  if (raw.startsWith('Cannot reach the model server')) return t(lang, 'err.modelServer')
+  if (raw.startsWith('Write failed')) return t(lang, 'err.writeFailed')
+  if (raw.startsWith('Workspace operation failed')) return t(lang, 'err.workspace')
+  if (raw.startsWith('Model endpoint changed')) return t(lang, 'err.modelEndpoint')
+  if (raw.startsWith('Invalid model name')) return t(lang, 'err.modelName')
+  if (raw.startsWith('Confirm sending data to this remote server'))
+    return t(lang, 'err.modelRemote')
+  if (raw.startsWith('Model server busy')) return t(lang, 'err.modelBusy')
+  return raw
 }

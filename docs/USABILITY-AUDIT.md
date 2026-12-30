@@ -45,6 +45,8 @@ surfaces.
 | 14 | Medium | After copying the token there was no quick way to tell whether the token, scope and policy would work before pasting it into the AI client. | Added **Test connection** in the token reveal panel and the additive `connection_test` owner operation. It validates the token, pause state, scope and policy without echoing the token or creating an approval request. | Done |
 | 15 | Medium | Approval, policy and activity rows led with raw MCP tool names such as `read_file` and `write_file`. | Rows now lead with a plain task label such as **Read a file**, **Change a file** or **Run a job**, while the technical name stays visible beside it in monospace. | Done |
 | 16 | Medium | The console copy was English only even though the README and getting-started guide are bilingual. | Added a saved language preference under Settings and an Indonesian translation for navigation, header status, Overview, Connections, Approvals, Policies, Settings, Models, Chat, Memory, Workflows, Activity, approval channels, tunnel panels, connectors, virtual desktop, concurrency and the Help guide. English remains the default when the browser language is not Indonesian. | Done |
+| 17 | Medium | Common gateway errors reached the console as raw backend strings. | Added `friendlyError` mappings for invalid or expired tokens, paused or locked access, scope and policy denial, missing jobs or tools, pairing and tunnel failures, and model server failures in English and Indonesian. Unknown errors keep the raw message. | Done |
+| 18 | Low | An owner had no single offline page to print with the key addresses and first-run steps. | Added printable `docs/quick-card.md` and `docs/quick-card.id.md`, linked from both READMEs. | Done |
 
 ## What the new in-app guide covers
 
@@ -82,13 +84,6 @@ Ordered by user impact for a non-developer. None of these are claimed as done.
 4. **Make the model guide device-aware.** Detect available RAM and whether a
    GPU is present on the host and label the matching tier in Models. Do not send
    hardware details anywhere or block manual choice.
-5. **Give plain-language error messages for the most common failures.** Map
-   gateway errors for wrong token, expired token, paused access, missing model
-   and tunnel pairing failure to one sentence plus a next action. Keep the raw
-   error available behind a details control.
-6. **Add a printable one-page quick card.** A single page with the four values
-   an owner needs (console address, MCP address, where the owner key lives,
-   where to click) is useful for handing a machine to a less technical owner.
 
 ## Verification
 

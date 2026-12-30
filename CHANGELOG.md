@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add `friendlyError` mappings so common gateway, token, policy, pairing and
+  model-server failures reach the console as plain sentences with a next action
+  in English and Indonesian; unknown errors keep the raw message. Add printable
+  `docs/quick-card.md` and `docs/quick-card.id.md` and link them from both
+  READMEs.
 - Add a saved language preference under Settings and complete the Indonesian
   console pass across navigation, header status, Overview, Connections,
   Approvals, Policies, Settings, Models, Chat, Memory, Workflows, Activity,

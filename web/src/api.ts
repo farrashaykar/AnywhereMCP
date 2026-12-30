@@ -1,4 +1,5 @@
-import { t, type Locale } from './i18n'
+import { get } from 'svelte/store'
+import { friendlyError, locale, t, type Locale } from './i18n'
 
 export type ToolName =
   | 'list_files'
@@ -262,22 +263,31 @@ export async function desktopStatus(): Promise<DesktopStatus> {
 }
 
 export async function request<T>(key: string, op: string, args: unknown = {}): Promise<T> {
+  const lang = get(locale)
   const invoke = tauriInvoke()
   if (invoke) {
     try {
       return (await invoke('owner_request', { op, args })) as T
     } catch (e) {
       const message = typeof e === 'string' ? e : e instanceof Error ? e.message : 'Request failed'
-      throw new Error(message || 'Request failed')
+      throw new Error(friendlyError(message || t(lang, 'err.requestFailed'), lang))
     }
   }
-  const response = await fetch('/api/' + op, {
-    method: 'POST',
-    body: JSON.stringify(args),
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key.trim() },
-  })
-  if (response.status === 401) throw new Error('Check your owner key and try again.')
-  if (!response.ok) throw new Error((await response.json()).error || 'Request failed')
+  let response: Response
+  try {
+    response = await fetch('/api/' + op, {
+      method: 'POST',
+      body: JSON.stringify(args),
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key.trim() },
+    })
+  } catch {
+    throw new Error(friendlyError('', lang))
+  }
+  if (response.status === 401) throw new Error(friendlyError('Check your owner key and try again.', lang))
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    throw new Error(friendlyError(body.error || '', lang))
+  }
   return response.json()
 }
 export const timestamp = (t: number) =>
