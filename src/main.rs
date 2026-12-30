@@ -6,6 +6,7 @@ mod connectors;
 mod container;
 mod desktop;
 mod emergency;
+mod hardware;
 mod harness;
 mod history;
 mod limits;
@@ -48,6 +49,7 @@ struct Gateway {
     ai: ai::Ai,
     channels: channels::Channels,
     reverse: tunnel::Tunnel,
+    hardware: Value,
 }
 type App = Arc<Gateway>;
 

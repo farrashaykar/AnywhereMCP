@@ -213,6 +213,7 @@ export type Snapshot = {
     state: string
   }[]
   desktop: string | null
+  hardware: { total_memory_mb: number | null; cpus: number | null }
   vault: { unlocked: boolean; entries: Record<string, { enabled: boolean; stored: boolean }> }
   jobs: Record<
     string,

@@ -6,17 +6,62 @@
     type Provider,
     type Model,
     type Settings,
+    type Snapshot,
     type ConsoleProps,
   } from './api'
   import RotateCw from '@lucide/svelte/icons/rotate-cw'
   import Cpu from '@lucide/svelte/icons/cpu'
   import MessageSquare from '@lucide/svelte/icons/message-square'
   import { locale, t, type MessageKey } from './i18n'
-  let { owner, ai, refresh }: ConsoleProps = $props()
+  let {
+    owner,
+    ai,
+    refresh,
+    hardware,
+  }: ConsoleProps & { hardware: Snapshot['hardware'] } = $props()
   const tasks: { key: Task; title: MessageKey; icon: typeof Cpu }[] = [
     { key: 'embedding', title: 'models.embedding', icon: Cpu },
     { key: 'chat', title: 'models.chatModel', icon: MessageSquare },
   ]
+  let gpu = $state<string | null>(null)
+  let ramGb = $derived(
+    hardware?.total_memory_mb ? Math.round(hardware.total_memory_mb / 102.4) / 10 : null,
+  )
+  let gpuUseful = $derived(
+    gpu !== null && !/swiftshader|llvmpipe|software|basic render/i.test(gpu),
+  )
+  let gpuName = $derived(
+    gpu
+      ? gpu
+          .replace(/^ANGLE \(([^,]+), /, '$1 ')
+          .replace(/\s*Direct3D.*$/i, '')
+          .slice(0, 64)
+      : null,
+  )
+  let tier = $derived.by(() => {
+    if (ramGb === null) return null
+    if (ramGb >= 24) return '24'
+    if (ramGb >= 16) return '16'
+    return '8'
+  })
+  $effect(() => {
+    if (typeof document === 'undefined') return
+    try {
+      const canvas = document.createElement('canvas')
+      const gl = (canvas.getContext('webgl') ||
+        canvas.getContext('experimental-webgl')) as WebGLRenderingContext | null
+      if (!gl) return
+      const extension = gl.getExtension('WEBGL_debug_renderer_info')
+      const renderer = extension
+        ? gl.getParameter(extension.UNMASKED_RENDERER_WEBGL)
+        : gl.getParameter(gl.RENDERER)
+      if (typeof renderer === 'string' && renderer.trim()) gpu = renderer.trim()
+      const lose = gl.getExtension('WEBGL_lose_context')
+      lose?.loseContext()
+    } catch {
+      gpu = null
+    }
+  })
   let draft = $state<Settings>(untrack(() => $state.snapshot(ai.settings)))
   let busy = $state(''),
     error = $state(''),
@@ -234,6 +279,22 @@
     <summary>{t($locale, 'models.guideSummary')}</summary>
     <p>{t($locale, 'models.guideIntro')}</p>
     <p class="quick-pick">{t($locale, 'models.quickPick')}</p>
+    <div class="device-detected">
+      <strong>{t($locale, 'models.detectedTitle')}</strong>
+      {#if ramGb !== null}
+        <span
+          >{t($locale, 'models.detectedSpecs', { ram: ramGb, cpus: hardware?.cpus ?? '?' })}</span
+        >
+        <span
+          >{gpuUseful && gpuName
+            ? t($locale, 'models.detectedGpu', { gpu: gpuName })
+            : t($locale, 'models.detectedNoGpu')}</span
+        >
+        {#if tier}<span class="tier">{t($locale, 'models.detectedTier', { tier })}</span>{/if}
+      {:else}
+        <span>{t($locale, 'models.detectedUnknown')}</span>
+      {/if}
+    </div>
     <div class="guide-scroll">
       <table>
         <thead>
@@ -311,14 +372,17 @@
       </table>
     </div>
     <ul class="device-list">
-      <li>
+      <li class={{ matched: tier === '8' }}>
         <strong>{t($locale, 'models.tier8Title')}</strong> {t($locale, 'models.tier8')}
+        {#if tier === '8'}<em>{t($locale, 'models.detectedMatch')}</em>{/if}
       </li>
-      <li>
+      <li class={{ matched: tier === '16' }}>
         <strong>{t($locale, 'models.tier16Title')}</strong> {t($locale, 'models.tier16')}
+        {#if tier === '16'}<em>{t($locale, 'models.detectedMatch')}</em>{/if}
       </li>
-      <li>
+      <li class={{ matched: tier === '24' }}>
         <strong>{t($locale, 'models.tier24Title')}</strong> {t($locale, 'models.tier24')}
+        {#if tier === '24'}<em>{t($locale, 'models.detectedMatch')}</em>{/if}
       </li>
     </ul>
     <small>{t($locale, 'models.guideNote')}</small>
@@ -370,6 +434,38 @@
   }
   .device-list li {
     margin: 6px 0;
+  }
+  .device-list li.matched strong {
+    color: var(--accent);
+  }
+  .device-list li.matched em {
+    margin-left: 6px;
+    color: var(--accent);
+    font-size: 11.5px;
+    font-style: normal;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .device-detected {
+    display: grid;
+    gap: 2px;
+    margin: 12px 0;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface-2);
+    font-size: 12.5px;
+  }
+  .device-detected strong {
+    color: var(--text);
+    font-size: 13px;
+  }
+  .device-detected span {
+    color: var(--sub);
+  }
+  .device-detected .tier {
+    color: var(--accent);
+    font-weight: 600;
   }
   .quick-pick {
     padding: 9px 11px;

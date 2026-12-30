@@ -190,6 +190,8 @@ class Console(unittest.TestCase):
     def test_models_to_chat(self):
         p = self.page
         self.click("Models")
+        p.get_by_text("Choose a model and check device requirements").click()
+        expect(p.get_by_text("This device", exact=True)).to_be_visible()
         p.get_by_label("Provider for embedding").select_option("ollama")
         self.click("Find models")
         expect(p.locator("#embedding-models option")).to_have_count(2)

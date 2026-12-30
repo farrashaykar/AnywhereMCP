@@ -72,6 +72,8 @@ Runs after the feature scope is locked and before D1 UI work. Audit assets from 
 
 Direction approved on 2026-12-28: Night Watch (dark pine surfaces, ivory text, orange primary actions, mint approved/live, amber pending, brick danger) with Geist and Geist Mono. `docs/DESIGN.md`, `docs/design/console.html` and `docs/design/shots/` now carry the Night Watch system and 14 screens. The editable Figma file [AnywhereMCP Desktop Console](https://www.figma.com/design/uOsgTxoDulRnYte71utC2k) holds the Direction v2 approval card, `00 Foundations · Night Watch`, and 14 frames on the Screens page. No private asset was copied. The Svelte console carries the Night Watch tokens, font, brand, saved Light/Dark/System theme, and ported layouts for Overview, Connections (including the Add connection sheet), Approvals tabs, Policies tabs, Settings, Workflows, Memory and Activity ledgers. Models and Chat keep their data-driven structure on the same tokens. D8 closes after the owner walkthrough of the final Screens page.
 
+On 2026-12-31 the owner selected the Daylight direction from four redesigned Overview options. `web/` now implements the Daylight light and dark tokens, the four-part gateway facts strip and the split review sheet with evidence, context and actions; `docs/overview.png` shows the updated console.
+
 ### D9: CI desktop builds and smoke jobs, issue #9
 
 A Tauri build job on windows, macos and ubuntu with signed artifact upload. Installer and npm wrapper smoke jobs already run in Checks. The existing 5-OS Checks matrix stays as it is. Done when desktop artifacts are downloadable for all three OSes and every smoke job is green.

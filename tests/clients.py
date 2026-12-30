@@ -204,6 +204,8 @@ class Clients(unittest.TestCase):
             click("Overview")
             click("Refresh")
             expect(tab.get_by_text("read_file", exact=True).first).to_be_visible()
+            expect(tab.locator(".vitals .vital-label").first).to_contain_text("MCP endpoint")
+            expect(tab.locator(".request.expanded .req-context")).to_be_visible()
             out = os.getenv("AMCP_SHOTS")
             if out:
                 tab.screenshot(path=str(Path(out) / "overview.png"), full_page=True)

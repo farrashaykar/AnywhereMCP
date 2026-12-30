@@ -12,14 +12,16 @@
   import HelpGuide from './HelpGuide.svelte'
   import { locale, LOCALES, setLocale, t, type MessageKey } from './i18n'
   import { onMount } from 'svelte'
-  import Octagon from '@lucide/svelte/icons/octagon-x'
   import Activity from '@lucide/svelte/icons/activity'
   import Boxes from '@lucide/svelte/icons/boxes'
   import Check from '@lucide/svelte/icons/check'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
   import CircleHelp from '@lucide/svelte/icons/circle-help'
+  import Clock from '@lucide/svelte/icons/clock'
   import Copy from '@lucide/svelte/icons/copy'
   import Database from '@lucide/svelte/icons/database'
+  import FileCode from '@lucide/svelte/icons/file-code'
+  import FilePenLine from '@lucide/svelte/icons/file-pen-line'
   import ListChecks from '@lucide/svelte/icons/list-checks'
   import GatewayArt from './GatewayArt.svelte'
   import History from './History.svelte'
@@ -38,8 +40,6 @@
   import MessageSquare from '@lucide/svelte/icons/message-square'
   import Monitor from '@lucide/svelte/icons/monitor'
   import Moon from '@lucide/svelte/icons/moon'
-  import Pause from '@lucide/svelte/icons/pause'
-  import Play from '@lucide/svelte/icons/play'
   import Plus from '@lucide/svelte/icons/plus'
   import RefreshCw from '@lucide/svelte/icons/refresh-cw'
   import ShieldCheck from '@lucide/svelte/icons/shield-check'
@@ -524,7 +524,7 @@
     <div class="body">
       <header>
         <div class="crumb">
-          <Boxes size={18} /><strong>{snapshot.workspace}</strong><ChevronRight size={14} />{t(
+          <strong>{snapshot.workspace}</strong><ChevronRight size={14} />{t(
             $locale,
             pageKeys[page],
           )}
@@ -551,7 +551,7 @@
         </button>
         {#if !snapshot.locked}
           <button class="kill" disabled={stopping} onclick={emergency}>
-            <Octagon size={16} />{t($locale, 'action.killSwitch')}
+            {t($locale, 'action.killSwitch')}
           </button>
         {/if}
       </header>
@@ -628,10 +628,10 @@
             </div>
           {/if}
           {#if page === 'Overview'}
-            <button disabled={busy || snapshot.locked} onclick={pause}>
-              {#if snapshot.policy.paused}<Play size={15} /> {t($locale, 'action.resume')}{:else}<Pause
-                  size={15}
-                /> {t($locale, 'action.pauseAccess')}{/if}
+            <button class="ghost" disabled={busy || snapshot.locked} onclick={pause}>
+              {snapshot.policy.paused
+                ? t($locale, 'action.resume')
+                : t($locale, 'action.pauseAccess')}
             </button>
           {/if}
           {#if ['Overview', 'Connections'].includes(page) && !issuing && !issued}
@@ -640,7 +640,7 @@
               disabled={snapshot.policy.paused}
               onclick={newConnection}
             >
-              <Plus size={17} /> {t($locale, 'action.addConnection')}
+              {t($locale, 'action.addConnection')}
             </button>
           {/if}
         </div>
@@ -692,12 +692,68 @@
               </div>
             </section>
           {/if}
-          <div class="ov-grid">
+          <section class="vitals">
+            <div class="vital">
+              <div class="vital-label">
+                {t($locale, 'ov.mcpEndpoint')}<span class="tag">{t($locale, 'ov.tagLocal')}</span>
+              </div>
+              <div class="endpoint">
+                <code>{snapshot.local_endpoint}</code>
+                <button
+                  class="ov-copy"
+                  aria-label={t($locale, 'conn.copyEndpoint')}
+                  onclick={() => copy(snapshot!.local_endpoint)}
+                >
+                  <Copy size={14} />
+                </button>
+              </div>
+            </div>
+            <div class="vital">
+              <div class="vital-label">{t($locale, 'ov.gateway')}</div>
+              <div class="vital-value">
+                <span class={['good', { muted: offline }]}>
+                  <span class="ov-state-dot"></span>{offline
+                    ? t($locale, 'status.offline')
+                    : t($locale, 'ov.running')}
+                </span>
+              </div>
+              <div class="vital-sub">{t($locale, 'ov.ownerApi')} {ownerLabel}</div>
+              <div class="vital-sub mono">v{snapshot.version}</div>
+            </div>
+            <div class="vital">
+              <div class="vital-label">{t($locale, 'ov.connections')}</div>
+              <div class="vital-value">
+                {t($locale, 'ov.activeCount', { count: snapshot.agents.length })}
+              </div>
+              <div class="vital-sub">
+                {t($locale, 'ov.inFlightSummary', {
+                  a: runningCalls,
+                  b: snapshot.concurrency.limits.calls,
+                })}
+              </div>
+            </div>
+            <div class="vital">
+              <div class="vital-label">{t($locale, 'ov.newTokens')}</div>
+              <div class="vital-value">
+                {snapshot.policy.readonly
+                  ? t($locale, 'ov.readOnly')
+                  : t($locale, 'ov.followRules')}
+              </div>
+              <div class="vital-sub">
+                {t($locale, 'ov.approvalWindow')} {t($locale, 'ov.minutes', {
+                  count: snapshot.policy.approval_minutes,
+                })}
+              </div>
+            </div>
+          </section>
+          <div class="ov-main">
             <div>
               <div class="ov-head">
                 <h2>{t($locale, 'ov.decisionQueue')}</h2>
                 <div class="right">
-                  <span class="tag pending">{t($locale, 'ov.pending', { count: pending })}</span>
+                  <span class="pending-count"
+                    ><span class="dot"></span>{t($locale, 'ov.pending', { count: pending })}</span
+                  >
                   <button class="ov-link" onclick={() => navigate('Approvals')}>
                     {t($locale, 'ov.allApprovals')}<ChevronRight size={13} />
                   </button>
@@ -705,61 +761,109 @@
               </div>
               <div class="ov-dq">
                 {#if firstApproval}
-                  <article class="ov-row pending">
-                    <div class="ov-entry-head">
-                      <strong>{toolLabel(firstApproval.tool)}</strong>
-                      <code class="tool-raw">{firstApproval.tool}</code>
-                      <span class="path">{approvalPath(firstApproval)}</span>
-                      <span class="when">{minutesLeft(firstApproval.expires)}</span>
-                    </div>
-                    <div class="ov-meta">
-                      {firstApproval.name} #{firstApproval.agent}<span class="sep">·</span>{firstApproval.id}
-                    </div>
-                    <p class="ov-ask">{approvalSummary(firstApproval)}</p>
-                    {#if firstApproval.tool === 'write_file' && firstApproval.args.content}
-                      <div class="ov-diff" aria-label="Proposed change">
-                        {#each String(firstApproval.args.content).split('\n').slice(0, 6) as line}
-                          <div class="add">+ {line}</div>
-                        {/each}
+                  <article class="request expanded">
+                    <div class="req-layout">
+                      <div class="req-main">
+                        <div class="req-head">
+                          <div class="req-title">
+                            <span class="tool-glyph">
+                              {#if firstApproval.tool === 'write_file'}<FilePenLine size={18} />{:else}<FileCode
+                                  size={18}
+                                />{/if}
+                            </span>
+                            <div>
+                              <div class="req-name">
+                                {toolLabel(firstApproval.tool)}
+                                <code class="tool-raw">{firstApproval.tool}</code>
+                              </div>
+                              <div class="req-meta">
+                                <span>{firstApproval.name} #{firstApproval.agent}</span>
+                              </div>
+                            </div>
+                          </div>
+                          <div class="req-time">
+                            <span class="status pending"
+                              ><span class="ov-state-dot"></span>{t($locale, 'appr.pendingTag')}</span
+                            >
+                            <span class="when">{minutesLeft(firstApproval.expires)}</span>
+                          </div>
+                        </div>
+                        <div class="pathline">
+                          <FileCode size={15} /><code>{approvalPath(firstApproval)}</code>
+                        </div>
+                        <p class="req-summary">{approvalSummary(firstApproval)}</p>
+                        {#if firstApproval.tool === 'write_file' && firstApproval.args.content}
+                          <div class="ov-diff" aria-label="Proposed change">
+                            {#each String(firstApproval.args.content).split('\n').slice(0, 6) as line}
+                              <div class="add">+ {line}</div>
+                            {/each}
+                          </div>
+                        {:else}
+                          <div class="ov-diff" aria-label="Request arguments">
+                            <div class="ctx">{JSON.stringify(firstApproval.args, null, 2).split('\n').slice(0, 7).join('\n')}</div>
+                          </div>
+                        {/if}
                       </div>
-                    {:else}
-                      <div class="ov-diff" aria-label="Request arguments">
-                        <div class="ctx">{JSON.stringify(firstApproval.args, null, 2).split('\n').slice(0, 7).join('\n')}</div>
+                      <div class="req-context">
+                        <dl class="ctx-facts">
+                          <div class="ctx-fact">
+                            <dt>{t($locale, 'ov.agent')}</dt>
+                            <dd>{firstApproval.name} #{firstApproval.agent}</dd>
+                          </div>
+                          <div class="ctx-fact">
+                            <dt>{t($locale, 'ov.request')}</dt>
+                            <dd class="mono">{firstApproval.id}</dd>
+                          </div>
+                          <div class="ctx-fact">
+                            <dt>{t($locale, 'ov.expiresLabel')}</dt>
+                            <dd class="amber">{minutesLeft(firstApproval.expires)}</dd>
+                          </div>
+                        </dl>
                       </div>
-                    {/if}
-                    <div class="ov-actions">
-                      <button class="primary" onclick={() => navigate('Approvals')}>
-                        {t($locale, 'action.reviewRequest')}
-                      </button>
-                      <button
-                        disabled={busy}
-                        onclick={() =>
-                          action(
-                            'reject',
-                            { id: firstApproval.id },
-                            t($locale, 'msg.requestRejected'),
-                          )}
-                      >
-                        {t($locale, 'action.reject')}
-                      </button>
-                      <span class="hint">
-                        {t($locale, 'ov.expires', { time: timestamp(firstApproval.expires) })}
-                      </span>
+                      <div class="req-actions">
+                        <button class="primary" onclick={() => navigate('Approvals')}>
+                          {t($locale, 'action.reviewRequest')}
+                        </button>
+                        <button
+                          class="ghost"
+                          disabled={busy}
+                          onclick={() =>
+                            action(
+                              'reject',
+                              { id: firstApproval.id },
+                              t($locale, 'msg.requestRejected'),
+                            )}
+                        >
+                          {t($locale, 'action.reject')}
+                        </button>
+                        <span class="hint">
+                          <Clock size={14} />
+                          {t($locale, 'ov.expires', { time: timestamp(firstApproval.expires) })}
+                        </span>
+                      </div>
                     </div>
                   </article>
                   {#each pendingApprovals.slice(1, 4) as item (item.id)}
-                    <article class="ov-row compact">
-                      <div class="body">
-                        <div class="title">
-                          <span class="ov-state-dot" style="color: var(--attention)"></span>
-                          {toolLabel(item.tool)} <code class="tool-raw">{item.tool}</code> ·
-                          {approvalPath(item)}
+                    <article class="request compact">
+                      <span class="tool-glyph amber">
+                        {#if item.tool === 'write_file'}<FilePenLine size={17} />{:else if item.tool === 'run_task'}<Terminal
+                            size={17}
+                          />{:else}<FileCode size={17} />{/if}
+                      </span>
+                      <div class="compact-main">
+                        <div class="req-name">
+                          {toolLabel(item.tool)} <code class="tool-raw">{item.tool}</code>
                         </div>
-                        <div class="meta">
-                          {item.name} #{item.agent} · {approvalSummary(item)}
+                        <div class="req-meta">
+                          <span class="path-inline">{approvalPath(item)}</span>
+                          <span>{item.name} #{item.agent}</span>
+                          <span class="mono">{item.id}</span>
                         </div>
                       </div>
-                      <button onclick={() => navigate('Approvals')}>Review</button>
+                      <div class="compact-right">
+                        <span class="when">{minutesLeft(item.expires)}</span>
+                        <button onclick={() => navigate('Approvals')}>{t($locale, 'ov.review')}</button>
+                      </div>
                     </article>
                   {/each}
                 {:else}
@@ -773,7 +877,7 @@
                 {/if}
               </div>
 
-              <div class="ov-head" style="margin-top: 24px">
+              <div class="ov-head resolved-head">
                 <h2>{t($locale, 'ov.recentlyResolved')}</h2>
                 <div class="right">
                   <button
@@ -791,9 +895,10 @@
                     <div>
                       <div class="name">{run.tool}</div>
                       <div class="sub">
-                        {run.actor} · {run.ms != null
-                          ? `${run.ms} ms`
-                          : t($locale, 'ov.inProgress')}
+                        <span>{run.actor}</span>
+                        <span
+                          >{run.ms != null ? `${run.ms} ms` : t($locale, 'ov.inProgress')}</span
+                        >
                       </div>
                     </div>
                     <span
@@ -822,99 +927,6 @@
                   </div>
                 {/each}
               </div>
-            </div>
-
-            <div class="ov-side">
-              <section class="panel">
-                <div class="ov-panel-title">
-                  <Monitor size={16} />{t($locale, 'ov.addressTitle')}<span class="right tag"
-                    >{t($locale, 'ov.tagLocal')}</span
-                  >
-                </div>
-                <div class="ov-endpoint">
-                  <code>{snapshot.local_endpoint}</code>
-                  <button
-                    class="ov-copy"
-                    aria-label={t($locale, 'conn.copyEndpoint')}
-                    onclick={() => copy(snapshot!.local_endpoint)}
-                  >
-                    <Copy size={14} />
-                  </button>
-                </div>
-                <p class="ov-help">{t($locale, 'ov.addressHelp')}</p>
-              </section>
-
-              <section class="panel">
-                <div class="ov-panel-title">
-                  <Activity size={16} />{t($locale, 'ov.gateway')}
-                </div>
-                <div class="ov-kv">
-                  <div class="kv-row">
-                    <span class="k">{t($locale, 'ov.status')}</span>
-                    <span class={['v', 'good', { muted: offline }]}>
-                      <span class="ov-state-dot"></span>{offline
-                        ? t($locale, 'status.offline')
-                        : t($locale, 'ov.running')}
-                    </span>
-                  </div>
-                  <div class="kv-row">
-                    <span class="k">{t($locale, 'ov.workspace')}</span>
-                    <span class="v mono">{snapshot.workspace}</span>
-                  </div>
-                  <div class="kv-row">
-                    <span class="k">{t($locale, 'ov.ownerApi')}</span>
-                    <span class="v mono">{ownerLabel}</span>
-                  </div>
-                  <div class="kv-row">
-                    <span class="k">{t($locale, 'ov.mcpListener')}</span>
-                    <span class="v mono">{endpointHost(snapshot.local_endpoint)}</span>
-                  </div>
-                  <div class="kv-row">
-                    <span class="k">{t($locale, 'ov.version')}</span>
-                    <span class="v mono">v{snapshot.version}</span>
-                  </div>
-                </div>
-              </section>
-
-              <section class="panel">
-                <div class="ov-panel-title">
-                  <ShieldCheck size={16} />{t($locale, 'ov.posture')}
-                </div>
-                <div class="ov-kv">
-                  <div class="kv-row">
-                    <span class="k">{t($locale, 'ov.connections')}</span>
-                    <span class="v"
-                      >{t($locale, 'ov.activeCount', { count: snapshot.agents.length })}</span
-                    >
-                  </div>
-                  <div class="kv-row">
-                    <span class="k">{t($locale, 'ov.inFlight')}</span>
-                    <span class="v">
-                      {t($locale, 'ov.of', {
-                        a: runningCalls,
-                        b: snapshot.concurrency.limits.calls,
-                      })}
-                    </span>
-                  </div>
-                  <div class="kv-row">
-                    <span class="k">{t($locale, 'ov.newTokens')}</span>
-                    <span class="v">
-                      {snapshot.policy.readonly
-                        ? t($locale, 'ov.readOnly')
-                        : t($locale, 'ov.followRules')}
-                    </span>
-                  </div>
-                  <div class="kv-row">
-                    <span class="k">{t($locale, 'ov.approvalWindow')}</span>
-                    <span class="v">
-                      {t($locale, 'ov.minutes', {
-                        count: snapshot.policy.approval_minutes,
-                      })}
-                    </span>
-                  </div>
-                </div>
-                <p class="ov-note">{t($locale, 'ov.killNote')}</p>
-              </section>
             </div>
           </div>
         {/if}
@@ -1362,7 +1374,13 @@
             <Memory owner={key} ai={snapshot.ai} recent={snapshot.memory} {refresh} {navigate} />
           {/if}
           {#if page === 'Models'}
-            <Models owner={key} ai={snapshot.ai} {refresh} {navigate} />
+            <Models
+              owner={key}
+              ai={snapshot.ai}
+              hardware={snapshot.hardware}
+              {refresh}
+              {navigate}
+            />
           {/if}
           {#if page === 'Workflows'}
             <Workflows {snapshot} owner={key} {refresh} />

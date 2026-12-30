@@ -285,6 +285,7 @@ async fn operation(app: &App, op: &str, args: Value) -> Result<Value> {
                 v["jobs"] = json!(app.jobs);
                 v["ai"] = app.ai.status(&db)?;
                 v["reverse_tunnel"] = app.reverse.status();
+                v["hardware"] = app.hardware.clone();
                 v["locked"] = json!(db.locked()?);
                 v["version"] = json!(env!("CARGO_PKG_VERSION"));
                 Ok(v)
@@ -332,6 +333,7 @@ pub async fn serve(cfg: Config, home: &FsPath, admin_key: String) -> Result<()> 
         slots: tokio::sync::Semaphore::new(8),
         ai: crate::ai::Ai::load()?,
         reverse: crate::tunnel::Tunnel::load(home)?,
+        hardware: crate::hardware::info(),
     });
     app.ai.prune(&*app.db.lock().await)?;
     let retention = Arc::downgrade(&app);

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Redesign the desktop console in the **Daylight** direction chosen by the
+  owner: navy rail, pale canvas, white sheets, one cobalt primary action and a
+  matching navy dark theme. Overview now leads with a four-part facts strip for
+  the MCP endpoint, gateway status, connections and new-token access, followed
+  by one review sheet with evidence, actions and a context column, then
+  hairline rows for other requests and recent runs. Typography, controls,
+  ledgers and settings inherit the same tokens across English and Indonesian.
+- Surface a detected-device summary in the Models guide using the local
+  hardware snapshot: RAM, CPU threads, GPU check and a suggested model tier,
+  with the matching tier highlighted. The hardware summary stays on the host.
 - Add a collapsible **Job setup helper** under Workflows that builds and copies
   a `jobs.toml` snippet for a fixed command with validation and a preview,
   without changing the gateway or running anything. Add `docs/usability-test-kit.md`

@@ -1,10 +1,31 @@
 # Desktop console design
 
-Status: Night Watch direction approved by the owner on 2026-12-28 and applied to
-the review mock, the Figma Foundations and Screens pages, and the saved
-screenshots. This is the D8 design system; the owner can still request changes
-in Figma during the final walkthrough. It does not replace the frozen owner API
-contract in `docs/OWNER-API.md`.
+Status: the owner chose the **Daylight** direction on 2026-12-31 and it is
+applied to the Svelte console in `web/`. It replaces Night Watch as the active
+console theme. The Night Watch review mock, Figma pages and saved captures stay
+in this document as the previous design record. This does not replace the
+frozen owner API contract in `docs/OWNER-API.md`.
+
+## Daylight update (2026-12-31)
+
+Daylight keeps the Blue Current mark and the Geist family. The console has a
+navy rail (`#0b1a2d`), a pale blue-gray canvas (`#f2f5f8`), white sheets, one
+cobalt action accent (`#2f63e8`) and status colours reserved for pending,
+success and danger. The dark theme switches to a matching navy palette
+(`#07101d` canvas, `#0a1525` surface, `#5c8dff` action) with the same layout.
+The page title is 34 px at weight 600, body copy 14.5 to 16 px, labels 12.5 to
+14 px, and code, paths, endpoints and diffs use Geist Mono with tabular figures
+for times and counts.
+
+Overview places a four-part facts strip above the work area: MCP endpoint,
+gateway status with owner API and version, active connections with calls in
+flight, and new-token access with the approval window. The decision queue
+follows as the focal point. The first pending request sits on one white sheet:
+evidence and actions on the left, agent, request ID and expiry in a right column
+separated by a hairline. Additional pending requests and recently resolved runs
+use hairline rows instead of stacked cards. Each screen keeps one primary
+action; on Overview that is Review request. Light and dark themes, English and
+Indonesian copy, 320 to 1440 px layouts and keyboard focus states ship in `web/`.
 
 The editable Figma file is [AnywhereMCP Desktop Console](https://www.figma.com/design/uOsgTxoDulRnYte71utC2k), created 2026-12-28. The Direction v2 page holds the approved Overview card in dark and light. The Foundations page holds `00 Foundations · Night Watch`: the dark and light tokens, typography, controls, ledger states and screen index. The Screens page holds 14 frames laid out in a two-column review grid: Overview dark and light, Connections, Approvals dark and light, Approvals channels, Add connection drawer, Policies, Settings, Memory, Chat, Workflows, Models and Activity. Frames are 1440 px wide; long pages extend past 900 px so the full content can be edited, while the desktop viewport stays 1440 x 900 with native window chrome.
 
@@ -12,9 +33,11 @@ The HTML review artifact is [`docs/design/console.html`](design/console.html). O
 it in a browser to switch pages, toggle the theme, and open the Add connection
 sheet. It opens in Night Watch dark and includes the light theme. Static
 captures for GitHub review live in `docs/design/shots/`. The HTML is a design
-file, not production code. The Svelte console in `web/` now carries the Night
-Watch tokens, Geist Mono, brand mark and System-first theme with a saved
-Light/Dark/System choice in Settings. The Night Watch layouts are ported for
+file, not production code. The Svelte console in `web/` carries the Daylight
+tokens, Geist Mono, brand mark and System-first theme with a saved
+Light/Dark/System choice in Settings. The Night Watch layouts were the first
+port and remain below as the previous design record; Overview, shell, buttons,
+forms and status colours now follow Daylight. The earlier port covered
 Overview (decision queue, recently resolved runs, endpoint, gateway and access
 posture), Connections (endpoint panel, tunnel rows, active token ledger and
 right-hand Add connection sheet with the one-time token reveal), Approvals
