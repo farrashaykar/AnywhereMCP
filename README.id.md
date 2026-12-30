@@ -11,6 +11,7 @@
 <p align="center">
   <a href="https://github.com/farrashaykar/AnywhereMCP/actions/workflows/checks.yml"><img src="https://img.shields.io/github/actions/workflow/status/farrashaykar/AnywhereMCP/checks.yml?branch=main&style=flat-square&label=checks&logo=github" alt="Status Checks"></a>
   <a href="https://github.com/farrashaykar/AnywhereMCP/releases"><img src="https://img.shields.io/github/v/release/farrashaykar/AnywhereMCP?style=flat-square&label=release&color=4f8cff" alt="Rilis terbaru"></a>
+  <a href="https://github.com/farrashaykar/AnywhereMCP/stargazers"><img src="https://img.shields.io/github/stars/farrashaykar/AnywhereMCP?style=flat-square&label=stars&color=4f8cff" alt="Bintang GitHub"></a>
   <a href="https://www.npmjs.com/package/anywheremcp"><img src="https://img.shields.io/npm/v/anywheremcp?style=flat-square&label=npm&color=cb3837&logo=npm" alt="Paket npm"></a>
   <a href="https://www.npmjs.com/package/anywheremcp"><img src="https://img.shields.io/npm/dm/anywheremcp?style=flat-square&label=downloads&color=cb3837&logo=npm" alt="Unduhan npm"></a>
   <a href="https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.farrashaykar%2Fanywheremcp"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fregistry.modelcontextprotocol.io%2Fv0.1%2Fservers%2Fio.github.farrashaykar%252Fanywheremcp%2Fversions%2Flatest&query=%24.server.version&label=MCP%20Registry&color=4f8cff&style=flat-square" alt="Versi MCP Registry"></a>
@@ -19,7 +20,6 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/farrashaykar/AnywhereMCP/stargazers"><img src="https://img.shields.io/github/stars/farrashaykar/AnywhereMCP?style=flat-square&label=stars&color=4f8cff" alt="Bintang GitHub"></a>
   <a href="https://mcpservers.org/servers/farrashaykar/anywheremcp"><img src="https://mcpservers.org/badge.svg" alt="Terdaftar di mcpservers.org"></a>
   <a href="https://glama.ai/mcp/servers/farrashaykar/AnywhereMCP"><img src="https://glama.ai/mcp/servers/farrashaykar/AnywhereMCP/badges/score.svg" alt="AnywhereMCP di Glama"></a>
   <a href="https://toolindex.org/tools/anywheremcp/"><img src="https://toolindex.org/badges/anywheremcp.svg" alt="Listed in ToolIndex" height="20" width="156"></a>
