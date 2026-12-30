@@ -39,7 +39,7 @@ fn total_memory_mb() -> Option<u64> {
     };
     // SAFETY: status is a valid writable MEMORYSTATUSEX with dwLength set.
     let ok = unsafe { GlobalMemoryStatusEx(&mut status) };
-    (ok != 0).then(|| status.total_phys / (1024 * 1024))
+    (ok != 0).then_some(status.total_phys / (1024 * 1024))
 }
 
 #[cfg(target_os = "linux")]
