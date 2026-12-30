@@ -1,0 +1,30 @@
+name: Tunnel evaluation
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tunnel-evaluation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: rustup update stable --no-self-update
+      - run: rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked
+      - run: python -m pip install httpx
+      - run: python tests/tunnel_evaluation.py -v
+        env:
+          AMCP_BIN: target/release/anywheremcp
+          AMCP_EVAL_TUNNEL_OUT: tunnel-evaluation
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tunnel-evaluation-results
+          path: tunnel-evaluation

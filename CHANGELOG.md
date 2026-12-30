@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add tunnel evaluation and review preparation for T1: `tests/tunnel_evaluation.py`
+  measures direct loopback MCP calls against the public HTTPS route through the
+  local TLS WebSocket relay; `.github/workflows/tunnel-evaluation.yml` publishes
+  raw JSON. Add `docs/tunnel-security-review.md` as a preparation package for
+  the separate security review, explicitly not a sign-off.
 - Add **Test connection** to the one-time token panel and the additive
   `connection_test` owner operation. It validates the token, pause state, scope
   and tool rules without returning the token or creating an approval request,

@@ -92,6 +92,10 @@ gateway reports `https://mcp.example.org:9443/mcp` in
 
 ## Security boundaries
 
+The preparation package for the separate T1 security review is
+[tunnel security review](tunnel-security-review.md). It lists scope, actors,
+implemented controls, assumptions and open questions. It is not a sign-off.
+
 - **Owner API stays loopback.** The relay has no route for `/api/*` and only
   forwards the allowlisted MCP paths. Requests for `/api/state` receive 404
   from the relay.
