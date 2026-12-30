@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { request } from './api'
+  import { locale, t } from './i18n'
   let { owner, program }: { owner: string; program: string } = $props()
   type Session = { active: boolean; shared?: boolean; session?: string }
   let sessionInfo = $state<Session>({ active: false }),
@@ -50,7 +51,7 @@
         if (id === generation) {
           image = ''
           await control('status')
-          error = 'The session changed or closed. Check access before sharing again.'
+          error = t($locale, 'desktop.changedError')
         }
       } finally {
         loading = false
@@ -72,34 +73,34 @@
 </script>
 
 <section>
-  <h2>Virtual desktop</h2>
-  <p>{program} · 960 × 600</p>
-  <p>
-    Starts under your account on a separate Linux display. Keep this preview visible while sharing.
-    After five seconds without a preview, agents lose control.
-  </p>
+  <h2>{t($locale, 'desktop.title')}</h2>
+  <p>{program} · 960 x 600</p>
+  <p>{t($locale, 'desktop.desc')}</p>
   {#if sessionInfo.active}
     <small>
-      {sessionInfo.shared ? 'Agent access enabled' : 'Owner control'} · Session {sessionInfo.session}
+      {sessionInfo.shared
+        ? t($locale, 'desktop.accessEnabled')
+        : t($locale, 'desktop.ownerControl')} ·
+      {t($locale, 'desktop.session', { id: sessionInfo.session || '' })}
     </small>
     <button
       disabled={busy || !image}
       onclick={() => control(sessionInfo.shared ? 'take_over' : 'share')}
     >
-      {sessionInfo.shared ? 'Take over' : 'Share with agents'}
+      {sessionInfo.shared ? t($locale, 'desktop.takeOver') : t($locale, 'desktop.share')}
     </button>
-    <button disabled={busy} onclick={() => control('stop')}>Stop desktop</button>
+    <button disabled={busy} onclick={() => control('stop')}>{t($locale, 'desktop.stop')}</button>
   {:else}
-    <button disabled={busy} onclick={() => control('start')}>Start desktop</button>
+    <button disabled={busy} onclick={() => control('start')}>{t($locale, 'desktop.start')}</button>
   {/if}
   <button
     class="screen"
     bind:this={live}
     disabled={!image || sessionInfo.shared || busy}
     onclick={click}
-    aria-label="Virtual desktop preview"
+    aria-label={t($locale, 'desktop.previewAria')}
   >
-    {#if image}<img alt="Live application screen" src={image} />{/if}
+    {#if image}<img alt={t($locale, 'desktop.imgAlt')} src={image} />{/if}
   </button>
   {#if image}
     {#if !sessionInfo.shared}
@@ -107,7 +108,7 @@
         <button disabled={busy} onclick={() => control('key', { key })}>{key}</button>
       {/each}
     {/if}
-    <a download="desktop.png" href={image}>Save PNG</a>
+    <a download="desktop.png" href={image}>{t($locale, 'desktop.savePng')}</a>
   {/if}
   {#if error}<p role="alert">{error}</p>{/if}
 </section>

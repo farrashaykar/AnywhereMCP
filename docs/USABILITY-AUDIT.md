@@ -44,7 +44,7 @@ surfaces.
 | 13 | Low | The browser console at `v1.0.2` still uses a technical sign-in page, while the v2 desktop app signs in automatically. | Improved the browser sign-in explanation, but did not redesign the old 1.0.x line beyond patch scope. | Open, accepted difference |
 | 14 | Medium | After copying the token there was no quick way to tell whether the token, scope and policy would work before pasting it into the AI client. | Added **Test connection** in the token reveal panel and the additive `connection_test` owner operation. It validates the token, pause state, scope and policy without echoing the token or creating an approval request. | Done |
 | 15 | Medium | Approval, policy and activity rows led with raw MCP tool names such as `read_file` and `write_file`. | Rows now lead with a plain task label such as **Read a file**, **Change a file** or **Run a job**, while the technical name stays visible beside it in monospace. | Done |
-| 16 | Medium | The console copy was English only even though the README and getting-started guide are bilingual. | Added a saved language preference under Settings and an Indonesian translation for navigation, header status, Overview, Connections, Approvals, Policies, Settings and the Help guide. English remains the default when the browser language is not Indonesian. Models, Chat, Workflows, Activity, channel and tunnel panels keep English copy for the next pass. | In progress |
+| 16 | Medium | The console copy was English only even though the README and getting-started guide are bilingual. | Added a saved language preference under Settings and an Indonesian translation for navigation, header status, Overview, Connections, Approvals, Policies, Settings, Models, Chat, Memory, Workflows, Activity, approval channels, tunnel panels, connectors, virtual desktop, concurrency and the Help guide. English remains the default when the browser language is not Indonesian. | Done |
 
 ## What the new in-app guide covers
 
@@ -70,27 +70,23 @@ Ordered by user impact for a non-developer. None of these are claimed as done.
    and open the desktop app without Cargo or Node.js, the primary flow still
    starts in a terminal. Gate: Windows, macOS and Linux signed artifacts plus a
    plain download page and update path.
-2. **Finish the Indonesian console pass.** The language preference and main
-   navigation, Overview, Connections, Approvals, Policies, Settings and Help
-   guide are translated. Models, Chat, Workflows, Activity and the channel and
-   tunnel panels still need Indonesian copy.
-3. **Run a moderated test with five non-developers.** Give each participant a
+2. **Run a moderated test with five non-developers.** Give each participant a
    disposable workspace and the task "connect your AI client and approve one
    read". Measure time to first successful approval, where they look for the
    token, and whether they confuse the owner key with an agent token. Record
    observations without claiming generalization from five people.
-4. **Add a job setup helper and clearer Jobs split.** A non-developer cannot add
+3. **Add a job setup helper and clearer Jobs split.** A non-developer cannot add
    a new job without editing `jobs.toml`. Either provide a form for the fixed
    command fields with a preview of the exact command, or keep jobs explicitly
    documented as an advanced setup task. The current empty state now says so.
-5. **Make the model guide device-aware.** Detect available RAM and whether a
+4. **Make the model guide device-aware.** Detect available RAM and whether a
    GPU is present on the host and label the matching tier in Models. Do not send
    hardware details anywhere or block manual choice.
-6. **Give plain-language error messages for the most common failures.** Map
+5. **Give plain-language error messages for the most common failures.** Map
    gateway errors for wrong token, expired token, paused access, missing model
    and tunnel pairing failure to one sentence plus a next action. Keep the raw
    error available behind a details control.
-7. **Add a printable one-page quick card.** A single page with the four values
+6. **Add a printable one-page quick card.** A single page with the four values
    an owner needs (console address, MCP address, where the owner key lives,
    where to click) is useful for handing a machine to a less technical owner.
 

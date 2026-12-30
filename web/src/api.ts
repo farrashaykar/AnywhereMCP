@@ -1,3 +1,5 @@
+import { t, type Locale } from './i18n'
+
 export type ToolName =
   | 'list_files'
   | 'read_file'
@@ -87,8 +89,12 @@ export const RUN_OUTCOME_LABELS: Record<RunOutcome, string> = {
   running: 'Running',
 }
 
-export function channelLabel(channel: string): string {
-  return channel in CHANNEL_LABELS ? CHANNEL_LABELS[channel as Channel] : channel
+export function channelLabel(channel: string, lang: Locale = 'en'): string {
+  if (channel === 'telegram') return t(lang, 'channel.telegram')
+  if (channel === 'whatsapp') return t(lang, 'channel.whatsapp')
+  if (channel === 'webhook') return t(lang, 'channel.webhook')
+  if (channel === 'ntfy') return t(lang, 'channel.ntfy')
+  return channel
 }
 
 export function toolDescription(tool: string): string {
@@ -101,8 +107,12 @@ export function toolLabel(tool: string): string {
   return tool in TOOL_LABELS ? TOOL_LABELS[tool as ToolName] : tool.replaceAll('_', ' ')
 }
 
-export function runOutcomeLabel(outcome: string): string {
-  return outcome in RUN_OUTCOME_LABELS ? RUN_OUTCOME_LABELS[outcome as RunOutcome] : outcome
+export function runOutcomeLabel(outcome: string, lang: Locale = 'en'): string {
+  if (outcome === 'ok') return t(lang, 'outcome.ok')
+  if (outcome === 'failed') return t(lang, 'outcome.failed')
+  if (outcome === 'interrupted') return t(lang, 'outcome.interrupted')
+  if (outcome === 'running') return t(lang, 'outcome.running')
+  return outcome
 }
 
 export function runOutcomeTone(outcome: string): 'approved' | 'denied' | 'pending' {

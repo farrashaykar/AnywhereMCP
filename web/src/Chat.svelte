@@ -1,5 +1,6 @@
 <script lang="ts">
   import { request, type ConsoleProps, type Entry } from './api'
+  import { locale, t } from './i18n'
   import { tick } from 'svelte'
   import ArrowUp from '@lucide/svelte/icons/arrow-up'
   import Terminal from '@lucide/svelte/icons/terminal'
@@ -85,23 +86,29 @@
           token = text = error = ''
         }}
       >
-        Clear chat
+        {t($locale, 'chat.clear')}
       </button>
-      <button class="icon" aria-label="Chat settings" onclick={() => navigate('Models')}>
+      <button
+        class="icon"
+        aria-label={t($locale, 'chat.settingsAria')}
+        onclick={() => navigate('Models')}
+      >
         <Settings size={18} />
       </button>
     </div>
     <div class="transcript" bind:this={transcript}>
       {#each thread as turn}
         <article>
-          <strong>You</strong>
+          <strong>{t($locale, 'chat.you')}</strong>
           <p class="bodytext">{turn.question}</p>
           <strong class="model">{ai.settings.chat.name}</strong>
           <p class="bodytext">{turn.answer}</p>
           {#if turn.warning}<small>{turn.warning}</small>{/if}
           {#if turn.sources.length}
             <details>
-              <summary>Shared context · {turn.sources.length}</summary>
+              <summary
+                >{t($locale, 'chat.sharedContext', { count: turn.sources.length })}</summary
+              >
               {#each turn.sources as item}
                 <p>[{item.id}] {item.text}</p>
               {/each}
@@ -112,21 +119,19 @@
               <strong class="inline"><Terminal size={16} />{turn.proposal.tool}</strong>
               <pre>{JSON.stringify(turn.proposal.args, null, 2)}</pre>
               <small>
-                {turn.pending
-                  ? 'Review in Approvals, then resume with the same token.'
-                  : 'Check the arguments. Your agent policy applies. The result stays in this tab.'}
+                {turn.pending ? t($locale, 'chat.pendingHelp') : t($locale, 'chat.argsHelp')}
               </small>
               <div class="actions">
                 <input
                   class="grow"
                   type="password"
-                  placeholder="Agent token"
-                  aria-label="Agent token"
+                  placeholder={t($locale, 'chat.agentToken')}
+                  aria-label={t($locale, 'chat.agentToken')}
                   autocomplete="off"
                   bind:value={token}
                 />
                 <button disabled={busy || !token.trim()} onclick={() => run(turn)}>
-                  {turn.pending ? 'Resume request' : 'Submit request'}
+                  {t($locale, turn.pending ? 'chat.resume' : 'chat.submit')}
                 </button>
               </div>
             </div>
@@ -135,8 +140,8 @@
         </article>
       {:else}
         <div class="opening">
-          <h2>Ask about this workspace</h2>
-          <p>Include memory to look up notes and handoffs. Tool suggestions need your review.</p>
+          <h2>{t($locale, 'chat.openingTitle')}</h2>
+          <p>{t($locale, 'chat.openingBody')}</p>
         </div>
       {/each}
     </div>
@@ -149,9 +154,9 @@
     >
       <textarea
         readonly={busy}
-        aria-label="Message"
+        aria-label={t($locale, 'chat.messageAria')}
         maxlength="8000"
-        placeholder="Write a message…"
+        placeholder={t($locale, 'chat.placeholder')}
         bind:value={text}
         onkeydown={(e) => {
           if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
@@ -161,27 +166,24 @@
         }}></textarea>
       <div class="split">
         <label class="inline">
-          <input type="checkbox" bind:checked={context} /> Include memory
+          <input type="checkbox" bind:checked={context} /> {t($locale, 'chat.includeMemory')}
         </label>
-        <label class="inline"><input type="checkbox" bind:checked={tools} /> Suggest tools</label>
+        <label class="inline"><input type="checkbox" bind:checked={tools} /> {t(
+            $locale,
+            'chat.suggestTools',
+          )}</label>
         <button class="primary" disabled={busy || !text.trim()}>
-          {busy ? 'Waiting…' : 'Send'}<ArrowUp size={15} />
+          {busy ? t($locale, 'chat.waiting') : t($locale, 'chat.send')}<ArrowUp size={15} />
         </button>
       </div>
     </form>
-    <small>
-      Each message includes up to six prior exchanges. Clear the chat before switching topics.
-      Reloading clears this conversation.
-    </small>
+    <small>{t($locale, 'chat.footer')}</small>
   </section>
 {:else}
   <section>
-    <h2>Choose a chat model</h2>
-    <p>
-      Connect Ollama, LM Studio or another compatible server. You decide when to share workspace
-      memory.
-    </p>
-    <button class="primary" onclick={() => navigate('Models')}>Set up chat</button>
+    <h2>{t($locale, 'chat.chooseTitle')}</h2>
+    <p>{t($locale, 'chat.chooseBody')}</p>
+    <button class="primary" onclick={() => navigate('Models')}>{t($locale, 'chat.setup')}</button>
   </section>
 {/if}
 

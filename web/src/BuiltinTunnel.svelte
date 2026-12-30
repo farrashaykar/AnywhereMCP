@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { Snapshot } from './api'
+  import { locale, t } from './i18n'
+  import type { MessageKey } from './i18n'
   let {
     reverse,
     busy,
@@ -13,21 +15,21 @@
     disconnect: (forget: boolean) => Promise<boolean>
     reconnect: () => Promise<boolean>
   } = $props()
-  const stateLabels: Record<string, string> = {
-    unconfigured: 'Not configured',
-    disconnected: 'Disconnected',
-    connecting: 'Connecting',
-    connected: 'Connected',
-    reconnecting: 'Reconnecting',
-    stopped: 'Stopped',
-    error: 'Error',
+  const stateLabels: Record<string, MessageKey> = {
+    unconfigured: 'bt.stateNotConfigured',
+    disconnected: 'bt.stateDisconnected',
+    connecting: 'bt.stateConnecting',
+    connected: 'bt.stateConnected',
+    reconnecting: 'bt.stateReconnecting',
+    stopped: 'bt.stateStopped',
+    error: 'bt.stateError',
   }
   let server = $state('')
   let host = $state('')
   let code = $state('')
   let working = $state(false)
   function stateLabel(state: string) {
-    return stateLabels[state] || state
+    return state in stateLabels ? t($locale, stateLabels[state]) : state
   }
   function stateClass(state: string) {
     if (state === 'connected') return 'approved'
@@ -47,8 +49,7 @@
     working = false
   }
   async function stop(forget: boolean) {
-    if (forget && !confirm('Stop the tunnel, delete the saved credential and unregister the hostname?'))
-      return
+    if (forget && !confirm(t($locale, 'bt.forgetConfirm'))) return
     working = true
     await disconnect(forget)
     working = false
@@ -63,10 +64,8 @@
 <section class="builtin-tunnel">
   <div class="tunnel-head">
     <div class="grow">
-      <strong>Built-in reverse tunnel</strong>
-      <small>
-        Publish only the MCP listener through your own VPS. The owner API stays on loopback.
-      </small>
+      <strong>{t($locale, 'bt.title')}</strong>
+      <small>{t($locale, 'bt.desc')}</small>
     </div>
     {#if reverse.configured}
       <span class={['tag', stateClass(reverse.state)]}>{stateLabel(reverse.state)}</span>
@@ -75,12 +74,12 @@
   {#if reverse.configured}
     <div class="tunnel-info">
       <div>
-        <small>Public endpoint</small>
-        <code>{reverse.endpoint || 'Pending'}</code>
+        <small>{t($locale, 'bt.publicEndpoint')}</small>
+        <code>{reverse.endpoint || t($locale, 'bt.pending')}</code>
       </div>
       <div>
-        <small>Server</small>
-        <code>{reverse.server || 'Pending'}</code>
+        <small>{t($locale, 'bt.server')}</small>
+        <code>{reverse.server || t($locale, 'bt.pending')}</code>
       </div>
     </div>
     {#if reverse.error}
@@ -94,11 +93,11 @@
           disabled={busy || working}
           onclick={retry}
         >
-          Reconnect
+          {t($locale, 'bt.reconnect')}
         </button>
       {/if}
       <button type="button" disabled={busy || working} onclick={() => stop(false)}>
-        Disconnect
+        {t($locale, 'bt.disconnect')}
       </button>
       <button
         type="button"
@@ -106,17 +105,17 @@
         disabled={busy || working}
         onclick={() => stop(true)}
       >
-        Forget
+        {t($locale, 'bt.forget')}
       </button>
     </div>
   {:else}
     <p class="tunnel-help">
-      Run <code>anywheremcp tunnel serve</code> on a VPS with a TLS certificate, then enter the
-      server address and its one-time pairing code. See <code>docs/tunnel.md</code>.
+      {t($locale, 'bt.helpRun')} <code>anywheremcp tunnel serve</code> {t($locale, 'bt.helpRest')}
+      <code>docs/tunnel.md</code>.
     </p>
     <form class="tunnel-form" onsubmit={submit}>
       <label>
-        Server URL
+        {t($locale, 'bt.serverUrl')}
         <input
           type="url"
           placeholder="wss://mcp.example.org/tunnel"
@@ -126,7 +125,7 @@
         />
       </label>
       <label>
-        Public hostname
+        {t($locale, 'bt.hostname')}
         <input
           type="text"
           placeholder="mcp.example.org"
@@ -136,18 +135,18 @@
         />
       </label>
       <label>
-        Pairing code
+        {t($locale, 'bt.pairingCode')}
         <input
           type="password"
-          placeholder="64-character one-time code"
+          placeholder={t($locale, 'bt.pairingPlaceholder')}
           autocomplete="new-password"
           required
           bind:value={code}
         />
-        <small>The code is consumed once; the saved connection is written to private state.</small>
+        <small>{t($locale, 'bt.codeHelp')}</small>
       </label>
       <div class="tunnel-actions">
-        <button class="primary" disabled={busy || working}>Connect tunnel</button>
+        <button class="primary" disabled={busy || working}>{t($locale, 'bt.connect')}</button>
       </div>
     </form>
   {/if}

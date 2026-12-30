@@ -805,7 +805,10 @@
                             : 'muted',
                       ]}
                     >
-                      {#if run.outcome === 'ok'}<Check size={13} />{/if}{runOutcomeLabel(run.outcome)}
+                      {#if run.outcome === 'ok'}<Check size={13} />{/if}{runOutcomeLabel(
+                        run.outcome,
+                        $locale,
+                      )}
                     </span>
                     <span class="time">{timestamp(run.at)}</span>
                   </div>
@@ -1092,11 +1095,14 @@
                     {/if}
                     {#each Object.entries(a.deliveries) as [channel, status]}
                       <small class={{ danger: status === 'failed' }}>
-                        {channelLabel(channel)} · {status === 'sent'
-                          ? 'Accepted by provider'
-                          : status === 'failed'
-                            ? 'Delivery failed. Review here.'
-                            : 'Queued'}
+                        {channelLabel(channel, $locale)} · {t(
+                          $locale,
+                          status === 'sent'
+                            ? 'delivery.accepted'
+                            : status === 'failed'
+                              ? 'delivery.failed'
+                              : 'delivery.queued',
+                        )}
                       </small>
                     {/each}
                     <div class="entry-actions">
@@ -1260,43 +1266,49 @@
               <div class="ledger">
                 <div class="entry">
                   <div class="entry-head">
-                    <strong>{desktop ? 'Owner key loaded from admin.key' : 'Owner key stays in this tab'}</strong>
-                    <span class="tag approved">Verified</span>
+                    <strong
+                      >{desktop
+                        ? t($locale, 'settings.ownerLoaded')
+                        : t($locale, 'settings.ownerTab')}</strong
+                    >
+                    <span class="tag approved">{t($locale, 'settings.verified')}</span>
                   </div>
                   <div class="entry-meta">
                     {desktop
                       ? (desktopHome ? desktopHome + '/admin.key' : '~/.anywheremcp/admin.key') +
-                        ' · only sent to the loopback owner API'
-                      : 'Entered at sign-in · only sent to the loopback owner API'}
+                        ' · ' +
+                        t($locale, 'settings.keyLocal')
+                      : t($locale, 'settings.keyEntered') +
+                        ' · ' +
+                        t($locale, 'settings.keyLocal')}
                   </div>
                 </div>
                 <div class="entry">
                   <div class="entry-head">
-                    <strong>Gateway attached to this app</strong><span class="tag">Local</span>
+                    <strong>{t($locale, 'settings.gatewayAttached')}</strong
+                    ><span class="tag">{t($locale, 'settings.local')}</span>
                   </div>
                   <div class="entry-meta">
-                    {snapshot.workspace} · v{snapshot.version} · MCP {endpointHost(snapshot.local_endpoint)} · Owner API {ownerLabel}
+                    {snapshot.workspace} · v{snapshot.version} · MCP {endpointHost(
+                      snapshot.local_endpoint,
+                    )} · Owner API {ownerLabel}
                   </div>
                 </div>
                 {#if desktop}
                   <div class="entry">
                     <div class="entry-head">
-                      <strong>Keep running in the tray when the window closes</strong>
-                      <span class="tag approved">On</span>
+                      <strong>{t($locale, 'settings.keepTray')}</strong>
+                      <span class="tag approved">{t($locale, 'settings.on')}</span>
                     </div>
-                    <div class="entry-meta">
-                      Closing the window keeps the gateway and tray active. Use Quit in the tray menu
-                      to stop it.
-                    </div>
+                    <div class="entry-meta">{t($locale, 'settings.trayHelp')}</div>
                   </div>
                 {:else}
                   <div class="entry">
                     <div class="entry-head">
-                      <strong>Desktop app features</strong><span class="tag">Browser console</span>
+                      <strong>{t($locale, 'settings.desktopFeatures')}</strong
+                      ><span class="tag">{t($locale, 'settings.browserConsole')}</span>
                     </div>
-                    <div class="entry-meta">
-                      Tray controls and private admin.key sign-in are available in the desktop app.
-                    </div>
+                    <div class="entry-meta">{t($locale, 'settings.browserHelp')}</div>
                   </div>
                 {/if}
               </div>
@@ -1354,14 +1366,12 @@
           {#if page === 'Workflows'}
             <Workflows {snapshot} owner={key} {refresh} />
             <div class="section-head">
-              <h2>Registered jobs</h2>
-              <small class="mono">{Object.keys(snapshot.jobs).length} registered</small>
+              <h2>{t($locale, 'jobs.title')}</h2>
+              <small class="mono"
+                >{t($locale, 'jobs.count', { count: Object.keys(snapshot.jobs).length })}</small
+              >
             </div>
-            <p class="section-help">
-              Jobs are fixed commands chosen by whoever set up this gateway, in
-              <code>jobs.toml</code> inside the state directory. Restart the gateway after editing
-              that file. New jobs stay denied until you change their rule above.
-            </p>
+            <p class="section-help">{t($locale, 'jobs.help')}</p>
             <div class="ledger">
               {#each Object.entries(snapshot.jobs) as [id, job]}
                 <article class="entry">
@@ -1374,9 +1384,9 @@
                   </div>
                   <div class="entry-meta">
                     {job.container
-                      ? `Docker isolated · ${job.container.memory_mib} MiB per process`
-                      : `Runs ${job.tool}`}
-                    {job.workflow_only ? ' · Workflow only' : ''}
+                      ? t($locale, 'jobs.docker', { memory: job.container.memory_mib })
+                      : t($locale, 'jobs.runs', { tool: job.tool })}
+                    {job.workflow_only ? ' · ' + t($locale, 'jobs.workflowOnly') : ''}
                   </div>
                   {#if job.container}<small><code>{job.container.image}</code></small>{/if}
                   <pre class="command">{job.connector
@@ -1385,9 +1395,7 @@
                 </article>
               {:else}
                 <div class="entry">
-                  <div class="entry-summary">
-                    No jobs registered. Add fixed commands in jobs.toml.
-                  </div>
+                  <div class="entry-summary">{t($locale, 'jobs.empty')}</div>
                 </div>
               {/each}
             </div>
@@ -1402,8 +1410,10 @@
           {/if}
           {#if page === 'Activity'}
             <div class="section-head">
-              <h2>Last 100 events</h2>
-              <small class="mono">{snapshot.events.length} recorded</small>
+              <h2>{t($locale, 'act.events')}</h2>
+              <small class="mono"
+                >{t($locale, 'act.recorded', { count: snapshot.events.length })}</small
+              >
             </div>
             <div class="ledger">
               {#each snapshot.events.slice(0, 100) as event}
@@ -1419,7 +1429,7 @@
                 </article>
               {:else}
                 <div class="entry entry-empty">
-                  <div class="entry-summary">Issue a token or call a tool to see events here.</div>
+                  <div class="entry-summary">{t($locale, 'act.empty')}</div>
                 </div>
               {/each}
             </div>

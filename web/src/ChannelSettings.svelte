@@ -1,6 +1,7 @@
 <script lang="ts">
   import Lock from '@lucide/svelte/icons/lock'
-  import { CHANNEL_LABELS, type Channels, type Channel } from './api'
+  import { channelLabel, type Channels, type Channel } from './api'
+  import { locale, t, type MessageKey } from './i18n'
   let {
     channels,
     busy,
@@ -18,72 +19,62 @@
     ) => Promise<boolean>
     test: (channel: Channel) => Promise<boolean>
   } = $props()
-  type Field = { key: string; label: string; secret?: boolean; placeholder?: string }
+  type Field = { key: string; label: MessageKey; secret?: boolean; placeholder?: string }
   const providers: {
     id: Channel
-    label: string
-    switchLabel: string
-    note: string
+    note: MessageKey
     fields: Field[]
   }[] = [
     {
       id: 'telegram',
-      label: 'Telegram',
-      switchLabel: CHANNEL_LABELS.telegram,
-      note: 'Private bot chat · Long polling',
+      note: 'channels.noteTelegram',
       fields: [
         {
           key: 'AMCP_TELEGRAM_TOKEN',
-          label: 'Bot token',
+          label: 'channels.fieldBotToken',
           secret: true,
           placeholder: '123456:ABC',
         },
         {
           key: 'AMCP_TELEGRAM_OWNER',
-          label: 'Owner user ID',
+          label: 'channels.fieldOwnerId',
           placeholder: 'Numeric Telegram user ID',
         },
       ],
     },
     {
       id: 'whatsapp',
-      label: 'WhatsApp Business',
-      switchLabel: CHANNEL_LABELS.whatsapp,
-      note: 'Signed webhook · Business Platform',
+      note: 'channels.noteWhatsapp',
       fields: [
-        { key: 'AMCP_WA_TOKEN', label: 'Cloud API access token', secret: true },
-        { key: 'AMCP_WA_PHONE_ID', label: 'Phone number ID' },
-        { key: 'AMCP_WA_OWNER', label: 'Recipient WhatsApp ID' },
-        { key: 'AMCP_WA_APP_SECRET', label: 'Meta app secret', secret: true },
-        { key: 'AMCP_WA_VERIFY_TOKEN', label: 'Webhook verify token', secret: true },
-        { key: 'AMCP_WA_VERSION', label: 'Graph API version', placeholder: 'v23.0' },
-        { key: 'AMCP_WA_PORT', label: 'Webhook port', placeholder: '8933' },
+        { key: 'AMCP_WA_TOKEN', label: 'channels.fieldCloudToken', secret: true },
+        { key: 'AMCP_WA_PHONE_ID', label: 'channels.fieldPhoneId' },
+        { key: 'AMCP_WA_OWNER', label: 'channels.fieldRecipient' },
+        { key: 'AMCP_WA_APP_SECRET', label: 'channels.fieldAppSecret', secret: true },
+        { key: 'AMCP_WA_VERIFY_TOKEN', label: 'channels.fieldVerifyToken', secret: true },
+        { key: 'AMCP_WA_VERSION', label: 'channels.fieldGraphVersion', placeholder: 'v23.0' },
+        { key: 'AMCP_WA_PORT', label: 'channels.fieldWebhookPort', placeholder: '8933' },
       ],
     },
     {
       id: 'webhook',
-      label: CHANNEL_LABELS.webhook,
-      switchLabel: CHANNEL_LABELS.webhook,
-      note: 'Dedicated listener · Signed decisions',
+      note: 'channels.noteWebhook',
       fields: [
         {
           key: 'AMCP_WEBHOOK_URL',
-          label: 'HTTPS receiver URL',
+          label: 'channels.fieldReceiver',
           placeholder: 'https://hooks.example.org/decision',
         },
-        { key: 'AMCP_WEBHOOK_SECRET', label: 'Signing secret', secret: true },
-        { key: 'AMCP_WEBHOOK_PORT', label: 'Listener port', placeholder: '8934' },
+        { key: 'AMCP_WEBHOOK_SECRET', label: 'channels.fieldSigning', secret: true },
+        { key: 'AMCP_WEBHOOK_PORT', label: 'channels.fieldListener', placeholder: '8934' },
       ],
     },
     {
       id: 'ntfy',
-      label: CHANNEL_LABELS.ntfy,
-      switchLabel: CHANNEL_LABELS.ntfy,
-      note: 'Notification only · Review locally',
+      note: 'channels.noteNtfy',
       fields: [
         {
           key: 'AMCP_NTFY_URL',
-          label: 'Private topic URL',
+          label: 'channels.fieldTopic',
           placeholder: 'https://ntfy.example.org/topic',
         },
       ],
@@ -109,22 +100,18 @@
     }
     if (!Object.keys(values).length) return
     saving = id
-    const ok = await save(
-      id,
-      { values },
-      'Saved to private service.env. Restart the gateway to apply.',
-    )
+    const ok = await save(id, { values }, t($locale, 'channels.savedMsg'))
     if (ok) {
       for (const field of provider.fields) drafts[field.key] = ''
     }
     saving = null
   }
   async function clear(id: Channel) {
-    if (!confirm('Remove saved credentials for ' + CHANNEL_LABELS[id] + ' and disable it?')) {
+    if (!confirm(t($locale, 'channels.clearConfirm', { channel: channelLabel(id, $locale) }))) {
       return
     }
     saving = id
-    await save(id, { clear: true }, 'Channel configuration cleared. Restart the gateway to apply.')
+    await save(id, { clear: true }, t($locale, 'channels.clearedMsg'))
     saving = null
   }
   async function sendTest(id: Channel) {
@@ -134,11 +121,11 @@
   }
   function toggle(id: Channel) {
     if (!channels[id].enabled) {
-      const disclosure = channels.share_paths
-        ? 'Eligible read requests include relative paths.'
-        : 'File paths stay private.'
-      if (!confirm('Send the agent number, tool name and expiry to this provider? ' + disclosure))
-        return
+      const disclosure = t(
+        $locale,
+        channels.share_paths ? 'channels.pathsShared' : 'channels.pathsPrivate',
+      )
+      if (!confirm(t($locale, 'channels.toggleConfirm', { disclosure }))) return
     }
     void update(id, !channels[id].enabled)
   }
@@ -146,25 +133,20 @@
 
 <section>
   <div class="channels-head">
-    <h2>Approval channels</h2>
-    <p>
-      Optional and off by default. Enabled channels push eligible requests to your phone while the
-      console is closed, then take the first decision. They receive the agent number, tool name and
-      expiry; eligible read requests may include relative paths. Writes, memory edits and jobs stay
-      locally reviewable. Adapters are experimental.
-    </p>
+    <h2>{t($locale, 'channels.title')}</h2>
+    <p>{t($locale, 'channels.intro')}</p>
   </div>
   <div class="ledger">
     {#each providers as p}
       <article class={['entry', { approved: channels[p.id].enabled }]}>
         <div class="entry-head">
-          <strong>{p.label}</strong>
+          <strong>{channelLabel(p.id, $locale)}</strong>
           {#if channels[p.id].configured}
             <span class={['tag', channels[p.id].enabled ? 'approved' : '']}>
-              {channels[p.id].enabled ? 'Enabled' : 'Off'}
+              {channels[p.id].enabled ? t($locale, 'channels.enabled') : t($locale, 'channels.off')}
             </span>
           {:else}
-            <span class="tag">Not configured</span>
+            <span class="tag">{t($locale, 'channels.notConfigured')}</span>
           {/if}
           <span class="right">
             {#if channels[p.id].configured}
@@ -172,7 +154,7 @@
                 type="button"
                 class="switch"
                 role="switch"
-                aria-label={p.switchLabel}
+                aria-label={channelLabel(p.id, $locale)}
                 aria-checked={channels[p.id].enabled}
                 disabled={busy}
                 onclick={() => toggle(p.id)}
@@ -180,14 +162,16 @@
                 <span></span>
               </button>
             {:else}
-              <span class="muted-note">Set up below</span>
+              <span class="muted-note">{t($locale, 'channels.setupBelow')}</span>
             {/if}
           </span>
         </div>
         <div class="entry-meta">
-          {p.note}
+          {t($locale, p.note)}
           {#if channels[p.id].configured}
-            · {channels[p.id].enabled ? 'Enabled for new requests' : 'Off'}
+            · {channels[p.id].enabled
+              ? t($locale, 'channels.enabledForNew')
+              : t($locale, 'channels.off')}
           {/if}
         </div>
         {#if channels[p.id].enabled}
@@ -198,20 +182,21 @@
               disabled={busy || saving === p.id}
               onclick={() => sendTest(p.id)}
             >
-              Send test notification
+              {t($locale, 'channels.sendTest')}
             </button>
           </div>
         {/if}
         <details>
-          <summary>Set up {p.label}</summary>
+          <summary
+            >{t($locale, 'channels.setupLabel', { label: channelLabel(p.id, $locale) })}</summary
+          >
           <p>
-            Values are written to the private <code>service.env</code> file and never returned to
-            this console. Save here, restart the gateway, then enable the channel.
+            {t($locale, 'channels.setupHelp')}
           </p>
           <form class="channel-form" onsubmit={(event) => submit(event, p.id)}>
             {#each p.fields as f}
               <label>
-                {f.label}
+                {t($locale, f.label)}
                 <input
                   type={f.secret ? 'password' : 'text'}
                   autocomplete={f.secret ? 'new-password' : 'off'}
@@ -223,7 +208,7 @@
             {/each}
             <div class="channel-actions">
               <button class="primary" disabled={busy || saving === p.id}>
-                Save {p.label}
+                {t($locale, 'channels.saveLabel', { label: channelLabel(p.id, $locale) })}
               </button>
               {#if channels[p.id].configured}
                 <button
@@ -232,7 +217,7 @@
                   disabled={busy || saving === p.id}
                   onclick={() => clear(p.id)}
                 >
-                  Clear saved
+                  {t($locale, 'channels.clearSaved')}
                 </button>
               {/if}
             </div>
@@ -242,16 +227,15 @@
     {/each}
   </div>
   {#if channels.owner_chat}<p class="owner-chat">
-      Owner chat is on. Send /ask in your private Telegram or WhatsApp conversation. Chat shares the
-      prompt with your selected model.
+      {t($locale, 'channels.ownerChat')}
     </p>{/if}
   <div class="privacy">
     <Lock size={16} />
     <small>
-      {channels.share_paths
-        ? 'File paths are shared because path sharing is enabled.'
-        : 'File paths stay local unless path sharing is enabled.'} An agent can never approve its own
-      request.
+      {t($locale, channels.share_paths ? 'channels.privacyShared' : 'channels.privacyLocal')}{t(
+        $locale,
+        'channels.privacyAgent',
+      )}
     </small>
   </div>
 </section>

@@ -8,6 +8,7 @@
     type ConsoleProps,
     type Snapshot,
   } from './api'
+  import { locale, t } from './i18n'
   import Trash2 from '@lucide/svelte/icons/trash-2'
   import Search from '@lucide/svelte/icons/search'
   import Download from '@lucide/svelte/icons/download'
@@ -24,13 +25,22 @@
     error = $state('')
   let results = $state<Entry[] | null>(null)
   let rows = $derived<Entry[]>(results ?? recent.map((r) => ({ ...r, text: r.body })))
+  function modeLabel(value: string) {
+    if (value === 'keyword') return t($locale, 'mem.modeKeyword')
+    if (value === 'semantic') return t($locale, 'mem.modeSemantic')
+    if (value === 'hybrid') return t($locale, 'mem.modeHybrid')
+    return value
+  }
+  function kindLabel(value: string) {
+    return value === 'handoff' ? t($locale, 'mem.kindHandoff') : t($locale, 'mem.kindNote')
+  }
   async function run(op: string, id?: number) {
     if (busy) return
     error = info = ''
     busy = true
     try {
       if (op === 'export_memory') {
-        if (!confirm('Download all shared memory as unencrypted JSON?')) return
+        if (!confirm(t($locale, 'mem.exportConfirm'))) return
         let items: Entry[] = []
         while (true) {
           const batch = await request<{ items: Entry[] }>(owner, op, {
@@ -54,9 +64,11 @@
           { query, mode },
         )
         results = response.items
-        info = response.warning || response.mode + ' · ' + results.length + ' results'
+        info =
+          response.warning ||
+          t($locale, 'mem.results', { mode: modeLabel(response.mode), count: results.length })
       } else {
-        if (id && !confirm('Delete entry #' + id + ' and its embedding?')) return
+        if (id && !confirm(t($locale, 'mem.deleteConfirm', { id }))) return
         await request(owner, op, id ? { id } : { kind, body: note })
         if (!id) {
           note = ''
@@ -64,7 +76,7 @@
         }
         results = null
         query = ''
-        info = id ? 'Entry deleted.' : 'Entry saved.'
+        info = t($locale, id ? 'mem.deleted' : 'mem.saved')
       }
       await refresh()
     } catch (e) {
@@ -77,13 +89,13 @@
 
 <section class="memory-section">
   <div class="section-head">
-    <h2>Shared entries <span class="count">{ai.total}</span></h2>
+    <h2>{t($locale, 'mem.title')} <span class="count">{ai.total}</span></h2>
     <div class="inline">
       <button disabled={busy || !ai.total} onclick={() => run('export_memory')}>
-        <Download size={15} />Export
+        <Download size={15} />{t($locale, 'mem.export')}
       </button>
       <button class="primary" onclick={() => (editing = !editing)}>
-        <Plus size={16} />New entry
+        <Plus size={16} />{t($locale, 'mem.new')}
       </button>
     </div>
   </div>
@@ -96,20 +108,24 @@
       }}
     >
       <textarea
-        aria-label="New note"
+        aria-label={t($locale, 'mem.newNoteAria')}
         required
         maxlength="4096"
         bind:value={note}
-        placeholder="What should the next agent know?"
+        placeholder={t($locale, 'mem.placeholder')}
       ></textarea>
-      <small>Agents with memory access can read these entries. Leave out secrets.</small>
+      <small>{t($locale, 'mem.composeHelp')}</small>
       <div class="actions">
-        <select aria-label="Entry type" bind:value={kind}>
-          <option value="note">Note</option>
-          <option value="handoff">Handoff for the next assistant</option>
+        <select aria-label={t($locale, 'mem.entryType')} bind:value={kind}>
+          <option value="note">{t($locale, 'mem.note')}</option>
+          <option value="handoff">{t($locale, 'mem.handoffOption')}</option>
         </select>
-        <button type="button" onclick={() => (editing = false)}>Cancel</button>
-        <button disabled={busy || !note.trim()} class="primary">Save {kind}</button>
+        <button type="button" onclick={() => (editing = false)}>
+          {t($locale, 'action.cancel')}
+        </button>
+        <button disabled={busy || !note.trim()} class="primary">
+          {t($locale, 'mem.saveNote', { kind: kindLabel(kind) })}
+        </button>
       </div>
     </form>
   {/if}
@@ -122,8 +138,8 @@
   >
     <input
       type="search"
-      aria-label="Search all memory"
-      placeholder="Search notes and handoffs"
+      aria-label={t($locale, 'mem.searchAria')}
+      placeholder={t($locale, 'mem.searchPlaceholder')}
       maxlength="128"
       bind:value={query}
       oninput={() => {
@@ -131,37 +147,38 @@
         info = ''
       }}
     />
-    <select aria-label="Search mode" bind:value={mode}>
-      <option value="keyword">Keyword</option>
-      <option value="semantic" disabled={!ai.settings.embedding}>Semantic</option>
-      <option value="hybrid" disabled={!ai.settings.embedding}>Hybrid</option>
+    <select aria-label={t($locale, 'mem.modeKeyword')} bind:value={mode}>
+      <option value="keyword">{t($locale, 'mem.modeKeyword')}</option>
+      <option value="semantic" disabled={!ai.settings.embedding}
+        >{t($locale, 'mem.modeSemantic')}</option
+      >
+      <option value="hybrid" disabled={!ai.settings.embedding}
+        >{t($locale, 'mem.modeHybrid')}</option
+      >
     </select>
     <button disabled={busy || !query.trim()}>
-      <Search size={15} />{busy ? 'Working…' : 'Search'}
+      <Search size={15} />{busy ? t($locale, 'mem.working') : t($locale, 'mem.search')}
     </button>
   </form>
   <div class="search-meta">
-    <small role="status">{info || 'Showing the latest 50 entries'}</small>
+    <small role="status">{info || t($locale, 'mem.latest')}</small>
     <button class="link" onclick={() => navigate('Models')}>
-      {ai.settings.embedding?.name || 'Set up embeddings'} →
+      {ai.settings.embedding?.name || t($locale, 'mem.setupEmbeddings')} →
     </button>
   </div>
-  <small class="mode-help">
-    Keyword finds exact words without a model. Semantic finds related meaning and needs an embedding
-    model. Hybrid combines both.
-  </small>
+  <small class="mode-help">{t($locale, 'mem.modeHelp')}</small>
   {#if error}<p role="alert">{error}</p>{/if}
   {#if rows.length}
     <div class="ledger">
       {#each rows as m (m.id)}
         <article class="entry">
           <div class="entry-head">
-            <span class="tag">{m.kind}</span>
+            <span class="tag">{kindLabel(m.kind)}</span>
             <span class="right">
               <span class="mono when">{timestamp(m.created)}</span>
               <button
                 class="icon danger"
-                aria-label={'Delete entry ' + m.id}
+                aria-label={t($locale, 'mem.deleteAria', { id: m.id })}
                 disabled={busy}
                 onclick={() => run('forget', m.id)}
               >
@@ -170,7 +187,9 @@
             </span>
           </div>
           <div class="entry-meta">
-            {m.author}{m.score != null ? ' · similarity ' + m.score.toFixed(2) : ''}
+            {m.author}{m.score != null
+              ? ' · ' + t($locale, 'mem.similarity', { score: m.score.toFixed(2) })
+              : ''}
           </div>
           <p class="entry-summary bodytext">{m.text}</p>
         </article>
@@ -181,9 +200,7 @@
       <div class="ledger">
         <div class="entry entry-empty">
           <div class="entry-summary">
-            {results
-              ? 'No matches. Try a shorter phrase or change search mode.'
-              : 'Save a note here or ask a connected agent to create a handoff.'}
+            {results ? t($locale, 'mem.noMatches') : t($locale, 'mem.empty')}
           </div>
         </div>
       </div>

@@ -11,11 +11,12 @@
   import RotateCw from '@lucide/svelte/icons/rotate-cw'
   import Cpu from '@lucide/svelte/icons/cpu'
   import MessageSquare from '@lucide/svelte/icons/message-square'
+  import { locale, t, type MessageKey } from './i18n'
   let { owner, ai, refresh }: ConsoleProps = $props()
-  const tasks = [
-    { key: 'embedding', title: 'Embeddings', icon: Cpu },
-    { key: 'chat', title: 'Chat model', icon: MessageSquare },
-  ] as const
+  const tasks: { key: Task; title: MessageKey; icon: typeof Cpu }[] = [
+    { key: 'embedding', title: 'models.embedding', icon: Cpu },
+    { key: 'chat', title: 'models.chatModel', icon: MessageSquare },
+  ]
   let draft = $state<Settings>(untrack(() => $state.snapshot(ai.settings)))
   let busy = $state(''),
     error = $state(''),
@@ -46,40 +47,30 @@
           names[task] = result.names
           if (!model.name && result.names.length === 1) model.name = result.names[0]
           info = result.names.length
-            ? 'Choose a model from the list or enter its name.'
-            : 'No installed models found.'
+            ? t($locale, 'models.chooseList')
+            : t($locale, 'models.noModels')
         } else {
           const result = await request<{ dimensions?: number }>(owner, op, { model, task })
           info = result.dimensions
-            ? 'Embedding test passed · ' + result.dimensions + ' dimensions'
-            : 'Chat test passed.'
+            ? t($locale, 'models.embedTest', { count: result.dimensions })
+            : t($locale, 'models.chatTest')
         }
       } else {
         if (
           op === 'ai' &&
           draft.retention_days > 0 &&
           draft.retention_days !== ai.settings.retention_days &&
-          !confirm(
-            'Delete all entries older than ' +
-              draft.retention_days +
-              ' days now and automatically in future?',
-          )
+          !confirm(t($locale, 'models.retentionConfirm', { days: draft.retention_days }))
         )
           return
-        if (
-          op === 'clear_index' &&
-          !confirm('Remove embeddings? Semantic searches can recreate them.')
-        )
-          return
+        if (op === 'clear_index' && !confirm(t($locale, 'models.clearConfirm'))) return
         const saved = await request<{ settings: Settings }>(owner, op, op === 'ai' ? draft : {})
         if (op === 'ai') draft = saved.settings
         await refresh()
-        info =
-          op === 'ai'
-            ? 'Settings saved.'
-            : op === 'rebuild'
-              ? 'Index rebuilt.'
-              : 'Index cleared. Notes kept.'
+        info = t(
+          $locale,
+          op === 'ai' ? 'models.saved' : op === 'rebuild' ? 'models.rebuilt' : 'models.cleared',
+        )
       }
     } catch (e) {
       error = (e as Error).message
@@ -99,34 +90,27 @@
     {#each tasks as { key, title, icon: Icon }}
       {const model = $derived(draft[key])}
       <section>
-        <h2 class="inline"><Icon size={17} />{title}</h2>
-        <p>
-          {key === 'chat'
-            ? 'Answers questions and suggests actions.'
-            : 'Finds entries with similar meaning.'}
-        </p>
+        <h2 class="inline"><Icon size={17} />{t($locale, title)}</h2>
+        <p>{t($locale, key === 'chat' ? 'models.chatDesc' : 'models.embedDesc')}</p>
         <label>
-          Provider for {key}
+          {t($locale, 'models.provider', { task: key })}
           <select
             disabled={!!busy}
             value={model?.provider || ''}
             onchange={(e) => choose(key, e.currentTarget.value as Provider | '')}
           >
-            <option value="">Off</option><option value="ollama">Ollama</option><option
-              value="compatible"
-            >
-              LM Studio / OpenAI compatible
-            </option>
+            <option value="">{t($locale, 'models.off')}</option><option value="ollama">Ollama</option
+            ><option value="compatible">{t($locale, 'models.compatible')}</option>
           </select>
         </label>
         {#if model}
           {const endpoint = $derived(ai.endpoints[key][model.provider])}
           <small class="address">{endpoint.base}</small>
           {#if endpoint.base !== model.endpoint}
-            <p role="alert">Server changed. Select Off, then choose this provider again.</p>
+            <p role="alert">{t($locale, 'models.serverChanged')}</p>
           {/if}
           <label>
-            Model for {key}
+            {t($locale, 'models.modelFor', { task: key })}
             <input
               required
               disabled={!!busy}
@@ -143,43 +127,43 @@
           {#if endpoint.remote}
             <label class="inline consent">
               <input type="checkbox" required bind:checked={model.allow_remote} />
-              Send {key === 'chat'
-                ? 'messages, context and enabled tool descriptions'
-                : 'shared notes, handoffs and searches'} to this remote server.
+              {t($locale, key === 'chat' ? 'models.consentChat' : 'models.consentEmbed')}
             </label>
           {/if}
           <div class="actions">
             <button type="button" disabled={!!busy} onclick={() => run('models', key)}>
-              Find models
+              {t($locale, 'models.find')}
             </button>
             <button
               type="button"
               disabled={!!busy || !model.name.trim()}
               onclick={() => run('test_model', key)}
             >
-              {busy === 'test_model' + key ? 'Testing…' : 'Test model'}
+              {busy === 'test_model' + key ? t($locale, 'models.testing') : t($locale, 'models.test')}
             </button>
           </div>
         {:else}
           <small class="address">
-            {key === 'chat' ? 'Chat stays disabled.' : 'Phrase search works offline.'}
+            {t($locale, key === 'chat' ? 'models.chatDisabled' : 'models.phraseOffline')}
           </small>
         {/if}
       </section>
     {/each}
   </div>
   <section>
-    <h2>Memory index</h2>
+    <h2>{t($locale, 'models.memoryIndex')}</h2>
     <div class="fields">
       <label>
-        Default search<select bind:value={draft.mode}>
-          <option value="keyword">Keyword</option>
-          <option disabled={!draft.embedding} value="semantic">Semantic</option>
-          <option disabled={!draft.embedding} value="hybrid">Hybrid</option>
+        {t($locale, 'models.defaultSearch')}<select bind:value={draft.mode}>
+          <option value="keyword">{t($locale, 'models.keyword')}</option>
+          <option disabled={!draft.embedding} value="semantic"
+            >{t($locale, 'models.semantic')}</option
+          >
+          <option disabled={!draft.embedding} value="hybrid">{t($locale, 'models.hybrid')}</option>
         </select>
       </label>
       <label>
-        Minimum similarity<input
+        {t($locale, 'models.minSimilarity')}<input
           type="number"
           min="0"
           max="1"
@@ -189,36 +173,43 @@
         />
       </label>
       <label>
-        Retention in days<input
+        {t($locale, 'models.retention')}<input
           type="number"
           min="0"
           max="36500"
           required
           bind:value={draft.retention_days}
-        /><small>Use 0 to keep entries until manually deleted.</small>
+        /><small>{t($locale, 'models.retentionHelp')}</small>
       </label>
       <div>
-        <strong>{ai.indexed} of {ai.total} indexed</strong>
-        <small>{ai.dimensions ? ai.dimensions + ' dimensions' : 'No stored vectors'}</small>
+        <strong
+          >{t($locale, 'models.indexed', { indexed: ai.indexed, total: ai.total })}</strong
+        >
+        <small>{ai.dimensions
+            ? t($locale, 'models.dimensions', { count: ai.dimensions })
+            : t($locale, 'models.noVectors')}</small
+        >
         <progress value={ai.indexed} max={Math.max(1, ai.total)}></progress>
       </div>
     </div>
     <div class="split">
-      <small>Changing embedding models clears vectors and keeps the original text.</small>
+      <small>{t($locale, 'models.clearIndexNote')}</small>
       <div class="inline">
         <button
           type="button"
           disabled={!!busy || changed || !ai.indexed}
           onclick={() => run('clear_index')}
         >
-          Clear index
+          {t($locale, 'models.clearIndex')}
         </button>
         <button
           type="button"
           disabled={!!busy || changed || !draft.embedding || !ai.total}
           onclick={() => run('rebuild')}
         >
-          <RotateCw size={14} />{busy === 'rebuild' ? 'Rebuilding…' : 'Rebuild'}
+          <RotateCw size={14} />{busy === 'rebuild'
+            ? t($locale, 'models.rebuilding')
+            : t($locale, 'models.rebuild')}
         </button>
       </div>
     </div>
@@ -226,67 +217,57 @@
   <div class="save panel">
     {#if error}<span role="alert">{error}</span>{:else if info}<span role="status">
         {info}
-      </span>{:else}<small>Choose an installed model. Credentials stay on the host.</small>{/if}
-    <button class="primary" disabled={!!busy || !changed}>Save settings</button>
+      </span>{:else}<small>{t($locale, 'models.chooseInstalled')}</small>{/if}
+    <button class="primary" disabled={!!busy || !changed}>{t($locale, 'models.saveSettings')}</button>
   </div>
   <details>
-    <summary>Connect a model server</summary>
+    <summary>{t($locale, 'models.connectSummary')}</summary>
     <p>
-      Start Ollama on port 11434 or LM Studio on port 1234. For a different server set <code>
-        AMCP_CHAT_BASE_URL
-      </code>
-      or <code>AMCP_EMBED_BASE_URL</code> including the API prefix, usually <code>/v1</code>. Set
-      the corresponding <code>AMCP_CHAT_API_KEY</code> or <code>AMCP_EMBED_API_KEY</code> on the host.
-      Restart the gateway after changing the environment.
+      {t($locale, 'models.connectIntro')} <code>AMCP_CHAT_BASE_URL</code>
+      {t($locale, 'models.connectOr')} <code>AMCP_EMBED_BASE_URL</code>
+      {t($locale, 'models.connectPrefix')} <code>/v1</code>. {t($locale, 'models.connectSet')}
+      <code>AMCP_CHAT_API_KEY</code> {t($locale, 'models.connectOr')}
+      <code>AMCP_EMBED_API_KEY</code> {t($locale, 'models.connectHost')}
     </p>
   </details>
   <details>
-    <summary>Choose a model and check device requirements</summary>
-    <p>
-      Models are served by Ollama, LM Studio or another local server. AnywhereMCP does not bundle or
-      download one. Keyword search needs no model; semantic search needs an embedding model, and chat
-      needs a separate chat model. Figures below are rough estimates for 4-bit chat weights and short
-      context. Licenses vary by model, so review them before use.
-    </p>
-    <p class="quick-pick">
-      On an 8 GB laptop without a usable GPU, start with <code>all-minilm</code> for embeddings and
-      <code>qwen2.5:1.5b</code> or <code>llama3.2:3b</code> for chat. Skip chat if you only need
-      approvals and keyword memory.
-    </p>
+    <summary>{t($locale, 'models.guideSummary')}</summary>
+    <p>{t($locale, 'models.guideIntro')}</p>
+    <p class="quick-pick">{t($locale, 'models.quickPick')}</p>
     <div class="guide-scroll">
       <table>
         <thead>
           <tr>
-            <th>Embedding model</th>
-            <th>Dimensions</th>
-            <th>Approx. RAM</th>
-            <th>Best for</th>
+            <th>{t($locale, 'models.tableEmbedding')}</th>
+            <th>{t($locale, 'models.tableDims')}</th>
+            <th>{t($locale, 'models.tableRam')}</th>
+            <th>{t($locale, 'models.tableBest')}</th>
           </tr>
         </thead>
         <tbody>
           <tr>
             <td><code>all-minilm</code></td>
             <td>384</td>
-            <td>Under 0.6 GB</td>
-            <td>Fast English notes on a small laptop</td>
+            <td>{t($locale, 'models.ramUnder')}</td>
+            <td>{t($locale, 'models.allMinilmBest')}</td>
           </tr>
           <tr>
             <td><code>nomic-embed-text</code></td>
             <td>768</td>
-            <td>0.5 to 1 GB</td>
-            <td>General English notes and handoffs</td>
+            <td>{t($locale, 'models.ramNomic')}</td>
+            <td>{t($locale, 'models.nomicBest')}</td>
           </tr>
           <tr>
             <td><code>mxbai-embed-large</code></td>
             <td>1024</td>
-            <td>1 to 1.5 GB</td>
-            <td>Better English retrieval, larger vectors</td>
+            <td>{t($locale, 'models.ramMxbai')}</td>
+            <td>{t($locale, 'models.mxbaiBest')}</td>
           </tr>
           <tr>
             <td><code>bge-m3</code></td>
             <td>1024</td>
-            <td>1.5 to 2.5 GB</td>
-            <td>Indonesian and multilingual notes; slower on 2 cores</td>
+            <td>{t($locale, 'models.ramBge')}</td>
+            <td>{t($locale, 'models.bgeBest')}</td>
           </tr>
         </tbody>
       </table>
@@ -295,60 +276,52 @@
       <table>
         <thead>
           <tr>
-            <th>Chat model</th>
-            <th>Params</th>
-            <th>Approx. RAM</th>
-            <th>Practical device</th>
+            <th>{t($locale, 'models.tableChat')}</th>
+            <th>{t($locale, 'models.tableParams')}</th>
+            <th>{t($locale, 'models.tableRam')}</th>
+            <th>{t($locale, 'models.tableDevice')}</th>
           </tr>
         </thead>
         <tbody>
           <tr>
             <td><code>qwen2.5:1.5b</code></td>
             <td>1.5B</td>
-            <td>1.5 to 2 GB</td>
-            <td>8 GB laptop, CPU only</td>
+            <td>{t($locale, 'models.ramQwen15')}</td>
+            <td>{t($locale, 'models.device8')}</td>
           </tr>
           <tr>
             <td><code>llama3.2:3b</code></td>
             <td>3B</td>
-            <td>2.5 to 3 GB</td>
-            <td>8 GB laptop, CPU only</td>
+            <td>{t($locale, 'models.ramLlama3')}</td>
+            <td>{t($locale, 'models.device8')}</td>
           </tr>
           <tr>
             <td><code>qwen2.5:7b</code></td>
             <td>7B</td>
-            <td>5.5 to 6 GB</td>
-            <td>16 GB RAM or 6 GB VRAM</td>
+            <td>{t($locale, 'models.ramQwen7')}</td>
+            <td>{t($locale, 'models.device16')}</td>
           </tr>
           <tr>
             <td><code>qwen2.5:14b</code></td>
             <td>14B</td>
-            <td>10 to 12 GB</td>
-            <td>24 GB RAM or 8 to 12 GB VRAM</td>
+            <td>{t($locale, 'models.ramQwen14')}</td>
+            <td>{t($locale, 'models.device24')}</td>
           </tr>
         </tbody>
       </table>
     </div>
     <ul class="device-list">
       <li>
-        <strong>8 GB RAM laptop, no useful GPU:</strong> <code>all-minilm</code> or
-        <code>nomic-embed-text</code> plus <code>qwen2.5:1.5b</code> or <code>llama3.2:3b</code>. Use
-        <code>bge-m3</code> only if you need multilingual retrieval and accept slow rebuilds.
+        <strong>{t($locale, 'models.tier8Title')}</strong> {t($locale, 'models.tier8')}
       </li>
       <li>
-        <strong>16 GB RAM or 4 to 6 GB VRAM:</strong> <code>bge-m3</code> or
-        <code>nomic-embed-text</code> plus <code>qwen2.5:7b</code>.
+        <strong>{t($locale, 'models.tier16Title')}</strong> {t($locale, 'models.tier16')}
       </li>
       <li>
-        <strong>24 to 32 GB RAM or 8 to 12 GB VRAM:</strong> <code>bge-m3</code> plus
-        <code>qwen2.5:14b</code>.
+        <strong>{t($locale, 'models.tier24Title')}</strong> {t($locale, 'models.tier24')}
       </li>
     </ul>
-    <small>
-      Installing Ollama and pulling a model is separate. Pick the model ID from the list after
-      clicking Find models, or type it in, then Test model, Save settings and Rebuild the memory
-      index. See docs/models.md for the full table and notes.
-    </small>
+    <small>{t($locale, 'models.guideNote')}</small>
   </details>
 </form>
 

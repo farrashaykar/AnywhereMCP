@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snapshot } from './api'
+  import { locale, t } from './i18n'
   let {
     snapshot,
     action,
@@ -16,25 +17,22 @@
     void action(
       'connector',
       { name, action: op, token },
-      op === 'save' ? 'Token saved. Enable the connector when ready.' : 'Connector updated.',
+      t($locale, op === 'save' ? 'connectors.savedMsg' : 'connectors.updatedMsg'),
     )
   }
 </script>
 
 {#if Object.keys(snapshot.vault.entries).length}
   <section class="connectors-section">
-    <h2>Connectors</h2>
-    <p>
-      Each connection needs an enabled job, a write-capable token and a matching policy. Replacing a
-      credential disables the connection.
-    </p>
+    <h2>{t($locale, 'connectors.title')}</h2>
+    <p>{t($locale, 'connectors.intro')}</p>
     <div class="ledger">
       {#each Object.entries(snapshot.vault.entries) as [id, c]}
         <article class={['entry', { approved: c.enabled }]}>
           <div class="entry-head">
             <strong>{id}</strong>
             <span class={['tag', c.enabled ? 'approved' : '']}>
-              {c.enabled ? 'Enabled' : 'Disabled'}
+              {c.enabled ? t($locale, 'connectors.enabled') : t($locale, 'connectors.disabled')}
             </span>
             <span class="right">
               <button
@@ -44,42 +42,40 @@
                     (!snapshot.vault.unlocked || !c.stored))}
                 onclick={() => update(id, c.enabled ? 'disable' : 'enable')}
               >
-                {c.enabled ? 'Disable' : 'Enable'}
+                {c.enabled ? t($locale, 'connectors.disable') : t($locale, 'connectors.enable')}
               </button>
             </span>
           </div>
           <div class="entry-meta">
             {snapshot.jobs[id].connector?.kind} · {snapshot.jobs[id].connector?.repository ||
               snapshot.jobs[id].connector?.view ||
-              'Last ten commits in this workspace'}
+              t($locale, 'connectors.defaultView')}
           </div>
-          <p class="entry-summary">
-            Read-only reporting view. The credential lives in the local vault; replacing it resets
-            access.
-          </p>
+          <p class="entry-summary">{t($locale, 'connectors.reporting')}</p>
           {#if snapshot.jobs[id].connector?.kind === 'github'}
             {#if snapshot.vault.unlocked}
               <div class="connector-token">
                 <label>
-                  {c.stored ? 'Replace GitHub token' : 'GitHub token'}<input
+                  {c.stored
+                    ? t($locale, 'connectors.replaceToken')
+                    : t($locale, 'connectors.githubToken')}<input
                     type="password"
                     autocomplete="off"
                     bind:value={tokens[id]}
                   />
                 </label>
                 <button disabled={busy || !tokens[id]} onclick={() => update(id, 'save')}>
-                  Save token
+                  {t($locale, 'connectors.saveToken')}
                 </button>
               </div>
-            {:else}<p>Set AMCP_VAULT_KEY and restart to unlock the vault.</p>{/if}
+            {:else}<p>{t($locale, 'connectors.vaultHelp')}</p>{/if}
             {#if c.stored}<button
                 class="danger small"
                 disabled={busy}
                 onclick={() =>
-                  confirm('Disable the connector and remove this credential?') &&
-                  update(id, 'forget')}
+                  confirm(t($locale, 'connectors.forgetConfirm')) && update(id, 'forget')}
               >
-                Forget token
+                {t($locale, 'connectors.forget')}
               </button>{/if}
           {/if}
         </article>

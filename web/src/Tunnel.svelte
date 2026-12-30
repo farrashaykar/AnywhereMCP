@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, t } from './i18n'
   let {
     local,
     tunnels,
@@ -18,40 +19,28 @@
 </script>
 
 <details>
-  <summary>{!tunnels.length ? 'Connect through a tunnel' : 'Manage tunnels'}</summary>
+  <summary
+    >{!tunnels.length ? t($locale, 'tunnel.connectThrough') : t($locale, 'tunnel.manage')}</summary
+  >
   <p>
-    Run your own proxy on the gateway host. Forward only MCP traffic to <code>{local}</code> and preserve
-    the public Host and Authorization headers. Keep the dashboard private.
+    {t($locale, 'tunnel.intro', { local })}
   </p>
   <label>
-    Setup guide
+    {t($locale, 'tunnel.setupGuide')}
     <select bind:value={service}>
-      <option value="custom">Existing HTTPS tunnel</option>
-      <option value="tailscale">Tailscale Serve</option>
-      <option value="cloudflare">Cloudflare Tunnel</option>
+      <option value="custom">{t($locale, 'tunnel.existingHttps')}</option>
+      <option value="tailscale">{t($locale, 'tunnel.tailscale')}</option>
+      <option value="cloudflare">{t($locale, 'tunnel.cloudflare')}</option>
     </select>
   </label>
   {#if service === 'tailscale'}
-    <p>
-      Sign in to Tailscale on both devices. On a dedicated node, run the command below and copy the
-      HTTPS name it prints. Allow access only from devices you trust.
-    </p>
+    <p>{t($locale, 'tunnel.tailscaleHelp')}</p>
     <pre>tailscale serve --bg {origin}</pre>
-    <small>
-      Check routes with <code>tailscale serve status</code>. Remove the route in Tailscale when
-      finished.
-    </small>
+    <small>{t($locale, 'tunnel.tailscaleNote')}</small>
   {:else if service === 'cloudflare'}
-    <p>
-      In Cloudflare Zero Trust, create a tunnel, install its connector on this host and add a public
-      hostname. Select HTTP and set the service to <code>{origin}</code>. Leave the Host override
-      empty. Restrict access to trusted clients.
-    </p>
+    <p>{t($locale, 'tunnel.cloudflareHelp', { origin })}</p>
   {:else}
-    <p>
-      Use a dedicated DNS hostname with TLS on port 443. The client must support Streamable HTTP and
-      Bearer tokens.
-    </p>
+    <p>{t($locale, 'tunnel.customHelp')}</p>
   {/if}
   {#if tunnels.length < limit}
     <form
@@ -61,7 +50,7 @@
       }}
     >
       <label>
-        Public MCP URL<input
+        {t($locale, 'tunnel.publicUrl')}<input
           type="url"
           bind:value={url}
           placeholder="https://gateway.example.org/mcp"
@@ -69,18 +58,13 @@
         />
       </label>
       <div class="actions">
-        <button class="primary" disabled={busy || !url.trim()}>Save URL</button>
+        <button class="primary" disabled={busy || !url.trim()}>{t($locale, 'tunnel.saveUrl')}</button>
       </div>
     </form>
   {:else}
-    <p>
-      All {limit} tunnel slots are in use. Raise the limit under Policies or forget an existing URL.
-    </p>
+    <p>{t($locale, 'tunnel.slotsFull', { count: limit })}</p>
   {/if}
-  <small>
-    Saving registers a hostname. It does not start or stop a tunnel. For a connection check, use a
-    short-lived read-only token and call list_files.
-  </small>
+  <small>{t($locale, 'tunnel.note')}</small>
 </details>
 
 <style>

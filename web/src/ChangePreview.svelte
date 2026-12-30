@@ -1,5 +1,6 @@
 <script lang="ts">
   import { request } from './api'
+  import { locale, t } from './i18n'
   let { owner, id, path }: { owner: string; id: string; path: string } = $props()
   let comparison = $state<{ original: string | null; proposed: string } | null>(null)
   let error = $state('')
@@ -14,17 +15,17 @@
 </script>
 
 <div class="change-actions">
-  <button type="button" title={path} onclick={preview}>Compare versions</button>
+  <button type="button" title={path} onclick={preview}>{t($locale, 'change.compare')}</button>
 </div>
 {#if error}<p role="alert">{error}</p>{/if}
 {#if comparison}
   <div class="pair">
     <div>
-      <small>Current file</small>
-      <pre>{comparison.original ?? 'New file'}</pre>
+      <small>{t($locale, 'change.current')}</small>
+      <pre>{comparison.original ?? t($locale, 'change.newFile')}</pre>
     </div>
     <div>
-      <small>Proposed write</small>
+      <small>{t($locale, 'change.proposed')}</small>
       <pre>{comparison.proposed}</pre>
     </div>
   </div>

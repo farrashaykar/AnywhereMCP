@@ -1,5 +1,6 @@
 <script lang="ts">
   import { timestamp, request, type Snapshot } from './api'
+  import { locale, t } from './i18n'
   import ArrowDown from '@lucide/svelte/icons/arrow-down'
   import ArrowUp from '@lucide/svelte/icons/arrow-up'
   import X from '@lucide/svelte/icons/x'
@@ -30,11 +31,11 @@
   }
   async function run(op: string, id?: number) {
     if (busy) return
-    if (op === 'delete' && !confirm('Remove this workflow and schedule?')) return
+    if (op === 'delete' && !confirm(t($locale, 'wf.deleteConfirm'))) return
     if (
       op === 'save' &&
       minutes > 0 &&
-      !confirm('Run these jobs every ' + minutes + ' minutes without further approval?')
+      !confirm(t($locale, 'wf.scheduleConfirm', { minutes }))
     )
       return
     busy = true
@@ -53,14 +54,14 @@
 
 <section class="workflows-section">
   <div class="section-head">
-    <h2>Workflows</h2>
-    <small class="mono">{snapshot.workflows.length} registered</small>
+    <h2>{t($locale, 'wf.title')}</h2>
+    <small class="mono">{t($locale, 'wf.registered', { count: snapshot.workflows.length })}</small>
     <button
       class="primary"
       disabled={!Object.keys(snapshot.jobs).length || editing}
       onclick={() => edit()}
     >
-      <Plus size={15} />New workflow
+      <Plus size={15} />{t($locale, 'wf.new')}
     </button>
   </div>
   {#if error}<p role="alert">{error}</p>{/if}
@@ -73,21 +74,21 @@
     >
       <div class="fields">
         <label>
-          Workflow name<input
+          {t($locale, 'wf.name')}<input
             required
             maxlength="48"
             bind:value={name}
-            placeholder="Release checks"
+            placeholder={t($locale, 'wf.namePlaceholder')}
           />
         </label>
         <label>
-          Repeat every (minutes)<input
+          {t($locale, 'wf.repeat')}<input
             type="number"
             min="0"
             max="43200"
             required
             bind:value={minutes}
-          /><small>Use 0 for manual runs.</small>
+          /><small>{t($locale, 'wf.repeatHelp')}</small>
         </label>
       </div>
       <div class="inline">
@@ -102,13 +103,13 @@
           <span class="number">{i + 1}</span>
           <div class="grow">
             <strong>{step}</strong>
-            <small>{snapshot.jobs[step]?.tool ?? 'No longer registered'}</small>
+            <small>{snapshot.jobs[step]?.tool ?? t($locale, 'wf.noLonger')}</small>
           </div>
           <button
             type="button"
             disabled={!i}
             class="icon"
-            aria-label={'Move step ' + (i + 1) + ' up'}
+            aria-label={t($locale, 'wf.moveUp', { n: i + 1 })}
             onclick={() => move(i, -1)}
           >
             <ArrowUp size={16} />
@@ -117,7 +118,7 @@
             type="button"
             disabled={i === steps.length - 1}
             class="icon"
-            aria-label={'Move step ' + (i + 1) + ' down'}
+            aria-label={t($locale, 'wf.moveDown', { n: i + 1 })}
             onclick={() => move(i, 1)}
           >
             <ArrowDown size={16} />
@@ -125,16 +126,16 @@
           <button
             type="button"
             class="icon danger"
-            aria-label={'Remove step ' + (i + 1)}
+            aria-label={t($locale, 'wf.removeStep', { n: i + 1 })}
             onclick={() => steps.splice(i, 1)}
           >
             <X size={16} />
           </button>
         </div>
-      {:else}<p>Add a job above to build the sequence.</p>{/each}
+      {:else}<p>{t($locale, 'wf.addJob')}</p>{/each}
       <div class="actions">
-        <button type="button" onclick={() => (editing = false)}>Cancel</button>
-        <button disabled={!steps.length || busy} class="primary">Save workflow</button>
+        <button type="button" onclick={() => (editing = false)}>{t($locale, 'wf.cancel')}</button>
+        <button disabled={!steps.length || busy} class="primary">{t($locale, 'wf.save')}</button>
       </div>
     </form>
   {/if}
@@ -146,19 +147,22 @@
           <div class="entry-head">
             <strong>{flow.name}</strong>
             <span class="tag">
-              {flow.minutes ? 'Every ' + flow.minutes + ' minutes' : 'Manual'}
+              {flow.minutes
+                ? t($locale, 'wf.every', { count: flow.minutes })
+                : t($locale, 'wf.manual')}
             </span>
             <span class={['right', 'tag', active ? 'pending' : flow.state === 'ok' ? 'approved' : '']}>
               {flow.state}
             </span>
           </div>
           <div class="entry-meta">
-            {flow.last_at ? 'Last started ' + timestamp(flow.last_at) : 'No runs yet'} · {flow.steps
-              .length} steps
+            {flow.last_at
+              ? t($locale, 'wf.lastStarted', { time: timestamp(flow.last_at) })
+              : t($locale, 'wf.noRuns')} · {t($locale, 'wf.steps', { count: flow.steps.length })}
             {flow.next_at
-              ? '· Next ' + timestamp(flow.next_at)
+              ? '· ' + t($locale, 'wf.next', { time: timestamp(flow.next_at) })
               : flow.minutes && !active
-                ? '· Schedule suspended'
+                ? '· ' + t($locale, 'wf.suspended')
                 : ''}
           </div>
           <ol class="flow-steps">
@@ -172,20 +176,22 @@
                 disabled={busy || flow.state === 'stopping'}
                 onclick={() => run('stop', flow.id)}
               >
-                {active ? 'Stop after step' : 'Stop schedule'}
+                {active ? t($locale, 'wf.stopAfter') : t($locale, 'wf.stopSchedule')}
               </button>
             {/if}
             {#if !active}
               <button class="danger" disabled={busy} onclick={() => run('delete', flow.id)}>
-                Delete
+                {t($locale, 'wf.delete')}
               </button>
-              <button disabled={editing} onclick={() => edit(flow)}>Duplicate</button>
+              <button disabled={editing} onclick={() => edit(flow)}>
+                {t($locale, 'wf.duplicate')}
+              </button>
               <button
                 class="primary"
                 disabled={busy || snapshot.policy.paused}
                 onclick={() => run('run', flow.id)}
               >
-                <Play size={13} />Run now
+                <Play size={13} />{t($locale, 'wf.runNow')}
               </button>
             {/if}
           </div>
@@ -195,9 +201,7 @@
   {:else}
     <div class="ledger">
       <div class="entry entry-empty">
-        <div class="entry-summary">
-          No workflows yet. Register a job in jobs.toml, then create a workflow.
-        </div>
+        <div class="entry-summary">{t($locale, 'wf.empty')}</div>
       </div>
     </div>
   {/if}
