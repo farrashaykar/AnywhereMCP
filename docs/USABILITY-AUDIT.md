@@ -44,6 +44,7 @@ surfaces.
 | 13 | Low | The browser console at `v1.0.2` still uses a technical sign-in page, while the v2 desktop app signs in automatically. | Improved the browser sign-in explanation, but did not redesign the old 1.0.x line beyond patch scope. | Open, accepted difference |
 | 14 | Medium | After copying the token there was no quick way to tell whether the token, scope and policy would work before pasting it into the AI client. | Added **Test connection** in the token reveal panel and the additive `connection_test` owner operation. It validates the token, pause state, scope and policy without echoing the token or creating an approval request. | Done |
 | 15 | Medium | Approval, policy and activity rows led with raw MCP tool names such as `read_file` and `write_file`. | Rows now lead with a plain task label such as **Read a file**, **Change a file** or **Run a job**, while the technical name stays visible beside it in monospace. | Done |
+| 16 | Medium | The console copy was English only even though the README and getting-started guide are bilingual. | Added a saved language preference under Settings and an Indonesian translation for navigation, header status, Overview, Connections, Approvals, Policies, Settings and the Help guide. English remains the default when the browser language is not Indonesian. Models, Chat, Workflows, Activity, channel and tunnel panels keep English copy for the next pass. | In progress |
 
 ## What the new in-app guide covers
 
@@ -69,10 +70,10 @@ Ordered by user impact for a non-developer. None of these are claimed as done.
    and open the desktop app without Cargo or Node.js, the primary flow still
    starts in a terminal. Gate: Windows, macOS and Linux signed artifacts plus a
    plain download page and update path.
-2. **Localize the console for Indonesian.** The README and getting-started
-   guide are bilingual, but the console copy is English. Add a language
-   preference and Indonesian strings for navigation, approvals, Connections and
-   the Help guide after the Night Watch UI is frozen.
+2. **Finish the Indonesian console pass.** The language preference and main
+   navigation, Overview, Connections, Approvals, Policies, Settings and Help
+   guide are translated. Models, Chat, Workflows, Activity and the channel and
+   tunnel panels still need Indonesian copy.
 3. **Run a moderated test with five non-developers.** Give each participant a
    disposable workspace and the task "connect your AI client and approve one
    read". Measure time to first successful approval, where they look for the

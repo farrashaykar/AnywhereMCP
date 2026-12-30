@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Add a saved language preference under Settings and a first Indonesian
+  console pass covering navigation, header status, Overview, Connections,
+  Approvals, Policies, Settings and the Help guide. English remains the
+  fallback when the browser language is not Indonesian; Models, Chat,
+  Workflows, Activity and the channel and tunnel panels remain for the next
+  pass.
 - Enable TCP_NODELAY on accepted tunnel relay sockets and the gateway's
   loopback HTTP client used to forward tunnel requests. The first loopback
   tunnel evaluation measured 43 to 83 ms p50 overhead, consistent with Nagle

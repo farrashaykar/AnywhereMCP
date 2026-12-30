@@ -236,6 +236,13 @@ class Clients(unittest.TestCase):
                 )
                 if out and page == "Policies":
                     tab.screenshot(path=str(Path(out) / "mobile.png"))
+            tab.set_viewport_size({"width": 1360, "height": 910})
+            click("Settings")
+            tab.get_by_role("button", name="Bahasa Indonesia", exact=True).click()
+            expect(tab.get_by_role("button", name="Ringkasan", exact=True)).to_be_visible()
+            expect(tab.get_by_role("heading", name="Pengaturan")).to_be_visible()
+            tab.get_by_role("button", name="English", exact=True).click()
+            expect(tab.get_by_role("button", name="Overview", exact=True)).to_be_visible()
             click("Connections")
             tab.get_by_role("button", name="Revoke").last.click()
             expect(tab.get_by_role("status")).to_contain_text("Token revoked")

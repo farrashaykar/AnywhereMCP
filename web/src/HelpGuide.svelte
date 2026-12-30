@@ -1,6 +1,7 @@
 <script lang="ts">
   import Copy from '@lucide/svelte/icons/copy'
   import X from '@lucide/svelte/icons/x'
+  import { locale, t, type MessageKey } from './i18n'
   let {
     endpoint,
     paused,
@@ -17,58 +18,55 @@
     navigate: (page: string) => void
   } = $props()
   let copied = $state('')
-  const terms = [
-    ['Owner key', 'Unlocks this console on this computer. Never give it to an AI client.'],
-    ['Connection', 'One AI client plus its own private token. You can revoke it without affecting others.'],
-    ['Agent token', 'The secret a client sends with every request. Create it under Connections.'],
-    ['MCP', 'The standard way AI clients talk to tools. AnywhereMCP gives each client one MCP address.'],
-    ['Local only', 'The gateway listens on this computer. Remote clients need an HTTPS tunnel or proxy you control.'],
-    ['Allow, Ask, Deny', 'Allow runs right away. Ask waits for your decision. Deny blocks the tool.'],
-    ['Lease', 'How long a token works before it expires. Short leases contain a leaked token.'],
-    ['Kill switch', 'Stops everything at once: revokes all tokens, clears requests, stops jobs and disables channels.'],
-    ['Embeddings', 'Optional model that helps memory search find related meaning, not just exact words.'],
-    ['Handoff', 'A short summary one assistant leaves for the next session.'],
+  const terms: [MessageKey, MessageKey][] = [
+    ['term.ownerKey', 'term.ownerKeyDesc'],
+    ['term.connection', 'term.connectionDesc'],
+    ['term.agentToken', 'term.agentTokenDesc'],
+    ['term.mcp', 'term.mcpDesc'],
+    ['term.local', 'term.localDesc'],
+    ['term.rules', 'term.rulesDesc'],
+    ['term.lease', 'term.leaseDesc'],
+    ['term.kill', 'term.killDesc'],
+    ['term.embeddings', 'term.embeddingsDesc'],
+    ['term.handoff', 'term.handoffDesc'],
   ]
 </script>
 
-<button class="drawer-backdrop" type="button" aria-label="Close guide" onclick={onclose}></button>
+<button class="drawer-backdrop" type="button" aria-label={t($locale, 'help.closeGuide')} onclick={onclose}></button>
 <div class="drawer help-drawer" role="dialog" aria-modal="true" aria-labelledby="help-title">
   <div class="drawer-head">
     <div>
-      <small class="kicker">Guide</small>
-      <h2 id="help-title">Help and guide</h2>
+      <small class="kicker">{t($locale, 'help.kicker')}</small>
+      <h2 id="help-title">{t($locale, 'help.title')}</h2>
     </div>
-    <button class="icon" type="button" aria-label="Close help" onclick={onclose}>
+    <button class="icon" type="button" aria-label={t($locale, 'help.close')} onclick={onclose}>
       <X size={18} />
     </button>
   </div>
-  <p class="drawer-help">
-    A short tour for first-time owners. Nothing here changes your setup until you choose a button.
-  </p>
+  <p class="drawer-help">{t($locale, 'help.intro')}</p>
 
   <section class="help-section">
-    <h3>Start here</h3>
+    <h3>{t($locale, 'help.startTitle')}</h3>
     <ol class="help-steps">
       <li>
-        <strong>Create a connection.</strong>
-        <span>Give each AI client its own token. A read-only, timed connection is the safest first try.</span>
-        <button type="button" disabled={paused} onclick={addConnection}>Add a connection</button>
+        <strong>{t($locale, 'help.step1Title')}</strong>
+        <span>{t($locale, 'help.step1')}</span>
+        <button type="button" disabled={paused} onclick={addConnection}>
+          {t($locale, 'help.addConnection')}
+        </button>
       </li>
       <li>
-        <strong>Copy the address and token into your AI client.</strong>
-        <span>
-          Look for custom MCP or Streamable HTTP settings in the client. Use the address below and send
-          the token as a Bearer token in the Authorization header.
-        </span>
+        <strong>{t($locale, 'help.step2Title')}</strong>
+        <span>{t($locale, 'help.step2')}</span>
         <div class="endpoint help-endpoint">
           <code>{endpoint}</code>
           <button
             type="button"
             class="icon"
-            aria-label="Copy guide address"
+            aria-label={t($locale, 'help.copyAddress')}
             onclick={() => {
               copy(endpoint)
-              copied = 'Address copied to the clipboard.'
+              copied = t($locale, 'help.addressCopied')
             }}
           >
             <Copy size={15} />
@@ -77,11 +75,8 @@
         {#if copied}<small class="copied" aria-live="polite">{copied}</small>{/if}
       </li>
       <li>
-        <strong>Review requests when they arrive.</strong>
-        <span>
-          Anything set to Ask waits under Approvals. Approve once or reject. A request expires if you
-          do nothing, and the first decision wins.
-        </span>
+        <strong>{t($locale, 'help.step3Title')}</strong>
+        <span>{t($locale, 'help.step3')}</span>
         <button
           type="button"
           class="link"
@@ -90,42 +85,36 @@
             navigate('Approvals')
           }}
         >
-          Open Approvals
+          {t($locale, 'help.openApprovals')}
         </button>
       </li>
     </ol>
   </section>
 
   <section class="help-section">
-    <h3>Words you may see</h3>
+    <h3>{t($locale, 'help.wordsTitle')}</h3>
     <dl class="help-terms">
       {#each terms as [term, meaning]}
         <div>
-          <dt>{term}</dt>
-          <dd>{meaning}</dd>
+          <dt>{t($locale, term)}</dt>
+          <dd>{t($locale, meaning)}</dd>
         </div>
       {/each}
     </dl>
   </section>
 
   <section class="help-section">
-    <h3>Common questions</h3>
+    <h3>{t($locale, 'help.questionsTitle')}</h3>
     <p>
-      <strong>Where is my token?</strong> A connection token is shown once when you create it. If you lose
-      it, revoke that connection and add a new one.
+      <strong>{t($locale, 'help.q1Title')}</strong> {t($locale, 'help.q1')}
     </p>
     <p>
-      <strong>Do I need a model or a GPU?</strong> No. Keyword memory search works without a model. Open
-      Models for optional embedding and chat choices with device requirements.
+      <strong>{t($locale, 'help.q2Title')}</strong> {t($locale, 'help.q2')}
     </p>
     <p>
-      <strong>Can I approve from my phone?</strong> Yes, after you connect Telegram or another channel
-      under Approvals, Channels. Channels start off and are optional.
+      <strong>{t($locale, 'help.q3Title')}</strong> {t($locale, 'help.q3')}
     </p>
-    <p>
-      <strong>More detail:</strong> the repository docs include <code>docs/getting-started.md</code>,
-      <code>docs/approvals.md</code>, <code>docs/models.md</code> and <code>docs/access.md</code>.
-    </p>
+    <p>{t($locale, 'help.more')}</p>
   </section>
 </div>
 

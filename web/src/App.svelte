@@ -10,6 +10,7 @@
   import Connectors from './Connectors.svelte'
   import ChannelSettings from './ChannelSettings.svelte'
   import HelpGuide from './HelpGuide.svelte'
+  import { locale, LOCALES, setLocale, t, type MessageKey } from './i18n'
   import { onMount } from 'svelte'
   import Octagon from '@lucide/svelte/icons/octagon-x'
   import Activity from '@lucide/svelte/icons/activity'
@@ -72,29 +73,35 @@
     { label: 'Workflows', icon: Boxes },
     { label: 'Activity', icon: Activity },
   ]
-  const pageDescriptions: Record<string, string> = {
-    Connections:
-      'Each connection is one AI client with its own token. Add a connection, copy its address and token into the client, and revoke it when done.',
-    Approvals: 'Requests that need your decision. Check the evidence, then approve once or reject.',
-    Policies:
-      'Defaults for new connections, tool permissions, and concurrent access. Existing token lifetimes stay unchanged.',
-    Settings:
-      'Desktop app, appearance, connectors and virtual desktop. The gateway itself stays owned by the CLI and this host.',
-    Memory:
-      'Notes and handoffs shared between sessions and agents. Never store secrets; agents only see entries when their token and tool rule allow it.',
-    Models:
-      'Choose models for chat and semantic memory, or open the model guide to compare device requirements. Credentials and model servers stay on this host.',
-    Chat: 'Ask the local model about this workspace. Suggested tools run through your agent token and its policy.',
-    Workflows:
-      'Run registered jobs in sequence. Each step requires Allow. A failed step stops the run and its schedule.',
-    Activity: 'Up to 100 recent tool runs and events. Export contains no arguments or results.',
+  const pageKeys: Record<string, MessageKey> = {
+    Overview: 'page.overview',
+    Connections: 'page.connections',
+    Approvals: 'page.approvals',
+    Policies: 'page.policies',
+    Memory: 'page.memory',
+    Models: 'page.models',
+    Chat: 'page.chat',
+    Workflows: 'page.workflows',
+    Activity: 'page.activity',
+    Settings: 'page.settings',
+  }
+  const pageDescriptions: Record<string, MessageKey> = {
+    Connections: 'page.connectionsDesc',
+    Approvals: 'page.approvalsDesc',
+    Policies: 'page.policiesDesc',
+    Settings: 'page.settingsDesc',
+    Memory: 'page.memoryDesc',
+    Models: 'page.modelsDesc',
+    Chat: 'page.chatDesc',
+    Workflows: 'page.workflowsDesc',
+    Activity: 'page.activityDesc',
   }
   const ruleLevels = ['allow', 'ask', 'deny'] as const
   type ThemePref = 'system' | 'light' | 'dark'
-  const themeOptions: { id: ThemePref; label: string }[] = [
-    { id: 'light', label: 'Light' },
-    { id: 'dark', label: 'Dark' },
-    { id: 'system', label: 'System' },
+  const themeOptions: { id: ThemePref; label: MessageKey }[] = [
+    { id: 'light', label: 'settings.themeLight' },
+    { id: 'dark', label: 'settings.themeDark' },
+    { id: 'system', label: 'settings.themeSystem' },
   ]
   const storedAppearance = localStorage.getItem('appearance')
   let key = $state(''),
@@ -152,8 +159,9 @@
     /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(location.host)
       ? location.host
       : 'Loopback only'
-  function minutesLeft(t: number) {
-    return `${Math.max(0, Math.ceil((t * 1000 - Date.now()) / 60000))} min left`
+  function minutesLeft(expires: number) {
+    const count = Math.max(0, Math.ceil((expires * 1000 - Date.now()) / 60000))
+    return t($locale, 'ov.minutesLeft', { count })
   }
   function endpointHost(url: string) {
     try {
@@ -163,7 +171,10 @@
     }
   }
   function ruleLabel(rule: string) {
-    return rule === 'allow' ? 'Allow' : rule === 'ask' ? 'Ask' : rule === 'deny' ? 'Deny' : rule
+    if (rule === 'allow') return t($locale, 'pol.ruleAllow')
+    if (rule === 'ask') return t($locale, 'pol.ruleAsk')
+    if (rule === 'deny') return t($locale, 'pol.ruleDeny')
+    return rule
   }
   function ruleClass(rule: string) {
     return rule === 'allow' ? 'approved' : rule === 'ask' ? 'pending' : 'denied'
@@ -189,10 +200,20 @@
     error = ''
     revealTest = null
     try {
-      const result = await request<{ ok: boolean; message: string }>(key, 'connection_test', {
-        token: issued,
-      })
-      revealTest = { ok: result.ok, message: result.message }
+      const result = await request<{
+        ok: boolean
+        message: string
+        tool?: string
+        rule?: string
+      }>(key, 'connection_test', { token: issued })
+      if (result.ok && result.tool) {
+        const key = result.rule === 'ask' ? 'conn.testReadyAsk' : 'conn.testReadyAllow'
+        revealTest = { ok: true, message: t($locale, key, { tool: result.tool }) }
+      } else if (!result.ok) {
+        revealTest = { ok: false, message: t($locale, 'conn.testNoTool') }
+      } else {
+        revealTest = { ok: result.ok, message: result.message }
+      }
     } catch (e) {
       revealTest = { ok: false, message: (e as Error).message }
     } finally {
@@ -323,20 +344,14 @@
   async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text)
-      message = 'Copied to clipboard.'
+      message = t($locale, 'msg.copied')
     } catch {
-      error = 'Copy the text manually. Clipboard access is disabled.'
+      error = t($locale, 'msg.copyFailed')
     }
   }
   let stopping = $state(false)
   async function emergency() {
-    if (
-      stopping ||
-      !confirm(
-        'Lock this gateway and revoke every agent token? This also cancels managed jobs, closes the desktop, clears approvals and disables schedules, channels and native connectors. Completed changes cannot be undone.',
-      )
-    )
-      return
+    if (stopping || !confirm(t($locale, 'msg.killConfirm'))) return
     stopping = true
     try {
       await request(key, 'kill_switch')
@@ -354,15 +369,11 @@
   function pause() {
     if (!snapshot) return
     const p = snapshot.policy
-    if (
-      !p.paused &&
-      !confirm('Block new tool calls and clear open approvals? Jobs already running can finish.')
-    )
-      return
+    if (!p.paused && !confirm(t($locale, 'msg.pauseConfirm'))) return
     void action(
       'policy',
       { ...p, paused: !p.paused },
-      p.paused ? 'Access resumed.' : 'Access paused.',
+      t($locale, p.paused ? 'msg.accessResumed' : 'msg.accessPaused'),
     )
   }
 </script>
@@ -454,28 +465,32 @@
         </div>
         <small>
           {offline
-            ? 'Offline'
+            ? t($locale, 'status.offline')
             : snapshot.locked
-              ? 'Emergency lock'
+              ? t($locale, 'status.emergencyLock')
               : snapshot.policy.paused
-                ? 'Access paused'
-                : 'Gateway running · local only'}
+                ? t($locale, 'status.paused')
+                : t($locale, 'status.running')}
         </small>
       </div>
       <nav>
         {#each pages as item, index}
           {#if [0, 4, 7].includes(index)}
             <span class="group">
-              {index === 0 ? 'Gateway' : index === 4 ? 'Workspace' : 'Automate'}
+              {index === 0
+                ? t($locale, 'group.gateway')
+                : index === 4
+                  ? t($locale, 'group.workspace')
+                  : t($locale, 'group.automation')}
             </span>
           {/if}
           <button
-            aria-label={item.label}
+            aria-label={t($locale, pageKeys[item.label])}
             aria-current={page === item.label ? 'page' : undefined}
             class={{ active: page === item.label }}
             onclick={() => navigate(item.label)}
           >
-            <item.icon size={17} />{item.label}
+            <item.icon size={17} />{t($locale, pageKeys[item.label])}
             {#if item.label === 'Approvals' && pending}<b>{pending}</b>{/if}
           </button>
         {/each}
@@ -484,14 +499,18 @@
         <div class="footer-links">
           <button
             class={['footer-settings', { active: page === 'Settings' }]}
-            aria-label="Settings"
+            aria-label={t($locale, 'nav.settings')}
             aria-current={page === 'Settings' ? 'page' : undefined}
             onclick={() => navigate('Settings')}
           >
-            <Settings2 size={15} />Settings
+            <Settings2 size={15} />{t($locale, 'nav.settings')}
           </button>
-          <button class="footer-settings" aria-label="Help & guide" onclick={openHelp}>
-            <CircleHelp size={15} />Help & guide
+          <button
+            class="footer-settings"
+            aria-label={t($locale, 'nav.help')}
+            onclick={openHelp}
+          >
+            <CircleHelp size={15} />{t($locale, 'nav.help')}
           </button>
         </div>
         <div class="footer-meta">
@@ -504,103 +523,114 @@
     <div class="body">
       <header>
         <div class="crumb">
-          <Boxes size={18} /><strong>{snapshot.workspace}</strong><ChevronRight size={14} />{page}
+          <Boxes size={18} /><strong>{snapshot.workspace}</strong><ChevronRight size={14} />{t(
+            $locale,
+            pageKeys[page],
+          )}
         </div>
         <span class={['sync', { offline }]}>
           <span class={['dot', { muted: offline }]}></span>{offline
-            ? 'Offline'
+            ? t($locale, 'status.offline')
             : lastSync
-              ? 'Synced just now'
-              : 'Connecting'}
+              ? t($locale, 'status.synced')
+              : t($locale, 'status.connecting')}
         </span>
-        <button class="icon" aria-label="Refresh" onclick={refresh}><RefreshCw size={16} /></button>
+        <button class="icon" aria-label={t($locale, 'action.refresh')} onclick={refresh}>
+          <RefreshCw size={16} />
+        </button>
         <button
           class="icon"
-          aria-label="Toggle theme"
+          aria-label={t($locale, 'action.toggleTheme')}
           onclick={() => setAppearance(dark ? 'light' : 'dark')}
         >
           {#if dark}<Sun size={17} />{:else}<Moon size={17} />{/if}
         </button>
-        <button class="icon" aria-label="Sign out" onclick={() => location.reload()}>
+        <button class="icon" aria-label={t($locale, 'action.signOut')} onclick={() => location.reload()}>
           <LogOut size={17} />
         </button>
         {#if !snapshot.locked}
           <button class="kill" disabled={stopping} onclick={emergency}>
-            <Octagon size={16} />Kill switch
+            <Octagon size={16} />{t($locale, 'action.killSwitch')}
           </button>
         {/if}
       </header>
       <main>
         {#if snapshot.locked}
           <section class="locked" role="alert">
-            <h2>Gateway locked</h2>
-            <p>
-              Agent tokens are revoked. Open requests have expired. Review activity before
-              unlocking. Access stays paused until you resume it.
-            </p>
+            <h2>{t($locale, 'locked.title')}</h2>
+            <p>{t($locale, 'locked.body')}</p>
             <button
               onclick={() =>
-                confirm('Remove the emergency lock? Tokens and schedules stay disabled.') &&
-                action('unlock', {}, 'Unlocked. Access remains paused.')}
+                confirm(t($locale, 'locked.confirm')) &&
+                action('unlock', {}, t($locale, 'locked.unlocked'))}
             >
-              Unlock gateway
+              {t($locale, 'locked.unlock')}
             </button>
           </section>
         {/if}
         <div class="heading">
           <div class="title-block">
-            <h1>{page}</h1>
+            <h1>{t($locale, pageKeys[page])}</h1>
             {#if page === 'Overview'}
               <p class="page-sub">
                 {pending === 0
-                  ? 'No requests need your decision.'
-                  : `${pending} ${pending === 1 ? 'request needs' : 'requests need'} your decision.`}
-                {snapshot.agents.length}
-                {snapshot.agents.length === 1 ? 'connection is' : 'connections are'} active.
+                  ? t($locale, 'overview.noRequests')
+                  : t($locale, pending === 1 ? 'overview.requestNeeds' : 'overview.requestsNeed', {
+                      count: pending,
+                    })}
+                {t(
+                  $locale,
+                  snapshot.agents.length === 1
+                    ? 'overview.connectionActive'
+                    : 'overview.connectionsActive',
+                  { count: snapshot.agents.length },
+                )}
               </p>
             {:else if pageDescriptions[page]}
-              <p class="page-sub">{pageDescriptions[page]}</p>
+              <p class="page-sub">{t($locale, pageDescriptions[page])}</p>
             {/if}
           </div>
           {#if page === 'Approvals'}
-            <div class="tabs" role="group" aria-label="Approval view">
+            <div class="tabs" role="group" aria-label={t($locale, 'tabs.approvalView')}>
               <button
                 aria-pressed={approvalTab === 'queue'}
                 class={{ active: approvalTab === 'queue' }}
                 onclick={() => (approvalTab = 'queue')}
               >
-                Queue · {pending}
+                {t($locale, 'tabs.queue', { count: pending })}
               </button>
               <button
                 aria-pressed={approvalTab === 'channels'}
                 class={{ active: approvalTab === 'channels' }}
                 onclick={() => (approvalTab = 'channels')}
               >
-                Channels
+                {t($locale, 'tabs.channels')}
               </button>
             </div>
           {/if}
           {#if page === 'Policies'}
-            <div class="tabs" role="group" aria-label="Policies view">
+            <div class="tabs" role="group" aria-label={t($locale, 'tabs.policiesView')}>
               <button
                 aria-pressed={policyTab === 'rules'}
                 class={{ active: policyTab === 'rules' }}
                 onclick={() => (policyTab = 'rules')}
               >
-                Rules
+                {t($locale, 'tabs.rules')}
               </button>
               <button
                 aria-pressed={policyTab === 'concurrency'}
                 class={{ active: policyTab === 'concurrency' }}
                 onclick={() => (policyTab = 'concurrency')}
               >
-                Concurrency
+                {t($locale, 'tabs.concurrency')}
               </button>
             </div>
           {/if}
           {#if page === 'Overview'}
             <button disabled={busy || snapshot.locked} onclick={pause}>
-              {#if snapshot.policy.paused}<Play size={15} /> Resume{:else}<Pause size={15} /> Pause access{/if}
+              {#if snapshot.policy.paused}<Play size={15} /> {t($locale, 'action.resume')}{:else}<Pause
+                  size={15}
+                /> {t($locale, 'action.pauseAccess')}{/if}
             </button>
           {/if}
           {#if ['Overview', 'Connections'].includes(page) && !issuing && !issued}
@@ -609,7 +639,7 @@
               disabled={snapshot.policy.paused}
               onclick={newConnection}
             >
-              <Plus size={17} /> Add connection
+              <Plus size={17} /> {t($locale, 'action.addConnection')}
             </button>
           {/if}
         </div>
@@ -617,7 +647,7 @@
           <div class={['notice', { warn: !!error }]} role="status">
             {error || message}<button
               class="icon"
-              aria-label="Dismiss"
+              aria-label={t($locale, 'action.dismiss')}
               onclick={() => (error = message = '')}
             >
               <X size={16} />
@@ -625,7 +655,7 @@
           </div>
         {/if}
         {#if snapshot.policy.paused && !snapshot.locked}<p class="warn notice">
-            New tool calls are paused. Resume access from Overview.
+            {t($locale, 'notice.paused')}
           </p>{/if}
         {#if page === 'Overview'}
           {#if snapshot.agents.length === 0 && recentRuns.length === 0 && !snapshot.locked && !snapshot.policy.paused}
@@ -633,30 +663,30 @@
               <div class="start-head">
                 <span class="badge"><ListChecks size={20} /></span>
                 <div>
-                  <h2 id="start-title">Start here</h2>
-                  <p>Three steps to connect your first AI assistant. Every change still waits for your approval when a rule says Ask.</p>
+                  <h2 id="start-title">{t($locale, 'start.title')}</h2>
+                  <p>{t($locale, 'start.intro')}</p>
                 </div>
               </div>
               <ol class="start-steps">
                 <li>
-                  <strong>Create a connection.</strong>
-                  <span>Give this AI client its own token. Read only and a timed lease are the safest first settings.</span>
+                  <strong>{t($locale, 'start.step1Title')}</strong>
+                  <span>{t($locale, 'start.step1')}</span>
                 </li>
                 <li>
-                  <strong>Paste the address and token into your AI client.</strong>
-                  <span>The address is below. Paste the token into the client's MCP settings as a Bearer token, never into a chat message.</span>
+                  <strong>{t($locale, 'start.step2Title')}</strong>
+                  <span>{t($locale, 'start.step2')}</span>
                 </li>
                 <li>
-                  <strong>Review requests when they arrive.</strong>
-                  <span>Anything set to Ask waits under Approvals. Approve once or reject; a request expires if you do nothing.</span>
+                  <strong>{t($locale, 'start.step3Title')}</strong>
+                  <span>{t($locale, 'start.step3')}</span>
                 </li>
               </ol>
               <div class="start-actions">
                 <button class="primary" type="button" onclick={newConnection}>
-                  <Plus size={16} />Add your first connection
+                  <Plus size={16} />{t($locale, 'start.addFirst')}
                 </button>
                 <button type="button" onclick={openHelp}>
-                  <CircleHelp size={15} />Open the guide
+                  <CircleHelp size={15} />{t($locale, 'start.openGuide')}
                 </button>
               </div>
             </section>
@@ -664,11 +694,11 @@
           <div class="ov-grid">
             <div>
               <div class="ov-head">
-                <h2>Decision queue</h2>
+                <h2>{t($locale, 'ov.decisionQueue')}</h2>
                 <div class="right">
-                  <span class="tag pending">{pending} pending</span>
+                  <span class="tag pending">{t($locale, 'ov.pending', { count: pending })}</span>
                   <button class="ov-link" onclick={() => navigate('Approvals')}>
-                    All approvals<ChevronRight size={13} />
+                    {t($locale, 'ov.allApprovals')}<ChevronRight size={13} />
                   </button>
                 </div>
               </div>
@@ -698,15 +728,22 @@
                     {/if}
                     <div class="ov-actions">
                       <button class="primary" onclick={() => navigate('Approvals')}>
-                        Review request
+                        {t($locale, 'action.reviewRequest')}
                       </button>
                       <button
                         disabled={busy}
-                        onclick={() => action('reject', { id: firstApproval.id }, 'Request rejected.')}
+                        onclick={() =>
+                          action(
+                            'reject',
+                            { id: firstApproval.id },
+                            t($locale, 'msg.requestRejected'),
+                          )}
                       >
-                        Reject
+                        {t($locale, 'action.reject')}
                       </button>
-                      <span class="hint">Expires {timestamp(firstApproval.expires)}</span>
+                      <span class="hint">
+                        {t($locale, 'ov.expires', { time: timestamp(firstApproval.expires) })}
+                      </span>
                     </div>
                   </article>
                   {#each pendingApprovals.slice(1, 4) as item (item.id)}
@@ -728,22 +765,22 @@
                   <div class="empty">
                     <span class="badge"><ShieldCheck size={21} /></span>
                     <div>
-                      <strong>Nothing to review</strong>
-                      <small>Requests that need your approval will appear here.</small>
+                      <strong>{t($locale, 'ov.emptyApprovals')}</strong>
+                      <small>{t($locale, 'ov.emptyApprovalsSub')}</small>
                     </div>
                   </div>
                 {/if}
               </div>
 
               <div class="ov-head" style="margin-top: 24px">
-                <h2>Recently resolved</h2>
+                <h2>{t($locale, 'ov.recentlyResolved')}</h2>
                 <div class="right">
                   <button
                     class="ov-link"
-                    aria-label="All activity"
+                    aria-label={t($locale, 'ov.activity')}
                     onclick={() => navigate('Activity')}
                   >
-                    Activity<ChevronRight size={13} />
+                    {t($locale, 'ov.activity')}<ChevronRight size={13} />
                   </button>
                 </div>
               </div>
@@ -753,7 +790,9 @@
                     <div>
                       <div class="name">{run.tool}</div>
                       <div class="sub">
-                        {run.actor} · {run.ms != null ? `${run.ms} ms` : 'In progress'}
+                        {run.actor} · {run.ms != null
+                          ? `${run.ms} ms`
+                          : t($locale, 'ov.inProgress')}
                       </div>
                     </div>
                     <span
@@ -773,8 +812,8 @@
                 {:else}
                   <div class="ov-res-row">
                     <div>
-                      <div class="name">No recorded runs yet</div>
-                      <div class="sub">Tool calls appear here after they resolve.</div>
+                      <div class="name">{t($locale, 'ov.noRuns')}</div>
+                      <div class="sub">{t($locale, 'ov.noRunsSub')}</div>
                     </div>
                   </div>
                 {/each}
@@ -784,83 +823,100 @@
             <div class="ov-side">
               <section class="panel">
                 <div class="ov-panel-title">
-                  <Monitor size={16} />Address for AI clients<span class="right tag">Local</span>
+                  <Monitor size={16} />{t($locale, 'ov.addressTitle')}<span class="right tag"
+                    >{t($locale, 'ov.tagLocal')}</span
+                  >
                 </div>
                 <div class="ov-endpoint">
                   <code>{snapshot.local_endpoint}</code>
                   <button
                     class="ov-copy"
-                    aria-label="Copy endpoint"
+                    aria-label={t($locale, 'conn.copyEndpoint')}
                     onclick={() => copy(snapshot!.local_endpoint)}
                   >
                     <Copy size={14} />
                   </button>
                 </div>
-                <p class="ov-help">
-                  Paste this MCP address into your AI client and send that connection's token as a
-                  Bearer token. It stays on this computer unless you connect a tunnel. The owner key
-                  is only for this console.
-                </p>
+                <p class="ov-help">{t($locale, 'ov.addressHelp')}</p>
               </section>
 
               <section class="panel">
-                <div class="ov-panel-title"><Activity size={16} />Gateway</div>
+                <div class="ov-panel-title">
+                  <Activity size={16} />{t($locale, 'ov.gateway')}
+                </div>
                 <div class="ov-kv">
                   <div class="kv-row">
-                    <span class="k">Status</span>
+                    <span class="k">{t($locale, 'ov.status')}</span>
                     <span class={['v', 'good', { muted: offline }]}>
-                      <span class="ov-state-dot"></span>{offline ? 'Offline' : 'Running'}
+                      <span class="ov-state-dot"></span>{offline
+                        ? t($locale, 'status.offline')
+                        : t($locale, 'ov.running')}
                     </span>
                   </div>
                   <div class="kv-row">
-                    <span class="k">Workspace</span>
+                    <span class="k">{t($locale, 'ov.workspace')}</span>
                     <span class="v mono">{snapshot.workspace}</span>
                   </div>
                   <div class="kv-row">
-                    <span class="k">Owner API</span>
+                    <span class="k">{t($locale, 'ov.ownerApi')}</span>
                     <span class="v mono">{ownerLabel}</span>
                   </div>
                   <div class="kv-row">
-                    <span class="k">MCP listener</span>
+                    <span class="k">{t($locale, 'ov.mcpListener')}</span>
                     <span class="v mono">{endpointHost(snapshot.local_endpoint)}</span>
                   </div>
                   <div class="kv-row">
-                    <span class="k">Version</span>
+                    <span class="k">{t($locale, 'ov.version')}</span>
                     <span class="v mono">v{snapshot.version}</span>
                   </div>
                 </div>
               </section>
 
               <section class="panel">
-                <div class="ov-panel-title"><ShieldCheck size={16} />Access posture</div>
+                <div class="ov-panel-title">
+                  <ShieldCheck size={16} />{t($locale, 'ov.posture')}
+                </div>
                 <div class="ov-kv">
                   <div class="kv-row">
-                    <span class="k">Connections</span>
-                    <span class="v">{snapshot.agents.length} active</span>
+                    <span class="k">{t($locale, 'ov.connections')}</span>
+                    <span class="v"
+                      >{t($locale, 'ov.activeCount', { count: snapshot.agents.length })}</span
+                    >
                   </div>
                   <div class="kv-row">
-                    <span class="k">Calls in flight</span>
-                    <span class="v">{runningCalls} of {snapshot.concurrency.limits.calls}</span>
+                    <span class="k">{t($locale, 'ov.inFlight')}</span>
+                    <span class="v">
+                      {t($locale, 'ov.of', {
+                        a: runningCalls,
+                        b: snapshot.concurrency.limits.calls,
+                      })}
+                    </span>
                   </div>
                   <div class="kv-row">
-                    <span class="k">New tokens</span>
-                    <span class="v">{snapshot.policy.readonly ? 'Read only' : 'Follow tool rules'}</span>
+                    <span class="k">{t($locale, 'ov.newTokens')}</span>
+                    <span class="v">
+                      {snapshot.policy.readonly
+                        ? t($locale, 'ov.readOnly')
+                        : t($locale, 'ov.followRules')}
+                    </span>
                   </div>
                   <div class="kv-row">
-                    <span class="k">Approval window</span>
-                    <span class="v">{snapshot.policy.approval_minutes} min</span>
+                    <span class="k">{t($locale, 'ov.approvalWindow')}</span>
+                    <span class="v">
+                      {t($locale, 'ov.minutes', {
+                        count: snapshot.policy.approval_minutes,
+                      })}
+                    </span>
                   </div>
                 </div>
-                <p class="ov-note">
-                  Kill switch revokes every token, clears pending requests and stops running jobs.
-                </p>
+                <p class="ov-note">{t($locale, 'ov.killNote')}</p>
               </section>
             </div>
           </div>
         {/if}
         {#if page === 'Connections'}
           <div class="section-head">
-            <h2>Gateway endpoint</h2>
+            <h2>{t($locale, 'conn.gatewayEndpoint')}</h2>
           </div>
           <section class="gateway-endpoint">
             <div class="endpoint-bar">
@@ -868,23 +924,25 @@
                 <code>{snapshot.endpoint}</code>
               </div>
               <button type="button" onclick={() => copy(snapshot!.endpoint)}>
-                <Copy size={15} />Copy endpoint
+                <Copy size={15} />{t($locale, 'conn.copyEndpoint')}
               </button>
             </div>
-            <small class="helper">
-              Loopback only. Remote clients use an HTTPS tunnel you operate; only the MCP listener is
-              forwarded, never the owner API.
-            </small>
+            <small class="helper">{t($locale, 'conn.helper')}</small>
             <BuiltinTunnel
               reverse={snapshot.reverse_tunnel}
               {busy}
-              connect={(args) => action('tunnel_connect', args, 'Tunnel connected.')}
-              reconnect={() => action('tunnel_connect', {}, 'Tunnel reconnecting.')}
+              connect={(args) =>
+                action('tunnel_connect', args, t($locale, 'msg.tunnelConnected'))}
+              reconnect={() =>
+                action('tunnel_connect', {}, t($locale, 'msg.tunnelReconnecting'))}
               disconnect={(forget) =>
                 action(
                   'tunnel_disconnect',
                   { forget },
-                  forget ? 'Tunnel configuration removed.' : 'Tunnel disconnected.',
+                  t(
+                    $locale,
+                    forget ? 'msg.tunnelForgot' : 'msg.tunnelDisconnected',
+                  ),
                 )}
             />
             {#if snapshot.tunnels.length}
@@ -905,7 +963,7 @@
                         action(
                           'tunnel',
                           { url: host, mode: 'remove' },
-                          'URL removed. Stop the proxy separately.',
+                          t($locale, 'msg.tunnelRemoved'),
                         )}
                     >
                       Forget URL
@@ -924,9 +982,7 @@
                   action(
                     'tunnel',
                     { url, mode },
-                    mode === 'remove'
-                      ? 'URL removed. Stop the proxy separately.'
-                      : 'Tunnel hostname saved.',
+                    t($locale, mode === 'remove' ? 'msg.tunnelRemoved' : 'msg.tunnelSaved'),
                   )}
               />
             {/key}
@@ -934,62 +990,62 @@
         {/if}
         {#if page === 'Connections'}
           <div class="section-head">
-            <h2>Active connections</h2>
-            <small class="mono">{snapshot.agents.length} tokens</small>
+            <h2>{t($locale, 'conn.active')}</h2>
+            <small class="mono">{t($locale, 'conn.tokens', { count: snapshot.agents.length })}</small>
           </div>
           <div class="ledger">
             {#each snapshot.agents as a}
               <article class="entry">
                 <div class="entry-head">
                   <strong>{a.name} #{a.id}</strong>
-                  <span class="tag">{a.readonly ? 'Read only' : 'Follow tool rules'}</span>
+                  <span class="tag"
+                    >{a.readonly ? t($locale, 'conn.readOnly') : t($locale, 'conn.followRules')}</span
+                  >
                   <span class="right entry-end">
-                    <span class="tag approved">Active</span>
+                    <span class="tag approved">{t($locale, 'conn.activeTag')}</span>
                     <button
                       disabled={busy}
                       class="danger small"
                       onclick={() =>
-                        confirm('Revoke this token and cancel its approvals?') &&
-                        action('revoke', { id: a.id }, 'Token revoked.')}
+                        confirm(t($locale, 'conn.revokeConfirm')) &&
+                        action('revoke', { id: a.id }, t($locale, 'msg.tokenRevoked'))}
                     >
-                      Revoke
+                      {t($locale, 'action.revoke')}
                     </button>
                   </span>
                 </div>
                 {#if a.scope}<div class="entry-meta">
-                    Scope · {[...a.scope.tools, ...a.scope.jobs].join(', ')}
+                    {t($locale, 'conn.scope')} · {[...a.scope.tools, ...a.scope.jobs].join(', ')}
                   </div>{/if}
                 <div class="entry-meta">
-                  {a.expires ? 'Expires ' + timestamp(a.expires) : 'No lease · until revoked'}
-                  {a.readonly ? ' · Read tools only' : ' · All tools'}
+                  {a.expires
+                    ? t($locale, 'ov.expires', { time: timestamp(a.expires) })
+                    : t($locale, 'conn.noLease')}
+                  {a.readonly
+                    ? ' · ' + t($locale, 'conn.readToolsOnly')
+                    : ' · ' + t($locale, 'conn.allTools')}
                 </div>
               </article>
             {:else}
               <div class="entry">
-                <div class="entry-summary">
-                  No active tokens. Add a connection to grant an agent access.
-                </div>
+                <div class="entry-summary">{t($locale, 'conn.noActive')}</div>
               </div>
             {/each}
           </div>
-          <small class="page-note">
-            Read-only tokens cannot write or start jobs. Tool rules and approval windows apply to every
-            connection.
-          </small>
+          <small class="page-note">{t($locale, 'conn.pageNote')}</small>
         {/if}
 
         <div>
           {#if page === 'Approvals' && approvalTab === 'queue'}
             <div class={['notice', 'amber', { muted: !pending }]}>
               <span>
-                <strong>{pending} pending.</strong>
-                The first decision wins across this console, the CLI, and enabled channels.
-                Unanswered requests expire.
+                <strong>{t($locale, 'appr.pendingNotice', { count: pending })}</strong>
+                {t($locale, 'appr.noticeRest')}
               </span>
             </div>
             <div class="section-head">
-              <h2>Approval queue</h2>
-              <small class="mono">Live, refreshes every 4 s</small>
+              <h2>{t($locale, 'appr.queue')}</h2>
+              <small class="mono">{t($locale, 'appr.live')}</small>
             </div>
             <div class="ledger">
               {#each snapshot.approvals as a (a.id)}
@@ -998,10 +1054,12 @@
                     <strong>{toolLabel(a.tool)}</strong>
                     <code class="tool-raw">{a.tool}</code>
                     {#if a.state === 'pending'}
-                      <span class="tag pending">Pending</span>
+                      <span class="tag pending">{t($locale, 'appr.pendingTag')}</span>
                     {:else}
                       <span class={['tag', a.state === 'rejected' ? 'denied' : 'approved']}>
-                        {a.state === 'rejected' ? 'Rejected' : 'Approved'}
+                        {a.state === 'rejected'
+                          ? t($locale, 'appr.rejectedTag')
+                          : t($locale, 'appr.approvedTag')}
                       </span>
                     {/if}
                     <span class="right mono">
@@ -1045,24 +1103,25 @@
                       <button
                         class="danger"
                         disabled={busy}
-                        onclick={() => action('reject', { id: a.id }, 'Request rejected.')}
+                        onclick={() =>
+                          action('reject', { id: a.id }, t($locale, 'msg.requestRejected'))}
                       >
-                        Reject
+                        {t($locale, 'action.reject')}
                       </button>
                       <button
                         class="primary"
                         disabled={busy}
                         onclick={() =>
-                          action('approve', { id: a.id }, 'Approved. The agent can now resume.')}
+                          action('approve', { id: a.id }, t($locale, 'msg.approvedResume'))}
                       >
-                        <Check size={16} /> Approve once
+                        <Check size={16} /> {t($locale, 'action.approveOnce')}
                       </button>
                     </div>
                   {:else}
                     <small>
                       {a.state === 'rejected'
-                        ? 'Rejected · The agent can read the decision in activity.'
-                        : 'Approved · Waiting for the agent to resume'}
+                        ? t($locale, 'appr.rejectedNote')
+                        : t($locale, 'appr.approvedNote')}
                     </small>
                   {/if}
                 </article>
@@ -1070,9 +1129,7 @@
                 <div class="empty entry-empty">
                   <span class="badge"><ShieldCheck size={21} /></span>
                   <div>
-                    <strong>Nothing to review</strong><small>
-                      Requests that need your approval will appear here.
-                    </small>
+                    <strong>{t($locale, 'appr.empty')}</strong><small>{t($locale, 'appr.emptySub')}</small>
                   </div>
                 </div>
               {/each}
@@ -1086,72 +1143,73 @@
               save={(channel, args, success) =>
                 action('channel_config', { channel, ...args }, success)}
               test={(channel) =>
-                action(
-                  'channel_test',
-                  { channel },
-                  'Test notification sent. Check the receiving device.',
-                )}
+                action('channel_test', { channel }, t($locale, 'msg.channelTestSent'))}
             />
           {/if}
           {#if page === 'Policies' && policyTab === 'rules'}
-            <form onsubmit={preventDefault(() => action('policy', draft, 'Policy saved.'))}>
+            <form
+              onsubmit={preventDefault(() =>
+                action('policy', draft, t($locale, 'msg.policySaved')))}
+            >
               <div class="section-head">
-                <h2>Connection defaults</h2>
-                <button type="button" onclick={resetPolicy}>Discard edits</button>
+                <h2>{t($locale, 'pol.defaults')}</h2>
+                <button type="button" onclick={resetPolicy}>
+                  {t($locale, 'action.discardEdits')}
+                </button>
               </div>
               <section>
-                <p class="section-help">
-                  Applied when a new token is issued. Override them per connection in Add connection.
-                </p>
+                <p class="section-help">{t($locale, 'pol.defaultsHelp')}</p>
                 <div class="fields">
                   <label>
-                    Lifetime<select bind:value={draft.no_lease}>
-                      <option value={false}>Timed lease</option><option value={true}>
-                        No lease · until revoked
-                      </option>
+                    {t($locale, 'conn.lifetime')}<select bind:value={draft.no_lease}>
+                      <option value={false}>{t($locale, 'conn.timedLease')}</option><option
+                        value={true}
+                        >{t($locale, 'conn.noLeaseOption')}</option
+                      >
                     </select>
                   </label>
                   <label>
-                    Access<select bind:value={draft.readonly}>
-                      <option value={true}>Read only</option><option value={false}>
-                        Follow tool rules
-                      </option>
+                    {t($locale, 'conn.access')}<select bind:value={draft.readonly}>
+                      <option value={true}>{t($locale, 'conn.readOnly')}</option><option
+                        value={false}
+                        >{t($locale, 'conn.followRules')}</option
+                      >
                     </select>
                   </label>
                   {#if !draft.no_lease}<label>
-                      Lease in minutes<input
+                      {t($locale, 'conn.leaseIn')}<input
                         type="number"
                         required
                         min="1"
                         max="1440"
                         bind:value={draft.lease_minutes}
-                      /><small>1 to 1440 minutes. Shorter leases contain a leaked token.</small>
+                      /><small>{t($locale, 'pol.leaseHelp')}</small>
                     </label>{/if}
                   <label>
-                    Approval in minutes<input
+                    {t($locale, 'pol.approvalIn')}<input
                       type="number"
                       required
                       min="1"
                       max="60"
                       bind:value={draft.approval_minutes}
-                    /><small>1 to 60 minutes. Token expiry can shorten the window.</small>
+                    /><small>{t($locale, 'pol.approvalHelp')}</small>
                   </label>
                 </div>
               </section>
               <div class="section-head">
-                <h2>Tool permissions</h2>
+                <h2>{t($locale, 'pol.toolPermissions')}</h2>
                 <span class="tag pending">
                   {draft.rules.write_file === 'ask' || draft.rules.run_task === 'ask'
-                    ? 'Ask on writes and jobs'
-                    : 'Custom rules'}
+                    ? t($locale, 'pol.askOnWrites')
+                    : t($locale, 'pol.customRules')}
                 </span>
               </div>
               <section>
                 <p class="section-help">
-                  <strong>Allow</strong> runs without asking. <strong>Ask</strong> waits for your
-                  decision. <strong>Deny</strong> blocks the tool. Rules apply to all connections;
-                  read-only connections can never write or start jobs. Changes take effect after
-                  saving.
+                  <strong>{t($locale, 'pol.ruleAllow')}</strong> {t($locale, 'pol.allowRuns')}
+                  <strong>{t($locale, 'pol.ruleAsk')}</strong> {t($locale, 'pol.askWaits')}
+                  <strong>{t($locale, 'pol.ruleDeny')}</strong> {t($locale, 'pol.denyBlocks')}
+                  {t($locale, 'pol.rulesRest')}
                 </p>
                 <div class="rules">
                   {#each Object.keys(draft.rules) as tool}
@@ -1178,18 +1236,16 @@
                 </div>
               </section>
               <div class="save panel">
-                <small>
-                  Saving expires open approvals. Existing token lifetimes stay unchanged.
-                </small>
+                <small>{t($locale, 'pol.saveNote')}</small>
                 <button
                   class="primary"
                   disabled={busy || !changed || base !== JSON.stringify(snapshot.policy)}
                 >
-                  Save policy
+                  {t($locale, 'action.savePolicy')}
                 </button>
               </div>
               {#if changed && base !== JSON.stringify(snapshot.policy)}<p>
-                  Policy changed elsewhere. Discard edits to reload.
+                  {t($locale, 'pol.changedElsewhere')}
                 </p>{/if}
             </form>
           {/if}
@@ -1199,7 +1255,7 @@
             {/key}
           {/if}
           {#if page === 'Settings'}
-            <div class="section-head"><h2>Desktop app</h2></div>
+            <div class="section-head"><h2>{t($locale, 'settings.desktopApp')}</h2></div>
             <section class="settings-panel">
               <div class="ledger">
                 <div class="entry">
@@ -1245,23 +1301,42 @@
                 {/if}
               </div>
             </section>
-            <div class="section-head"><h2>Appearance</h2></div>
+            <div class="section-head"><h2>{t($locale, 'settings.appearance')}</h2></div>
             <section class="settings-panel">
               <div class="ledger">
                 <div class="entry appearance-row">
-                  <strong>Theme</strong>
-                  <div class="segmented" role="group" aria-label="Theme">
+                  <strong>{t($locale, 'settings.theme')}</strong>
+                  <div class="segmented" role="group" aria-label={t($locale, 'settings.theme')}>
                     {#each themeOptions as option}
                       <button
                         type="button"
                         aria-pressed={appearance === option.id}
                         onclick={() => setAppearance(option.id)}
                       >
+                        {t($locale, option.label)}
+                      </button>
+                    {/each}
+                  </div>
+                  <small>{t($locale, 'settings.themeHelp')}</small>
+                </div>
+                <div class="entry appearance-row">
+                  <strong>{t($locale, 'settings.language')}</strong>
+                  <div
+                    class="segmented"
+                    role="group"
+                    aria-label={t($locale, 'settings.language')}
+                  >
+                    {#each LOCALES as option}
+                      <button
+                        type="button"
+                        aria-pressed={$locale === option.id}
+                        onclick={() => setLocale(option.id)}
+                      >
                         {option.label}
                       </button>
                     {/each}
                   </div>
-                  <small>Follow the host setting by default.</small>
+                  <small>{t($locale, 'settings.languageHelp')}</small>
                 </div>
               </div>
             </section>
@@ -1359,17 +1434,14 @@
       {#if issuing}
         <div class="drawer-head">
           <div>
-            <small class="kicker">Connections</small>
-            <h2 id="drawer-title">New connection</h2>
+            <small class="kicker">{t($locale, 'page.connections')}</small>
+            <h2 id="drawer-title">{t($locale, 'conn.newTitle')}</h2>
           </div>
           <button class="icon" type="button" aria-label="Close" onclick={() => (issuing = false)}>
             <X size={18} />
           </button>
         </div>
-        <p class="drawer-help">
-          Create a token for one AI client. You will copy the address and token into its MCP settings.
-          The token is shown only once.
-        </p>
+        <p class="drawer-help">{t($locale, 'conn.newHelp')}</p>
         <form
           bind:this={formEl}
           onsubmit={preventDefault(() =>
@@ -1382,61 +1454,58 @@
                 minutes: unlimited ? null : duration,
                 scope: limited ? { tools: grants, jobs } : null,
               },
-              'Connection created.',
+              t($locale, 'msg.connectionCreated'),
             ),
           )}
         >
           <label>
-            Agent name<input
+            {t($locale, 'conn.agentName')}<input
               required
               maxlength="48"
               placeholder="Coding assistant"
               bind:value={name}
             />
-            <small>A name you will recognize later, such as the app or person using it.</small>
+            <small>{t($locale, 'conn.agentNameHelp')}</small>
           </label>
           <div class="fields two">
             <label>
-              Access<select bind:value={readonly}>
-                <option value={true}>Read only</option><option value={false}>
-                  Follow tool rules
-                </option>
+              {t($locale, 'conn.access')}<select bind:value={readonly}>
+                <option value={true}>{t($locale, 'conn.readOnly')}</option><option value={false}
+                  >{t($locale, 'conn.followRules')}</option
+                >
               </select>
-              <small>Read only is safest for a first trial. It cannot write files or start jobs.</small>
+              <small>{t($locale, 'conn.accessHelp')}</small>
             </label>
             <label>
-              Lifetime<select bind:value={unlimited}>
-                <option value={false}>Timed lease</option><option value={true}>
-                  No lease · until revoked
-                </option>
+              {t($locale, 'conn.lifetime')}<select bind:value={unlimited}>
+                <option value={false}>{t($locale, 'conn.timedLease')}</option><option value={true}
+                  >{t($locale, 'conn.noLeaseOption')}</option
+                >
               </select>
-              <small>A timed lease expires by itself. No lease lasts until you revoke it.</small>
+              <small>{t($locale, 'conn.lifetimeHelp')}</small>
             </label>
           </div>
           {#if !unlimited}
             <label>
-              Lease in minutes<input
+              {t($locale, 'conn.leaseIn')}<input
                 type="number"
                 required
                 min="1"
                 max="1440"
                 bind:value={duration}
               />
-              <small>1 to 1440 minutes.</small>
+              <small>{t($locale, 'conn.leaseHelp')}</small>
             </label>
           {/if}
           <label class="check-line">
             <input type="checkbox" bind:checked={limited} />
             <span>
-              <strong>Limit this connection to selected tools</strong>
-              <small>Defaults and read-only restrictions still apply.</small>
+              <strong>{t($locale, 'conn.limitTools')}</strong>
+              <small>{t($locale, 'conn.limitToolsHelp')}</small>
             </span>
           </label>
           {#if limited}
-            <p class="drawer-help">
-              Choose tools and individual jobs. Read-only restrictions and global tool rules still
-              apply.
-            </p>
+            <p class="drawer-help">{t($locale, 'conn.limitHelp')}</p>
             <div class="check-grid">
               {#each Object.keys(snapshot.policy.rules).filter((t) => !['run_task', 'browser_snapshot', 'connector_call'].includes(t)) as tool}
                 <label class="check-item">
@@ -1445,61 +1514,70 @@
               {/each}
               {#each Object.keys(snapshot.jobs).filter((id) => !snapshot!.jobs[id].workflow_only) as job}
                 <label class="check-item">
-                  <input type="checkbox" value={job} bind:group={jobs} /><span>Job · {job}</span>
+                  <input type="checkbox" value={job} bind:group={jobs} /><span
+                    >{t($locale, 'conn.jobLabel', { name: job })}</span
+                  >
                 </label>
               {/each}
             </div>
           {/if}
-          <div class="notice amber drawer-note">
-            The token is tied to this connection only. Revoking it cancels its pending approvals.
-          </div>
+          <div class="notice amber drawer-note">{t($locale, 'conn.tokenNotice')}</div>
           <div class="drawer-actions">
-            <button type="button" onclick={() => (issuing = false)}>Cancel</button>
+            <button type="button" onclick={() => (issuing = false)}>
+              {t($locale, 'action.cancel')}
+            </button>
             <button class="primary" disabled={busy || (limited && !grants.length && !jobs.length)}>
-              Create token
+              {t($locale, 'action.createToken')}
             </button>
           </div>
         </form>
       {:else}
         <div class="drawer-head">
           <div>
-            <small class="kicker">Connections</small>
-            <h2 id="drawer-title">Copy this token now</h2>
+            <small class="kicker">{t($locale, 'page.connections')}</small>
+            <h2 id="drawer-title">{t($locale, 'conn.copyNow')}</h2>
           </div>
-          <button class="icon" type="button" aria-label="Close" onclick={() => (issued = '')}>
+          <button
+            class="icon"
+            type="button"
+            aria-label="Close"
+            onclick={() => {
+              issued = ''
+              revealTest = null
+            }}
+          >
             <X size={18} />
           </button>
         </div>
-        <p class="drawer-help">
-          Paste both values into your AI client's MCP or custom connector settings. The token cannot
-          be shown again after you close this panel.
-        </p>
-        <small class="reveal-label">MCP address</small>
+        <p class="drawer-help">{t($locale, 'conn.copyNowHelp')}</p>
+        <small class="reveal-label">{t($locale, 'conn.mcpAddress')}</small>
         <div class="endpoint reveal">
           <code>{snapshot.endpoint}</code>
-          <button aria-label="Copy address" class="icon" onclick={() => copy(snapshot!.endpoint)}>
+          <button
+            aria-label={t($locale, 'conn.copyAddress')}
+            class="icon"
+            onclick={() => copy(snapshot!.endpoint)}
+          >
             <Copy size={16} />
           </button>
         </div>
-        <small class="reveal-label">Connection token</small>
+        <small class="reveal-label">{t($locale, 'conn.connectionToken')}</small>
         <div class="endpoint reveal">
           <code>{issued}</code>
-          <button aria-label="Copy token" class="icon" onclick={() => copy(issued)}>
+          <button
+            aria-label={t($locale, 'conn.copyToken')}
+            class="icon"
+            onclick={() => copy(issued)}
+          >
             <Copy size={16} />
           </button>
         </div>
-        <small class="drawer-help">
-          Add the token as a Bearer token in the Authorization header. Keep it out of chat messages and
-          screenshots.
-        </small>
+        <small class="drawer-help">{t($locale, 'conn.tokenHelp')}</small>
         <div class="connection-test">
           <button type="button" onclick={testConnection} disabled={busy}>
-            {busy ? 'Testing connection...' : 'Test connection'}
+            {busy ? t($locale, 'action.testingConnection') : t($locale, 'action.testConnection')}
           </button>
-          <small>
-            Checks that the token is valid and whether a read tool is allowed. It does not open your
-            AI client or create an approval request.
-          </small>
+          <small>{t($locale, 'conn.testHelp')}</small>
         </div>
         {#if revealTest}
           <p class={['test-result', { bad: !revealTest.ok }]} role="status">{revealTest.message}</p>
@@ -1512,7 +1590,7 @@
               revealTest = null
             }}
           >
-            Done
+            {t($locale, 'action.done')}
           </button>
         </div>
       {/if}
