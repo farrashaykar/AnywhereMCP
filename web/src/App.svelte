@@ -777,7 +777,7 @@
                 <div class="right">
                   <button
                     class="ov-link"
-                    aria-label={t($locale, 'ov.activity')}
+                    aria-label={t($locale, 'ov.allActivity')}
                     onclick={() => navigate('Activity')}
                   >
                     {t($locale, 'ov.activity')}<ChevronRight size={13} />
