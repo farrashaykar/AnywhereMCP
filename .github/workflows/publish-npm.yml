@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Wrapper version to publish, for example 1.0.1"
-        required: true
-        default: "1.0.1"
+        description: "Wrapper version to publish (optional; defaults to the latest release tag)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -18,6 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - uses: actions/setup-node@v4
@@ -25,9 +26,18 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
 
-      - name: Show wrapper version
+      - name: Sync wrapper version
         working-directory: npm
-        run: node -e "const p=require('./package.json'); console.log('publishing ' + p.name + '@' + p.version)"
+        run: |
+          set -euo pipefail
+          version="${{ inputs.version }}"
+          version="${version#v}"
+          if [ -z "$version" ]; then
+            version="$(git describe --tags --abbrev=0 | sed 's/^v//')"
+          fi
+          echo "Resolved wrapper version: $version"
+          npm version --no-git-tag-version "$version"
+          node -e "const p=require('./package.json'); console.log('publishing ' + p.name + '@' + p.version)"
 
       - name: Publish wrapper
         working-directory: npm
