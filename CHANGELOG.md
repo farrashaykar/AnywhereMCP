@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Keep npm wrapper smoke aligned with the source version: the `npm-smoke` job
+  syncs `npm/package.json` to `Cargo.toml` before installing, matching the
+  publish workflow. This fixes the v1.0.2 wrapper mismatch on main where the
+  staged release still builds v1.0.1 assets.
 - Add a model guide for different devices: `docs/models.md` and the Models
   console now compare embedding and chat models with dimensions, parameter
   counts, working RAM, VRAM guidance, use cases and suggested tiers from 8 GB

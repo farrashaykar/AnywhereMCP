@@ -219,6 +219,8 @@ jobs:
       - name: npm global install from wrapper
         shell: bash
         run: |
+          version=$(python -c "import tomllib;print(tomllib.load(open('Cargo.toml','rb'))['package']['version'])")
+          npm --prefix npm version --no-git-tag-version "$version" >/dev/null
           AMCP_RELEASE_BASE=http://127.0.0.1:8123 npm install -g ./npm
           anywheremcp --version
       - name: Stop server
