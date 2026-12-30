@@ -142,4 +142,6 @@ approval and resume, an owner API 404 check, pairing-code replay refusal,
 relay restart and automatic reconnect, kill switch cut, unlock and reconnect,
 disconnect and forget. It runs in the Linux Checks job alongside the proxy
 test and passed in Checks run `52578078454` (verify ubuntu-latest, commit
-`dfc4a89`).
+`dfc4a89`). The loopback overhead evaluation is in
+[`docs/EVALUATION.md`](EVALUATION.md#tunnel-overhead), and the security review
+preparation package is in [tunnel security review](tunnel-security-review.md).

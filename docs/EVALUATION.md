@@ -57,6 +57,18 @@ Run [52489166920](https://github.com/farrashaykar/AnywhereMCP/actions/runs/52489
 
 The first trial carries cold-start cost; the two warm starts are 124 to 135 ms. The process tree holds 6 processes in every trial. The browser console was removed in D2, so there is no current browser-console baseline to compare; the gateway server alone remains the ~13 MiB process reported above.
 
+### Tunnel overhead
+
+Run [52820039291](https://github.com/farrashaykar/AnywhereMCP/actions/runs/52820039291), commit `4b2de30`, generated 2026-12-30T19:08:38Z. Raw file: [`tunnel.json`](evaluation/2026-12-30-4b2de30/tunnel.json). The `tunnel-evaluation` workflow runs the TLS WebSocket relay and gateway on the same `ubuntu-latest` runner and compares direct loopback HTTP keep-alive with the public HTTPS route through the relay. This measures local protocol and relay overhead only; it excludes internet, VPS, DNS and geographic latency.
+
+| Scenario | Samples per side | Direct p50 ms | Tunnel p50 ms | Overhead p50 ms | Direct p95 ms | Tunnel p95 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| MCP initialize | 30 | 0.360 | 0.542 | 0.182 | 0.423 | 0.666 |
+| list_files | 50 | 1.913 | 2.125 | 0.212 | 2.470 | 2.387 |
+| read_file, 64 KiB | 30 | 2.031 | 3.012 | 0.981 | 2.303 | 3.427 |
+
+The first run [52819335453](https://github.com/farrashaykar/AnywhereMCP/actions/runs/52819335453) on commit `19e13a6` measured much larger p50 overhead: 81.659 ms for initialize, 82.828 ms for `list_files` and 43.357 ms for `read_file` 64 KiB. Raw file: [`tunnel.json`](evaluation/2026-12-30-19e13a6/tunnel.json). That pattern matched Nagle and delayed-ACK stalls on the relay accepted socket and the gateway's loopback HTTP client. `4b2de30` enables `TCP_NODELAY` on both paths; the rerun is the table above. The earlier raw run stays published as evidence of the fix for this environment. Neither run includes a real VPS network path.
+
 ### Competitive evaluation
 
 The `competitive-evaluation` job runs Docker MCP Gateway, Bifrost and Obot on the same runner against one upstream MCP server (`tests/echo_server.py`, Streamable HTTP, inside the `eval-upstream` container). Each measured product gets three trials of initialize, 30 echo tool calls and 200 concurrent `tools/list` requests. Any non-200 response or errored tool result marks a product blocked; image digests and memory readings are in the JSON.
@@ -91,6 +103,7 @@ Fairness: rivals proxy the identical HTTP upstream, and the echo tool name is re
 - The concurrency ladder runs 1, 2, 4, 8, 16, 32 and 64 workers with 200 requests each. Successful, rejected and failed requests are counted separately next to the configured caps.
 - Resource cost is the peak RSS and CPU seconds of the gateway process sampled during the ladder. For containers it is Docker's `MemUsage` reading, converted to KiB.
 - Desktop evaluation uses three fresh state directories per run on Linux under Xvfb. Startup is measured to the visible `AnywhereMCP` window; idle RSS sums `/proc/<pid>/statm` for the app process and its descendants after a 3 second idle wait, with the main process also recorded. No browser-console comparison is made after D2 removed the browser console.
+- Tunnel evaluation compares direct loopback HTTP with the public HTTPS route through a local TLS WebSocket relay for initialize, `list_files` and a 64 KiB `read_file`. Three warmup calls per side are excluded; direct uses plain HTTP keep-alive and the tunnel path uses TLS HTTPS keep-alive plus one relay hop and the gateway loopback listener. It does not include internet latency.
 - Every report carries commit, platform, machine, CPU count and Python version. Repeated trials mean dispatching the workflow again; each run's artifact is kept as evidence and the raw JSON/CSV for the runs above are committed under `docs/evaluation/`.
 - Retrieval-quality metrics (Recall@5, Precision@5, MRR, NDCG@5 against ground-truth labels) are planned, not implemented. No such claim is made yet.
 
@@ -106,11 +119,18 @@ Or dispatch the **Evaluations** workflow on GitHub. Competitive evaluation needs
 AMCP_EVAL_COMPARE_OUT=evaluation-results/competitive python tests/competitive.py -v
 ```
 
-Soak testing is separate: dispatch the **Soak** workflow for the CI run (default 350 minutes inside GitHub's 360 minute job ceiling), or follow `RELIABILITY.md` for the 24 hour self-host procedure.
+Tunnel overhead evaluation:
+
+```sh
+AMCP_EVAL_TUNNEL_OUT=evaluation-results/tunnel python tests/tunnel_evaluation.py -v
+```
+
+Or dispatch the **Tunnel evaluation** workflow on GitHub. Soak testing is separate: dispatch the **Soak** workflow for the CI run (default 350 minutes inside GitHub's 360 minute job ceiling), or follow `RELIABILITY.md` for the 24 hour self-host procedure.
 
 ## Status (2026-12-28)
 
 - Evaluation job: green on run `52289205998`; numbers above. The earlier dispatch `52288755219` is preserved under earlier dispatches because runner pauses inflated several tails.
+- Tunnel evaluation job: green on run `52820039291`; numbers above. The earlier run `52819335453` is preserved as the pre-`TCP_NODELAY` measurement.
 - Competitive job: green on run `52289205998`, with Bifrost measured and Docker MCP Gateway and Obot blocked for the reasons above. Bifrost is pinned to `maximhq/bifrost:v2.9.2`; non-200 or errored calls mark a product blocked.
 - Soak: the first long CI soak, run [52165444543](https://github.com/farrashaykar/AnywhereMCP/actions/runs/52165444543) on commit `e17fa53`, failed after 2 minutes. The cause was a test bug: `tests/soak.py` issued a read-only token and then asserted that `write_file` succeeded. Fixed in `ab5c0d4` (issue the token with `--write`) and `1276a0b` (resume approvals through `structuredContent` and restore allow rules each cycle). A 1 minute validation run [52197387933](https://github.com/farrashaykar/AnywhereMCP/actions/runs/52197387933) on `1276a0b` passed: 106 cycles, 21 restarts, 6 hard kills, 106 RSS samples, peak RSS 11,892 KiB, raw file [`soak-1m.json`](evaluation/2026-12-28-1276a0b/soak-1m.json). Slope is reported for review only.
 - The 360 minute CI run [52197806545](https://github.com/farrashaykar/AnywhereMCP/actions/runs/52197806545) on `1276a0b` started 2026-12-28T00:50:37Z and was cancelled at the 360 minute job ceiling before `tests/soak.py` wrote a report (the script started 54 seconds after the job, so its 360 minute deadline fell after the job limit). The workflow now defaults to 350 minutes, rejects inputs above 350 before the job starts, and `tests/soak.py` defaults to 350.

@@ -1,0 +1,85 @@
+{
+  "generated_at": "2026-12-30T19:08:38Z",
+  "commit": "4b2de30",
+  "platform": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+  "machine": "x86_64",
+  "cpu_count": 4,
+  "python": "3.12.16",
+  "transport": {
+    "direct": "http://127.0.0.1:42447/mcp",
+    "tunnel": "public HTTPS route through local TLS WebSocket relay"
+  },
+  "samples_per_side": {
+    "mcp_initialize": 30,
+    "list_files": 50,
+    "read_file_64kb": 30
+  },
+  "scenarios": {
+    "mcp_initialize": {
+      "direct": {
+        "count": 30,
+        "min_ms": 0.325,
+        "p50_ms": 0.36,
+        "p95_ms": 0.423,
+        "p99_ms": 0.448,
+        "max_ms": 0.448
+      },
+      "tunnel": {
+        "count": 30,
+        "min_ms": 0.449,
+        "p50_ms": 0.542,
+        "p95_ms": 0.666,
+        "p99_ms": 0.69,
+        "max_ms": 0.69
+      },
+      "overhead_p50_ms": 0.182,
+      "p50_ratio": 1.51
+    },
+    "list_files": {
+      "direct": {
+        "count": 50,
+        "min_ms": 1.767,
+        "p50_ms": 1.913,
+        "p95_ms": 2.47,
+        "p99_ms": 17.945,
+        "max_ms": 17.945
+      },
+      "tunnel": {
+        "count": 50,
+        "min_ms": 1.891,
+        "p50_ms": 2.125,
+        "p95_ms": 2.387,
+        "p99_ms": 19.769,
+        "max_ms": 19.769
+      },
+      "overhead_p50_ms": 0.212,
+      "p50_ratio": 1.11
+    },
+    "read_file_64kb": {
+      "direct": {
+        "count": 30,
+        "min_ms": 1.756,
+        "p50_ms": 2.031,
+        "p95_ms": 2.303,
+        "p99_ms": 19.26,
+        "max_ms": 19.26
+      },
+      "tunnel": {
+        "count": 30,
+        "min_ms": 2.755,
+        "p50_ms": 3.012,
+        "p95_ms": 3.427,
+        "p99_ms": 22.886,
+        "max_ms": 22.886
+      },
+      "overhead_p50_ms": 0.981,
+      "p50_ratio": 1.48
+    }
+  },
+  "notes": [
+    "Both paths run on the same GitHub runner and loopback interface.",
+    "No internet, VPS, DNS lookup or geographic latency is included.",
+    "Direct uses plain HTTP keep-alive; tunnel uses TLS HTTPS keep-alive, one WebSocket relay hop and the gateway loopback listener.",
+    "latency samples include client request time only; first three calls per side are warmup and excluded."
+  ]
+}
