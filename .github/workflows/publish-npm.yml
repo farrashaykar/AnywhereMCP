@@ -42,7 +42,10 @@ jobs:
             exit 1
           fi
           echo "Resolved wrapper version: $version"
-          npm version --no-git-tag-version "$version"
+          current="$(node -p "require('./package.json').version")"
+          if [ "$current" != "$version" ]; then
+            npm version --no-git-tag-version "$version"
+          fi
           node -e "const p=require('./package.json'); console.log('publishing ' + p.name + '@' + p.version)"
 
       - name: Publish wrapper
