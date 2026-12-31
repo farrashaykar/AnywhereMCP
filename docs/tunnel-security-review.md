@@ -125,8 +125,10 @@ Out of scope:
 - QR rendering is intentionally not implemented in v2.1.0 because the desktop
   app has no camera scanner or deep-link handler. `tunnel serve` prints a
   strict `anywheremcp://tunnel` pairing invite and `tunnel connect --invite`
-  accepts it; see `docs/tunnel-qr.md`. The desktop panel accepts manual server
-  URL, hostname and pairing code fields; the code is cleared after a successful
+  accepts it; see `docs/tunnel-qr.md`. The Connect AI web panel accepts the
+  pasted invite through `tunnel_connect`; the advanced desktop panel accepts
+  manual server URL, hostname and pairing code fields; the code is cleared
+  after a successful
   connect.
 - `tunnel_evaluation.py` measures local loopback protocol overhead only. It
   does not model VPS network distance or internet packet loss.

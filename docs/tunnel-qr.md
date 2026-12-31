@@ -18,9 +18,9 @@ The real pairing flow is:
 
 1. The relay operator runs `anywheremcp tunnel serve` on the VPS. It prints a
    fresh one-time 64-hex pairing code (and its invite) once.
-2. The gateway operator enters the server URL, public hostname and code in the
-   desktop console under **Connections -> Built-in reverse tunnel**, or runs
-   `anywheremcp tunnel connect`.
+2. The gateway operator pastes the invite in **Connections -> Connect AI web**,
+   enters the server URL, public hostname and code under the advanced
+   **Built-in reverse tunnel** panel, or runs `anywheremcp tunnel connect`.
 
 The desktop app has no camera scanner, no URL-scheme deep-link handler, and no
 web console is served (the owner API stays on loopback). A QR shown on the VPS
@@ -56,9 +56,12 @@ events, application logs or files.
 
 `anywheremcp tunnel connect --invite <uri>` parses and validates the invite
 locally, then sends only the existing `server`, `host` and `code` fields to the
-additive `tunnel_connect` owner operation. It cannot be combined with
-`--server`, `--host` or `--code`. Shell history and process-argument exposure
-for `--invite` is the same as for the existing `--code` flag.
+additive `tunnel_connect` owner operation. The Connect AI web panel sends the
+pasted invite as the additive `{invite}` field, which the owner operation
+parses with the same rules and rejects when mixed with `server`, `host` or
+`code`. The CLI `--invite` flag likewise cannot be combined with `--server`,
+`--host` or `--code`. Shell history and process-argument exposure for
+`--invite` is the same as for the existing `--code` flag.
 
 ## What would make QR real
 

@@ -244,7 +244,7 @@ pub async fn endpoint_check(app: &App, args: Value) -> Result<Value> {
         .context("Use a public DNS hostname such as mcp.example.org")?;
     let hosts = app.db.lock().await.hosts(&app.config)?;
     ensure!(
-        hosts.iter().any(|saved| saved == host),
+        hosts.iter().any(|saved| saved.as_str() == host),
         "Register the public hostname in Connections before testing it"
     );
     let client = Client::builder()
@@ -269,7 +269,6 @@ mod tests {
         http::{HeaderMap, StatusCode},
         routing::{get, post},
     };
-    use reqwest::header::AUTHORIZATION;
 
     #[test]
     fn public_url_requires_https_mcp_shape_and_public_hostname() {
@@ -297,7 +296,7 @@ mod tests {
         ) -> (StatusCode, Json<Value>) {
             let expected = format!("Bearer {token}");
             if headers
-                .get(AUTHORIZATION)
+                .get("authorization")
                 .and_then(|value| value.to_str().ok())
                 == Some(expected.as_str())
             {

@@ -62,9 +62,11 @@ anywheremcp tunnel connect --invite 'anywheremcp://tunnel?server=...&host=...&co
 ```
 
 `--invite` conflicts with `--server`, `--host` and `--code`. The invite contains
-the same one-time secret as the code and is never written to disk. The desktop
-console still takes the three fields manually because there is no camera scanner
-or deep-link handler yet; see the [tunnel pairing QR design note](tunnel-qr.md).
+the same one-time secret as the code and is never written to disk. The
+**Connect AI web** wizard accepts the pasted invite through `tunnel_connect`,
+while the advanced **Built-in reverse tunnel** panel still takes the three
+fields manually because there is no camera scanner or deep-link handler yet;
+see the [tunnel pairing QR design note](tunnel-qr.md).
 
 The gateway opens an outbound TLS connection to the relay, receives a client
 id and secret, stores them in `tunnel.toml` in the private state directory

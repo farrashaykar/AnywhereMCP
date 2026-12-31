@@ -188,7 +188,6 @@ fn normalize_connect_args(args: Value) -> Result<Value> {
 
 pub async fn connect(app: &App, args: Value) -> Result<Value> {
     let args = normalize_connect_args(args)?;
-    let object = args.as_object().context("Expected tunnel settings")?;
     let requested_code = optional_string(&args, "code")?;
     let requested_server = optional_string(&args, "server")?;
     let requested_host = optional_string(&args, "host")?
