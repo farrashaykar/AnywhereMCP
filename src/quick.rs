@@ -290,15 +290,13 @@ fn ensure_private_dir(path: &Path) -> Result<()> {
             path.display()
         ),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            #[allow(unused_mut)]
+            let mut builder = fs::DirBuilder::new();
             #[cfg(unix)]
-            let builder = {
+            {
                 use std::os::unix::fs::DirBuilderExt;
-                let mut builder = fs::DirBuilder::new();
                 builder.mode(0o700);
-                builder
-            };
-            #[cfg(not(unix))]
-            let builder = fs::DirBuilder::new();
+            }
             builder.recursive(true).create(path)?;
         }
         Err(error) => return Err(error.into()),
@@ -497,7 +495,7 @@ async fn run_inner(
         command.pre_exec(|| {
             // SAFETY: prctl with PR_SET_PDEATHSIG and SIGTERM uses only
             // constant arguments and does not touch shared memory.
-            if unsafe { prctl(PR_SET_PDEATHSIG, SIGTERM, 0, 0, 0) } != 0 {
+            if prctl(PR_SET_PDEATHSIG, SIGTERM, 0, 0, 0) != 0 {
                 return Err(std::io::Error::last_os_error());
             }
             Ok(())
