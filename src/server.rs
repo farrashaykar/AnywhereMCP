@@ -2,14 +2,14 @@ use crate::{App, Config, Dir, Gateway, Mutex, harness, mcp, store::Store};
 use anyhow::{Result, ensure};
 use axum::{
     Extension, Json, Router,
-    extract::{DefaultBodyLimit, Path, Request, State},
+    extract::{DefaultBodyLimit, Path, Query, Request, State},
     http::{HeaderMap, StatusCode, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::{get, post},
 };
 use serde_json::{Value, json};
-use std::{path::Path as FsPath, sync::Arc};
+use std::{collections::HashMap, path::Path as FsPath, sync::Arc};
 use subtle::ConstantTimeEq;
 use tokio::net::TcpListener;
 
@@ -183,6 +183,35 @@ async fn guard_admin(State(app): State<App>, req: Request, next: Next) -> Respon
         return closing(StatusCode::UNAUTHORIZED.into_response());
     }
     next.run(req).await
+}
+
+fn valid_challenge(challenge: &str) -> bool {
+    (32..=128).contains(&challenge.len()) && challenge.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+fn identity_proof(admin: &str, challenge: &str) -> String {
+    let key = ring::hmac::Key::new(ring::hmac::HMAC_SHA256, admin.as_bytes());
+    hex::encode(ring::hmac::sign(&key, challenge.as_bytes()).as_ref())
+}
+
+async fn identity(
+    State(app): State<App>,
+    headers: HeaderMap,
+    Query(query): Query<HashMap<String, String>>,
+) -> Response {
+    if !local(&headers, app.config.admin_port) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    if query.len() != 1 {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let Some(challenge) = query.get("challenge") else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    if !valid_challenge(challenge) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    Json(json!({"proof": identity_proof(&app.admin, challenge)})).into_response()
 }
 
 async fn admin(
@@ -360,9 +389,11 @@ pub async fn serve(cfg: Config, home: &FsPath, admin_key: String) -> Result<()> 
     app.channels.start(&app).await?;
     crate::workflows::start(&app);
     crate::tunnel::start(&app).await;
-    let control = Router::new()
-        .route("/api/{op}", post(admin))
-        .route_layer(middleware::from_fn_with_state(app.clone(), guard_admin));
+    let control = Router::new().route("/api/identity", get(identity)).merge(
+        Router::new()
+            .route("/api/{op}", post(admin))
+            .route_layer(middleware::from_fn_with_state(app.clone(), guard_admin)),
+    );
     let secure = axum::middleware::map_response(async |mut res: Response| {
         let h = res.headers_mut();
         h.insert(header::CACHE_CONTROL, "no-store".parse().unwrap());
@@ -398,6 +429,23 @@ pub async fn serve(cfg: Config, home: &FsPath, admin_key: String) -> Result<()> 
 mod tests {
     use super::*;
     use axum::http::HeaderValue;
+
+    #[test]
+    fn identity_proof_uses_owner_key_as_hmac_key() {
+        let admin = "a".repeat(64);
+        let challenge = "0123456789abcdef".repeat(4);
+        assert!(valid_challenge(&challenge));
+        let key = ring::hmac::Key::new(ring::hmac::HMAC_SHA256, admin.as_bytes());
+        let expected = hex::encode(ring::hmac::sign(&key, challenge.as_bytes()).as_ref());
+        assert_eq!(identity_proof(&admin, &challenge), expected);
+        assert_ne!(
+            identity_proof(&admin, &challenge),
+            identity_proof(&"b".repeat(64), &challenge)
+        );
+        for bad in ["", "short", &"z".repeat(64), &"a".repeat(129)] {
+            assert!(!valid_challenge(bad));
+        }
+    }
 
     #[test]
     fn rejects_duplicate_host_origin_and_authorization_headers() {

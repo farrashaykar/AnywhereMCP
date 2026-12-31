@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Harden console job saving and desktop credential handling: `job_save` stores
+  the canonical program path outside the workspace and refuses to append when
+  an existing `jobs.toml` entry is invalid; the desktop verifies a fresh
+  HMAC-SHA256 listener proof through the additive local
+  `GET /api/identity?challenge=...` endpoint before sending the owner key and
+  reads `config.toml` and `admin.key` with bounded I/O and opened-handle
+  metadata checks. The macOS hardware snapshot calls `/usr/sbin/sysctl`
+  directly instead of resolving `sysctl` through `PATH`.
+- Replace the unpinned `curl https://ollama.com/install.sh | sh` step in the
+  opt-in Live channels workflow with a pinned `ollama/ollama:0.40.26` service
+  container digest and `docker exec ... ollama pull`, so no remote installer
+  runs in the secret-bearing job.
 - Support Docker jobs on Windows through Docker's named pipe: `socket` now
   defaults to `//./pipe/docker_engine` on Windows, accepts named-pipe paths
   and `npipe://` hosts, and passes `--host=npipe:////./pipe/NAME` to the Docker

@@ -1,9 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use ring::rand::SecureRandom as _;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
     env, fs,
+    io::Read as _,
     net::{SocketAddr, TcpStream},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
@@ -17,6 +19,9 @@ use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     webview::NewWindowResponse,
 };
+
+const MAX_CONFIG_BYTES: u64 = 256 * 1024;
+const MAX_OWNER_KEY_BYTES: u64 = 64;
 
 const OWNER_OPERATIONS: &[&str] = &[
     "state",
@@ -170,23 +175,44 @@ fn read_config(home: &Path) -> Result<RawConfig, String> {
             path.display()
         ));
     }
+    let file = fs::File::open(&path).map_err(|_| missing_state(home))?;
+    let opened = file.metadata().map_err(|_| missing_state(home))?;
+    if !opened.is_file() {
+        return Err(format!(
+            "Config at {} must be a regular file.",
+            path.display()
+        ));
+    }
     #[cfg(unix)]
     {
-        use std::os::unix::fs::PermissionsExt;
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
         if home_meta.permissions().mode() & 0o077 != 0 {
             return Err(format!(
                 "Unsafe permissions on {}. Set mode 0700 or run anywheremcp start.",
                 home.display()
             ));
         }
-        if meta.permissions().mode() & 0o077 != 0 {
+        if meta.dev() != opened.dev() || meta.ino() != opened.ino() {
+            return Err(format!(
+                "Config at {} changed while opening.",
+                path.display()
+            ));
+        }
+        if opened.permissions().mode() & 0o077 != 0 {
             return Err(format!(
                 "Unsafe permissions on {}. Set mode 0600 or run anywheremcp start.",
                 path.display()
             ));
         }
     }
-    let text = fs::read_to_string(&path).map_err(|_| missing_state(home))?;
+    let mut text = String::new();
+    let mut reader = file.take(MAX_CONFIG_BYTES + 1);
+    reader
+        .read_to_string(&mut text)
+        .map_err(|_| missing_state(home))?;
+    if text.len() as u64 > MAX_CONFIG_BYTES {
+        return Err(format!("Config at {} is too large.", path.display()));
+    }
     let raw: RawConfig = toml::from_str(&text)
         .map_err(|err| format!("Invalid config in {}: {err}", path.display()))?;
     if raw.admin_port == 0
@@ -201,29 +227,55 @@ fn read_config(home: &Path) -> Result<RawConfig, String> {
 }
 
 fn read_owner_key(path: &Path) -> Result<String, String> {
+    let meta = fs::symlink_metadata(path).map_err(|_| {
+        format!(
+            "Missing owner key at {}. Run anywheremcp admin-key.",
+            path.display()
+        )
+    })?;
+    if meta.file_type().is_symlink() || !meta.is_file() {
+        return Err(format!(
+            "Owner key at {} must be a regular file. Run anywheremcp admin-key.",
+            path.display()
+        ));
+    }
+    let file = fs::File::open(path).map_err(|_| {
+        format!(
+            "Cannot read owner key at {}. Run anywheremcp admin-key.",
+            path.display()
+        )
+    })?;
+    let opened = file.metadata().map_err(|_| {
+        format!(
+            "Cannot read owner key at {}. Run anywheremcp admin-key.",
+            path.display()
+        )
+    })?;
+    if !opened.is_file() {
+        return Err(format!(
+            "Owner key at {} must be a regular file. Run anywheremcp admin-key.",
+            path.display()
+        ));
+    }
     #[cfg(unix)]
     {
-        use std::os::unix::fs::PermissionsExt;
-        let meta = fs::symlink_metadata(path).map_err(|_| {
-            format!(
-                "Missing owner key at {}. Run anywheremcp admin-key.",
-                path.display()
-            )
-        })?;
-        if meta.file_type().is_symlink() || !meta.is_file() {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        if meta.dev() != opened.dev() || meta.ino() != opened.ino() {
             return Err(format!(
-                "Owner key at {} must be a regular file. Run anywheremcp admin-key.",
+                "Owner key at {} changed while opening. Run anywheremcp admin-key.",
                 path.display()
             ));
         }
-        if meta.permissions().mode() & 0o077 != 0 {
+        if opened.permissions().mode() & 0o077 != 0 {
             return Err(format!(
                 "Unsafe permissions on {}. Set mode 0600 or run anywheremcp start.",
                 path.display()
             ));
         }
     }
-    let raw = fs::read_to_string(path).map_err(|_| {
+    let mut raw = String::new();
+    let mut reader = file.take(MAX_OWNER_KEY_BYTES + 1);
+    reader.read_to_string(&mut raw).map_err(|_| {
         format!(
             "Cannot read owner key at {}. Run anywheremcp admin-key.",
             path.display()
@@ -234,6 +286,39 @@ fn read_owner_key(path: &Path) -> Result<String, String> {
     } else {
         Err(format!("Invalid owner key in {}", path.display()))
     }
+}
+
+fn hex_encode(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        out.push(HEX[(byte >> 4) as usize] as char);
+        out.push(HEX[(byte & 0x0f) as usize] as char);
+    }
+    out
+}
+
+fn hex_decode(value: &str) -> Option<Vec<u8>> {
+    if !value.len().is_multiple_of(2) {
+        return None;
+    }
+    value
+        .as_bytes()
+        .chunks_exact(2)
+        .map(|pair| {
+            let high = (pair[0] as char).to_digit(16)?;
+            let low = (pair[1] as char).to_digit(16)?;
+            Some(((high << 4) | low) as u8)
+        })
+        .collect()
+}
+
+fn identity_proof_valid(key: &str, challenge: &str, proof: &str) -> bool {
+    let Some(proof) = hex_decode(proof) else {
+        return false;
+    };
+    let hmac_key = ring::hmac::Key::new(ring::hmac::HMAC_SHA256, key.as_bytes());
+    ring::hmac::verify(&hmac_key, challenge.as_bytes(), &proof).is_ok()
 }
 
 struct GatewayConfig {
@@ -420,6 +505,40 @@ impl DesktopState {
         }
     }
 
+    async fn verify_gateway(&self, port: u16, key: &str) -> Result<(), String> {
+        let rng = ring::rand::SystemRandom::new();
+        let mut bytes = [0u8; 32];
+        rng.fill(&mut bytes)
+            .map_err(|_| "Cannot generate a gateway identity check.".to_owned())?;
+        let challenge = hex_encode(&bytes);
+        let response = self
+            .client
+            .get(format!("http://127.0.0.1:{port}/api/identity"))
+            .query(&[("challenge", challenge.as_str())])
+            .timeout(Duration::from_secs(2))
+            .send()
+            .await
+            .map_err(|_| {
+                format!(
+                    "Cannot reach the gateway on 127.0.0.1:{port}. Start it with anywheremcp start."
+                )
+            })?;
+        let rejected = || {
+            format!(
+                "The service on 127.0.0.1:{port} did not prove it is the AnywhereMCP gateway. Stop it and start the gateway."
+            )
+        };
+        if !response.status().is_success() {
+            return Err(rejected());
+        }
+        let body: Value = response.json().await.map_err(|_| rejected())?;
+        let proof = body.get("proof").and_then(Value::as_str).unwrap_or("");
+        if !identity_proof_valid(key, &challenge, proof) {
+            return Err(rejected());
+        }
+        Ok(())
+    }
+
     async fn owner_request(&self, op: &str, args: Value) -> Result<Value, String> {
         if !allowed_operation(op) {
             return Err("Unknown operation".into());
@@ -436,6 +555,7 @@ impl DesktopState {
                 .clone()
                 .unwrap_or_else(|| "Owner key is missing".into()));
         };
+        self.verify_gateway(cfg.admin_port, key).await?;
         let response = self
             .client
             .post(format!("http://127.0.0.1:{}/api/{op}", cfg.admin_port))
@@ -704,6 +824,18 @@ mod tests {
         assert!(!csp.contains("unsafe-eval"), "{csp}");
         assert!(!csp.contains("script-src 'unsafe"), "{csp}");
         assert_eq!(raw["app"]["windows"][0]["create"], Value::Bool(false));
+    }
+
+    #[test]
+    fn gateway_identity_proof_requires_owner_key_knowledge() {
+        let key = "a".repeat(64);
+        let challenge = "0123456789abcdef".repeat(4);
+        let hmac_key = ring::hmac::Key::new(ring::hmac::HMAC_SHA256, key.as_bytes());
+        let proof = hex_encode(ring::hmac::sign(&hmac_key, challenge.as_bytes()).as_ref());
+        assert!(identity_proof_valid(&key, &challenge, &proof));
+        assert!(!identity_proof_valid(&"b".repeat(64), &challenge, &proof));
+        assert!(!identity_proof_valid(&key, &challenge, "short"));
+        assert!(!identity_proof_valid(&key, &challenge, &"0".repeat(64)));
     }
 
     #[test]

@@ -161,7 +161,7 @@ pub fn save(home: &Path, workspace: &Path, args: &Value) -> Result<Value> {
     };
     let job = Job {
         connector: None,
-        program,
+        program: canonical_program,
         args: arguments,
         tool: tool.to_owned(),
         seconds,
@@ -196,6 +196,11 @@ pub fn save(home: &Path, workspace: &Path, args: &Value) -> Result<Value> {
     );
     let parsed: Jobs =
         toml::from_str(&combined).context("The new job could not be added safely")?;
+    for (name, existing_job) in &parsed {
+        validate_job(name, existing_job).with_context(|| {
+            format!("Fix existing job {name} in jobs.toml before saving from the console")
+        })?;
+    }
     validate_job(
         id,
         parsed
@@ -584,6 +589,41 @@ mod tests {
             std::fs::read_to_string(home.join("jobs.toml")).unwrap(),
             "not toml ="
         );
+    }
+
+    #[test]
+    fn save_stores_canonical_program_and_rejects_invalid_existing_jobs() {
+        let (root, home, workspace) = temp_state();
+        let bin = root.path().join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let executable = bin.join(if cfg!(windows) { "tool.exe" } else { "tool" });
+        std::fs::write(&executable, b"not executed").unwrap();
+        let noncanonical = bin
+            .join("..")
+            .join("bin")
+            .join(executable.file_name().unwrap());
+        save(
+            &home,
+            &workspace,
+            &json!({"id":"canon","program":noncanonical,"tool":"run_task","seconds":5}),
+        )
+        .unwrap();
+        let jobs = load(&home).unwrap();
+        assert_eq!(jobs["canon"].program, executable.canonicalize().unwrap());
+
+        let path = home.join("jobs.toml");
+        let broken = std::fs::read_to_string(&path)
+            .unwrap()
+            .replace("\"run_task\"", "\"read_file\"");
+        std::fs::write(&path, &broken).unwrap();
+        let error = save(
+            &home,
+            &workspace,
+            &json!({"id":"new","program":program(),"tool":"run_task","seconds":5}),
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("Fix existing job"), "{error}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), broken);
     }
 
     #[test]

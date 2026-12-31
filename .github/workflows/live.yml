@@ -7,6 +7,11 @@ jobs:
   telegram:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    services:
+      ollama:
+        image: ollama/ollama:0.40.26@sha256:668c3d617fb5909328accbb74eb435e2fde5573a6b8227636c6d90fa0abf52b5
+        ports:
+          - 11434:11434
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -23,15 +28,15 @@ jobs:
       - run: rustup default stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - run: cargo build --release --locked
-      - name: Install a local chat model
+      - name: Pull a local chat model
+        env:
+          OLLAMA_CONTAINER: ${{ job.services.ollama.id }}
         run: |
-          curl -fsSL https://ollama.com/install.sh | sh
-          nohup ollama serve >/tmp/ollama.log 2>&1 &
-          for i in $(seq 1 30); do
+          for i in $(seq 1 60); do
             curl -sf http://127.0.0.1:11434/api/tags >/dev/null && break
             sleep 1
           done
-          ollama pull qwen2.5:0.5b
+          docker exec "$OLLAMA_CONTAINER" ollama pull qwen2.5:0.5b
       - name: Run the opt-in live acceptance
         env:
           AMCP_TELEGRAM_TOKEN: ${{ secrets.AMCP_TELEGRAM_TOKEN }}

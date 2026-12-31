@@ -20,8 +20,12 @@ installer. Release `v1.0.2` still includes the older browser console on the
   group or world permission bits.
 - Frontend calls `desktop_status` and `owner_request` through Tauri invoke.
   `owner_request` accepts only the frozen operation names from the owner API
-  contract and posts to the loopback owner API with the owner key. 401 and
-  error bodies map to readable messages.
+  contract and posts to the loopback owner API with the owner key. Before each
+  request it verifies `GET /api/identity` with a fresh random challenge and an
+  HMAC-SHA256 proof keyed by `admin.key`, so a listener that cannot prove
+  knowledge of the key never receives `Authorization`. 401 and error bodies
+  map to readable messages. Config and key reads are bounded and re-check the
+  opened file handle (inode and permissions on Unix).
 - The main window is created with navigation restricted to the app origin and
   all new windows denied. The CSP allows only local assets, fonts, styles and
   Tauri IPC; no remote scripts and no `unsafe-eval`.

@@ -86,8 +86,12 @@ still open. Sign-off is recorded here before the beta.
   non-local `Host` and `Origin`, and is never registered as a tunnel target.
   The MCP listener keeps its own port and hostname allowlist. Removing the
   browser console means the owner API serves no static frontend; `--no-dashboard`
-  stays a no-op alias for existing scripts. Verify with route-absence tests
-  and a non-local request test.
+  stays a no-op alias for existing scripts. Before sending `Authorization`, the
+  desktop sends a fresh random challenge to `GET /api/identity` on the same
+  loopback port and verifies the HMAC-SHA256 proof keyed by `admin.key`; an
+  unrelated listener cannot prove knowledge of the key and never receives it.
+  Verify with route-absence tests, an identity proof test and a non-local
+  request test.
 - **Owner key storage.** The app reads the single-line `admin.key` from the
   user-only state directory (`0700` directory and `0600` file on Unix; NTFS ACLs
   restricted to the owner on Windows). The key stays in process memory and the
@@ -120,17 +124,20 @@ still open. Sign-off is recorded here before the beta.
   binary from the shared checkout. The desktop resolves the candidate
   canonically, requires the expected binary name and rejects anything inside
   the configured workspace, including a relative `AMCP_DESKTOP_BIN` or `PATH`
-  entry. Attach only to the configured loopback port; distinguish an
-  app-spawned child from an already-running gateway before stopping or
-  restarting it, and do not kill unrelated processes on port conflict.
-  Workspace path and port inputs are validated before spawn.
+  entry. Attach only to the configured loopback port; verify the listener with
+  the identity proof before sending the owner key, distinguish an app-spawned
+  child from an already-running gateway before stopping or restarting it, and
+  do not kill unrelated processes on port conflict. Config and key reads use
+  opened-file metadata and inode identity on Unix, reject oversized files and
+  fail closed on symlinks. Workspace path and port inputs are validated before
+  spawn.
 - **Updates (if added later).** Update packages are downloaded over HTTPS,
   verified against signed release metadata and SHA-256 checksums, refuse
   downgrade, and stage atomically before launch. No silent update, telemetry or
   auto-publish. Until an updater is reviewed, the app ships without one.
 - **Evidence.** Automated checks now cover key permissions, CSP and navigation,
-  tray/IPC allowlists, single-instance lock and spawn arguments in
-  `desktop/src-tauri/src/main.rs` unit tests, which
+  tray/IPC allowlists, single-instance lock, identity proof verification and
+  spawn arguments in `desktop/src-tauri/src/main.rs` unit tests, which
   `.github/workflows/desktop.yml` runs on Linux, Windows and macOS alongside
   fmt, clippy and release build. `desktop/smoke.py` checks valid and invalid
   keys, loose Unix key modes, symlinked keys, and that the status JSON never

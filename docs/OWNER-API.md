@@ -14,6 +14,13 @@ The migrated Svelte frontend keeps its existing argument shapes (`web/src`).
   `{"error": "<message>"}`.
 - Emergency lock: mutating operations refuse while locked; `state`, `logs`
   and `approvals` stay readable; `kill_switch` and `unlock` are always allowed.
+- Listener identity: `GET /api/identity?challenge=<32 to 128 hex characters>`
+  accepts local `Host`/`Origin` only and returns `{"proof": "<64 hex>"}` where
+  proof is HMAC-SHA256 of the challenge keyed by the owner key. The desktop
+  invokes it before every owner request and verifies the proof before sending
+  `Authorization`, so an unrelated listener on the configured port cannot
+  harvest the key. Neither the key nor a session token is returned by this
+  endpoint, and it is never exposed through a tunnel.
 - The desktop reads `admin.key` from the user-only state directory automatically
   (same trust model as the CLI). The key is never sent anywhere except this
   loopback endpoint. The owner API is never exposed through a tunnel.

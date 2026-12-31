@@ -54,10 +54,13 @@ fn total_memory_mb() -> Option<u64> {
 
 #[cfg(target_os = "macos")]
 fn total_memory_mb() -> Option<u64> {
-    let output = std::process::Command::new("sysctl")
+    let output = std::process::Command::new("/usr/sbin/sysctl")
         .args(["-n", "hw.memsize"])
         .output()
         .ok()?;
+    if !output.status.success() {
+        return None;
+    }
     let bytes: u64 = String::from_utf8(output.stdout).ok()?.trim().parse().ok()?;
     Some(bytes / (1024 * 1024))
 }

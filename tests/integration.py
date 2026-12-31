@@ -188,6 +188,39 @@ class Gateway(unittest.TestCase):
         self.assertEqual(self.owner()["workspace"], "sample-app")
         self.assertEqual(self.client.get(self.base + "/").status_code, 404)
 
+    def test_owner_api_identity_challenge(self):
+        import hashlib
+        import hmac
+
+        challenge = "ab" * 32
+        response = self.client.get(
+            self.base + "/api/identity", params={"challenge": challenge}
+        )
+        response.raise_for_status()
+        expected = hmac.new(
+            self.admin.encode(), challenge.encode(), hashlib.sha256
+        ).hexdigest()
+        self.assertEqual(response.json(), {"proof": expected})
+        self.assertEqual(response.headers["cache-control"], "no-store")
+        for params in (
+            {},
+            {"challenge": "short"},
+            {"challenge": "z" * 64},
+            {"challenge": challenge, "extra": "1"},
+        ):
+            self.assertEqual(
+                self.client.get(self.base + "/api/identity", params=params).status_code,
+                400,
+            )
+        self.assertEqual(
+            self.client.get(
+                self.base + "/api/identity",
+                params={"challenge": challenge},
+                headers={"Host": "bad.example"},
+            ).status_code,
+            403,
+        )
+
     def test_boundary(self):
         token = self.issue()["token"]
         for url, key in [
