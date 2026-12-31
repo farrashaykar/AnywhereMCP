@@ -95,6 +95,13 @@
       return ''
     }
   })
+  let hasManagedAccess = $derived(
+    !!agent ||
+      snapshot.reverse_tunnel.configured ||
+      snapshot.tunnels.length > 0 ||
+      !!snapshot.oauth?.configured ||
+      snapshot.agents.some((item) => item.name === 'AI web'),
+  )
 
   async function copyText(text: string, message: MessageKey) {
     if (!text) return
@@ -290,17 +297,30 @@
         failures.push((e as Error).message)
       }
     }
-    if (snapshot.oauth?.configured && snapshot.oauth.host === oauthHost) {
+    if (snapshot.oauth?.configured) {
       await attempt(() => request(owner, 'oauth_config', { clear: true }))
     }
-    if (snapshot.reverse_tunnel.configured) {
+    const reverse = snapshot.reverse_tunnel
+    if (reverse.configured) {
       await attempt(() => request(owner, 'tunnel_disconnect', { forget: true }))
-    } else if (mode !== 'vps' && activeUrl && snapshot.tunnels.includes(activeUrl)) {
-      await attempt(() => request(owner, 'tunnel', { url: activeUrl, mode: 'remove' }))
     }
-    const currentAgent = agent
-    if (currentAgent) {
-      await attempt(() => request(owner, 'revoke', { id: currentAgent.id }))
+    for (const url of snapshot.tunnels) {
+      if (reverse.configured && reverse.host) {
+        try {
+          if (new URL(url).hostname === reverse.host) continue
+        } catch {
+          // Remove malformed saved URLs through the owner operation below.
+        }
+      }
+      await attempt(() => request(owner, 'tunnel', { url, mode: 'remove' }))
+    }
+    const ids = new Set<number>()
+    if (agent) ids.add(agent.id)
+    for (const item of snapshot.agents) {
+      if (item.name === 'AI web') ids.add(item.id)
+    }
+    for (const id of ids) {
+      await attempt(() => request(owner, 'revoke', { id }))
     }
     await refresh()
     if (failures.length) {
@@ -607,7 +627,7 @@
   {#if error}<p class="cw-error" role="alert">{error}</p>{/if}
   {#if info}<p class="cw-ok" role="status">{info}</p>{/if}
   {#if copied}<p class="cw-copied" aria-live="polite">{copied}</p>{/if}
-  {#if agent || snapshot.reverse_tunnel.configured || snapshot.tunnels.length}
+  {#if hasManagedAccess}
     <div class="cw-footer">
       <button type="button" class="link danger" disabled={busy} onclick={disconnectAccess}>
         {t($locale, 'cw.disconnect')}

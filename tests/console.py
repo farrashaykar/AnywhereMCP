@@ -154,6 +154,13 @@ class Console(unittest.TestCase):
         self.assertTrue(oauth["configured"])
         self.assertEqual(oauth["host"], "trial.trycloudflare.com")
         self.assertNotIn("fixture-secret", json.dumps(h.owner()))
+        # The panel unmounts when navigating away; cleanup must still work
+        # from persisted owner state after returning.
+        self.click("Activity")
+        self.click("Connections")
+        expect(
+            p.get_by_role("heading", name="Connect an AI web app in three steps")
+        ).to_be_visible()
         self.click("Disconnect access")
         expect(p.get_by_role("status")).to_contain_text("Public access stopped")
         self.assertEqual(h.owner()["agents"], [])

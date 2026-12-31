@@ -898,7 +898,7 @@ const en = {
   'cw.checkOauth': 'OAuth metadata is reachable',
   'cw.disconnect': 'Disconnect access',
   'cw.disconnectConfirm':
-    'Disconnect the tunnel, remove the public URL and revoke the AI web token?',
+    'Disconnect the tunnel, remove all public URLs, clear OAuth and revoke the AI web token?',
   'cw.disconnected': 'Public access stopped and the AI web token was revoked.',
   'cw.copyFailed': 'Copy the value manually.',
 } as const
@@ -1775,7 +1775,8 @@ const id: Record<MessageKey, string> = {
   'cw.checkOwner': 'Owner API tidak dipublikasikan',
   'cw.checkOauth': 'Metadata OAuth bisa dijangkau',
   'cw.disconnect': 'Putuskan akses',
-  'cw.disconnectConfirm': 'Putuskan tunnel, hapus URL publik, dan cabut token AI web?',
+  'cw.disconnectConfirm':
+    'Putuskan tunnel, hapus semua URL publik, hapus OAuth, dan cabut token AI web?',
   'cw.disconnected': 'Akses publik dihentikan dan token AI web dicabut.',
   'cw.copyFailed': 'Salin nilai secara manual.',
 }
