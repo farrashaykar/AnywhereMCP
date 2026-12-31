@@ -1,12 +1,17 @@
 <script lang="ts">
+  import { request } from './api'
   import { locale, t } from './i18n'
+  let { owner }: { owner: string } = $props()
   let id = $state(''),
     program = $state(''),
     args = $state(''),
     tool = $state('run_task'),
     seconds = $state(30),
     workflowOnly = $state(false),
-    copied = $state('')
+    copied = $state(''),
+    saving = $state(false),
+    saveError = $state(''),
+    saveMessage = $state('')
   let idError = $derived(id.trim() !== '' && !/^[A-Za-z0-9_-]{1,48}$/.test(id.trim()))
   let programError = $derived(program.trim() !== '' && !isAbsolute(program.trim()))
   let secondsError = $derived(!Number.isInteger(seconds) || seconds < 1 || seconds > 120)
@@ -44,6 +49,30 @@
       copied = t($locale, 'jh.copied')
     } catch {
       copied = t($locale, 'jh.copyFailed')
+    }
+  }
+  async function save() {
+    if (!valid || saving) return
+    saving = true
+    saveError = ''
+    saveMessage = ''
+    copied = ''
+    try {
+      const result = await request<{ id: string }>(owner, 'job_save', {
+        id: id.trim(),
+        program: program.trim(),
+        args: args
+          .split(/\r?\n/)
+          .filter((line) => line.trim() !== ''),
+        tool,
+        seconds,
+        workflow_only: workflowOnly,
+      })
+      saveMessage = t($locale, 'jh.saved', { id: result.id })
+    } catch (e) {
+      saveError = (e as Error).message
+    } finally {
+      saving = false
     }
   }
 </script>
@@ -100,9 +129,14 @@
     <small class="preview-label">{t($locale, 'jh.preview')}</small>
     <pre>{snippet}</pre>
     <div class="inline">
+      <button type="button" class="primary" disabled={saving} onclick={save}>
+        {saving ? t($locale, 'jh.saving') : t($locale, 'jh.save')}
+      </button>
       <button type="button" onclick={copy}>{t($locale, 'jh.copy')}</button>
       {#if copied}<small role="status">{copied}</small>{/if}
     </div>
+    {#if saveMessage}<p class="save-ok" role="status">{saveMessage}</p>{/if}
+    {#if saveError}<p class="error" role="alert">{saveError}</p>{/if}
   {/if}
   <p class="section-help">{t($locale, 'jh.note')}</p>
 </details>
@@ -132,6 +166,12 @@
   }
   .job-helper .error {
     color: var(--danger);
+  }
+  .job-helper .save-ok {
+    margin: 10px 0 0;
+    color: var(--mint-ink);
+    font-size: 13px;
+    line-height: 1.5;
   }
   .preview-label {
     display: block;

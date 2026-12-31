@@ -28,8 +28,13 @@ tool = "run_task"
 workflow_only = true
 ```
 
-1. Restart the gateway. Confirm the commands in **Jobs**. The
-   `workflow_only` flag keeps these jobs out of the agent tool list.
+1. Open **Workflows**, expand **Job setup helper**, fill the job ID, absolute
+   program path, one argument per line, job type and timeout, then choose
+   **Save job**. The console validates the values and appends one new entry to
+   `jobs.toml`; it never overwrites existing entries and never runs the command.
+   In the desktop app, Quit from the tray and reopen AnywhereMCP to restart the
+   gateway. Confirm the commands in **Jobs**. The `workflow_only` flag keeps
+   these jobs out of the agent tool list.
 2. Review **every** registered `run_task` job before setting that rule to
    Allow. The rule also affects ordinary task jobs available to write-enabled
    agent tokens. Scope those tokens first.

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Save jobs from the console: **Job setup helper** under Workflows now validates
+  the job ID, absolute program path outside the workspace, arguments, job type
+  and timeout, then appends one new entry to `jobs.toml` with a private atomic
+  write and an owner audit event through the additive `job_save` owner
+  operation. The panel shows the restart step, including Quit from the tray and
+  reopen on desktop, and never overwrites existing jobs. Existing entries and
+  comments stay intact.
 - Redesign the desktop console in the **Daylight** direction chosen by the
   owner: navy rail, pale canvas, white sheets, one cobalt primary action and a
   matching navy dark theme. Overview now leads with a four-part facts strip for

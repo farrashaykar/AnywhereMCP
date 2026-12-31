@@ -217,8 +217,11 @@ ini bertahan setelah restart. Langkah pemulihan ada di
 
 Job dan workflow adalah bagian paling teknis. Keduanya memakai perintah tetap
 yang disiapkan oleh orang yang memasang gateway di `jobs.toml`. Anda tetap bisa
-menjalankan workflow yang sudah ada tanpa mengedit file itu. Menambah job baru
-adalah tugas setup untuk pendamping teknis.
+menjalankan workflow yang sudah ada tanpa mengedit file itu. **Bantuan setup
+job** di **Workflows** bisa memeriksa dan menyimpan satu job perintah tetap
+baru; restart gateway setelahnya, lalu ubah aturannya di **Kebijakan**.
+Pendamping teknis tetap berguna untuk job Docker, konektor bawaan dan adapter
+khusus.
 
 ## Jika ada yang tidak berjalan
 

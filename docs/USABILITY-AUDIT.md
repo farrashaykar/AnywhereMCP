@@ -47,6 +47,8 @@ surfaces.
 | 16 | Medium | The console copy was English only even though the README and getting-started guide are bilingual. | Added a saved language preference under Settings and an Indonesian translation for navigation, header status, Overview, Connections, Approvals, Policies, Settings, Models, Chat, Memory, Workflows, Activity, approval channels, tunnel panels, connectors, virtual desktop, concurrency and the Help guide. English remains the default when the browser language is not Indonesian. | Done |
 | 17 | Medium | Common gateway errors reached the console as raw backend strings. | Added `friendlyError` mappings for invalid or expired tokens, paused or locked access, scope and policy denial, missing jobs or tools, pairing and tunnel failures, and model server failures in English and Indonesian. Unknown errors keep the raw message. | Done |
 | 18 | Low | An owner had no single offline page to print with the key addresses and first-run steps. | Added printable `docs/quick-card.md` and `docs/quick-card.id.md`, linked from both READMEs. | Done |
+| 19 | Medium | Saving a job needed a manual edit of `jobs.toml` and a restart; the helper only copied a snippet. | **Job setup helper** now validates the ID, absolute program path outside the workspace, arguments, job type and timeout, then appends one new job to `jobs.toml` with an atomic private write and an owner audit event. It shows the restart step, including Quit from the tray and reopen on desktop, and never overwrites existing jobs. | Done |
+| 20 | Medium | The model guide showed fixed device tiers without checking the host. | Models now reports local RAM, CPU threads, a GPU check and the suggested tier, highlights the matching tier, and keeps hardware details on the host. | Done |
 
 ## What the new in-app guide covers
 
@@ -77,13 +79,10 @@ Ordered by user impact for a non-developer. None of these are claimed as done.
    [Usability test kit](usability-test-kit.md). The session itself still needs
    five real participants; record observations without claiming generalization
    from a small sample.
-3. **Add a job setup helper and clearer Jobs split.** Workflows now includes a
-   collapsible preview helper that generates a `jobs.toml` entry for a fixed
-   command without writing it or running it. A fully in-console job save with
-   validation and restart handling remains open.
-4. **Make the model guide device-aware.** Detect available RAM and whether a
-   GPU is present on the host and label the matching tier in Models. Do not send
-   hardware details anywhere or block manual choice.
+3. **Job save and device-aware model guide are done.** Workflows now saves a
+   validated fixed-command job to `jobs.toml` and explains the restart step, and
+   Models labels the tier that matches the host's detected RAM and GPU. The
+   remaining open items are the signed release gate and the moderated test.
 
 ## Verification
 
@@ -97,9 +96,12 @@ npm run build --prefix web
 
 CI runs the Playwright console test, which opens **Help & guide**, checks the
 **Start here** panel, verifies the token reveal contains both the address and
-the token, and clicks **Test connection** to confirm the token check reports a
-valid connection. The integration suite also checks that `connection_test`
-never creates an approval request and rejects revoked or invalid tokens. That
-run is the source of truth for the UI assertions. The model tables,
+the token, clicks **Test connection** to confirm the token check reports a
+valid connection, saves a job from **Job setup helper** into `jobs.toml`, and
+opens the Models guide to check the detected-device summary. The integration
+suite also checks that `connection_test` never creates an approval request and
+rejects revoked or invalid tokens, and that `job_save` rejects duplicates,
+invalid IDs and programs inside the workspace before applying a saved job after
+restart. That run is the source of truth for the UI assertions. The model tables,
 getting-started guides and docs site are static content checked by the link
 test and the offline site test.

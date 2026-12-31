@@ -105,6 +105,21 @@ class Console(unittest.TestCase):
         expect(p.get_by_role("status")).to_contain_text("URL removed")
         self.assertEqual(h.owner()["tunnels"], ["https://node2.example.org/mcp"])
 
+    def test_job_save_helper(self):
+        p = self.page
+        h = self.host
+        self.click("Workflows")
+        p.get_by_text("Job setup helper").click()
+        p.get_by_label("Job ID").fill("from-console")
+        p.get_by_label("Program path").fill(sys.executable)
+        p.get_by_label("Arguments, one per line").fill("-I\n-V")
+        self.click("Save job")
+        expect(p.locator(".job-helper")).to_contain_text("saved to jobs.toml")
+        text = (h.home / "jobs.toml").read_text()
+        self.assertIn("[from-console]", text)
+        self.assertIn("args = [", text)
+        self.assertNotIn("from-console", h.owner()["jobs"])
+
     def test_workflow_editor(self):
         h = self.host
         h.stop()

@@ -1418,7 +1418,7 @@
                 </div>
               {/each}
             </div>
-            <JobHelper />
+            <JobHelper owner={key} />
           {/if}
           <div class="chat-tab" hidden={page !== 'Chat'}>
             {#key JSON.stringify(snapshot.ai.settings.chat)}

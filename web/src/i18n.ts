@@ -755,6 +755,18 @@ const en = {
     'The approval queue is full. Resolve older requests before creating more.',
   'err.unknownTool': 'This tool is not known or is not registered yet.',
   'err.jobNotRegistered': 'This job is not registered in jobs.toml yet.',
+  'err.jobExists': 'A job with this ID already exists. Choose another ID.',
+  'err.jobProgramMissing': 'Program not found at that path. Check the full path on this host.',
+  'err.jobProgramWorkspace': 'Choose a program outside the workspace.',
+  'err.jobProgram': 'Enter the full absolute path to the program.',
+  'err.jobSeconds': 'Timeout must be 1 to 120 seconds.',
+  'err.jobId': 'Use 1 to 48 letters, digits, underscore or hyphen for the job ID.',
+  'err.jobArgs': 'Arguments must be text values, 64 or fewer.',
+  'err.jobTool': 'Choose a fixed-command or browser job.',
+  'err.jobExistingFile':
+    'jobs.toml on this host could not be read. Fix it before saving from the console.',
+  'err.jobSaveFailed':
+    'Could not save the job to jobs.toml. Check the state directory and try again.',
   'err.pairingFormat': 'The pairing code must be the 64-character hex code from tunnel serve.',
   'err.pairingUsed':
     'The pairing code was rejected or already used. Run tunnel serve again for a new code.',
@@ -774,7 +786,7 @@ const en = {
   'err.workspace': 'Workspace operation failed. Check the path and file type.',
   'jh.summary': 'Job setup helper',
   'jh.intro':
-    'Build a fixed-command job entry to paste into jobs.toml. This helper only shows a preview and copies text; it does not change the gateway or run anything.',
+    'Build a fixed-command job entry and save it to jobs.toml on this host. Saving checks the job ID, program path and timeout. It never runs the command.',
   'jh.id': 'Job ID',
   'jh.idPlaceholder': 'lint',
   'jh.program': 'Program path',
@@ -791,11 +803,15 @@ const en = {
   'jh.copy': 'Copy snippet',
   'jh.copied': 'Snippet copied.',
   'jh.copyFailed': 'Copy the snippet manually.',
+  'jh.save': 'Save job',
+  'jh.saving': 'Saving...',
+  'jh.saved':
+    'Job {id} saved to jobs.toml. Restart the gateway to apply it, then set its rule under Policies.',
   'jh.invalidId': 'Use 1 to 48 letters, digits, underscore or hyphen for the job ID.',
   'jh.invalidProgram': 'Enter the full absolute path to the program.',
   'jh.invalidSeconds': 'Timeout must be 1 to 120 seconds.',
   'jh.note':
-    'Paste this into jobs.toml in the state directory, restart the gateway, then change the matching rule under Policies. New jobs stay denied until then.',
+    'Saving adds one new job to jobs.toml after the checks and never overwrites existing jobs. Restart the gateway to apply it. In the desktop app, Quit from the tray and reopen AnywhereMCP. New jobs stay denied until you change the matching rule under Policies.',
 } as const
 
 export type MessageKey = keyof typeof en
@@ -1529,6 +1545,19 @@ const id: Record<MessageKey, string> = {
     'Antrean persetujuan penuh. Selesaikan permintaan lama sebelum membuat yang baru.',
   'err.unknownTool': 'Tool ini tidak dikenal atau belum terdaftar.',
   'err.jobNotRegistered': 'Job ini belum terdaftar di jobs.toml.',
+  'err.jobExists': 'Job dengan ID ini sudah ada. Pilih ID lain.',
+  'err.jobProgramMissing':
+    'Program tidak ditemukan di path itu. Periksa path lengkapnya di host ini.',
+  'err.jobProgramWorkspace': 'Pilih program di luar ruang kerja.',
+  'err.jobProgram': 'Masukkan path absolut lengkap ke program.',
+  'err.jobSeconds': 'Batas waktu harus 1 sampai 120 detik.',
+  'err.jobId': 'Pakai 1 sampai 48 huruf, angka, garis bawah atau tanda hubung untuk ID job.',
+  'err.jobArgs': 'Argumen harus berupa teks, 64 atau kurang.',
+  'err.jobTool': 'Pilih job perintah tetap atau periksa halaman.',
+  'err.jobExistingFile':
+    'jobs.toml di host ini tidak bisa dibaca. Perbaiki dulu sebelum menyimpan dari konsol.',
+  'err.jobSaveFailed':
+    'Gagal menyimpan job ke jobs.toml. Periksa direktori state lalu coba lagi.',
   'err.pairingFormat': 'Kode pairing harus berupa kode hex 64 karakter dari tunnel serve.',
   'err.pairingUsed':
     'Kode pairing ditolak atau sudah dipakai. Jalankan tunnel serve lagi untuk kode baru.',
@@ -1547,7 +1576,7 @@ const id: Record<MessageKey, string> = {
   'err.workspace': 'Operasi ruang kerja gagal. Cek path dan jenis file.',
   'jh.summary': 'Bantuan setup job',
   'jh.intro':
-    'Susun entri job perintah tetap untuk ditempel ke jobs.toml. Bantuan ini hanya menampilkan pratinjau dan menyalin teks; tidak mengubah gateway atau menjalankan apa pun.',
+    'Susun entri job perintah tetap dan simpan ke jobs.toml di host ini. Penyimpanan memeriksa ID job, path program, dan batas waktu. Perintahnya tidak pernah dijalankan.',
   'jh.id': 'ID job',
   'jh.idPlaceholder': 'lint',
   'jh.program': 'Path program',
@@ -1564,11 +1593,15 @@ const id: Record<MessageKey, string> = {
   'jh.copy': 'Salin cuplikan',
   'jh.copied': 'Cuplikan disalin.',
   'jh.copyFailed': 'Salin cuplikan secara manual.',
+  'jh.save': 'Simpan job',
+  'jh.saving': 'Menyimpan...',
+  'jh.saved':
+    'Job {id} disimpan ke jobs.toml. Restart gateway untuk menerapkannya, lalu atur aturannya di Kebijakan.',
   'jh.invalidId': 'Pakai 1 sampai 48 huruf, angka, garis bawah atau tanda hubung untuk ID job.',
   'jh.invalidProgram': 'Masukkan path absolut lengkap ke program.',
   'jh.invalidSeconds': 'Batas waktu harus 1 sampai 120 detik.',
   'jh.note':
-    'Tempel ke jobs.toml di direktori state, restart gateway, lalu ubah aturan yang sesuai di Kebijakan. Job baru tetap ditolak sampai itu dilakukan.',
+    'Menyimpan menambahkan satu job baru ke jobs.toml setelah pemeriksaan dan tidak menimpa job yang ada. Restart gateway untuk menerapkannya. Di aplikasi desktop, pilih Quit dari tray lalu buka lagi AnywhereMCP. Job baru tetap ditolak sampai aturan yang sesuai diubah di Kebijakan.',
 }
 
 export function t(
@@ -1594,6 +1627,23 @@ const exactErrors: Record<string, MessageKey> = {
   'Denied by policy': 'err.denied',
   'Unknown tool': 'err.unknownTool',
   'Job not registered': 'err.jobNotRegistered',
+  'A job with this ID already exists': 'err.jobExists',
+  'Program not found at that path': 'err.jobProgramMissing',
+  'Choose a program outside the workspace': 'err.jobProgramWorkspace',
+  'Enter the full path to the program': 'err.jobProgram',
+  'Timeout must be 1 to 120 seconds': 'err.jobSeconds',
+  'Invalid job name': 'err.jobId',
+  'Arguments must be a list of text values': 'err.jobArgs',
+  'Each argument must be text': 'err.jobArgs',
+  'Use 64 arguments or fewer': 'err.jobArgs',
+  'An argument is too long or contains an invalid character': 'err.jobArgs',
+  'Choose a fixed-command or browser job': 'err.jobTool',
+  'Fix the existing jobs.toml before saving from the console': 'err.jobExistingFile',
+  'The new job could not be added safely': 'err.jobSaveFailed',
+  'The new job could not be validated': 'err.jobSaveFailed',
+  'Expected job settings': 'err.jobSaveFailed',
+  'Unknown job setting': 'err.jobSaveFailed',
+  'Expected workflow_only to be true or false': 'err.jobSaveFailed',
   'Enter the 64-character pairing code': 'err.pairingFormat',
   'Pairing code rejected or already used': 'err.pairingUsed',
   'Tunnel credentials rejected. Pair again with a new code.': 'err.tunnelCredentials',
@@ -1623,5 +1673,7 @@ export function friendlyError(message: string, lang: Locale): string {
   if (raw.startsWith('Confirm sending data to this remote server'))
     return t(lang, 'err.modelRemote')
   if (raw.startsWith('Model server busy')) return t(lang, 'err.modelBusy')
+  if (raw.startsWith('jobs.toml would exceed')) return t(lang, 'err.jobSaveFailed')
+  if (raw.startsWith('Check program and timeout')) return t(lang, 'err.jobProgramMissing')
   return raw
 }

@@ -214,8 +214,10 @@ to recover are in [Emergency stop](access.md#emergency-stop).
 
 Jobs and workflows are the most advanced area. They use fixed commands chosen
 by whoever set up the gateway in `jobs.toml`. You can run existing workflows
-without editing that file. Adding a new job is a setup task for a technical
-helper.
+without editing that file. **Job setup helper** on **Workflows** can validate
+and save one new fixed-command job for you; restart the gateway afterward, then
+change its rule under **Policies**. A technical helper is still useful for
+Docker jobs, native connectors and custom adapters.
 
 ## If something does not work
 

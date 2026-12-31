@@ -234,6 +234,15 @@ async fn operation(app: &App, op: &str, args: Value) -> Result<Value> {
         "workflows" | "workflow_save" | "workflow_run" | "workflow_delete" | "workflow_stop" => {
             crate::workflows::admin(app, op, args).await
         }
+        "job_save" => {
+            let saved = crate::harness::save(&app.home, &app.config.workspace, &args)?;
+            let id = saved["id"].as_str().unwrap_or("").to_owned();
+            app.db
+                .lock()
+                .await
+                .audit("Owner", &format!("job_save {id}"), "saved")?;
+            Ok(saved)
+        }
         "issue" => crate::access::issue(&mut *app.db.lock().await, &args, &app.jobs),
         "connection_test" => {
             let db = app.db.lock().await;

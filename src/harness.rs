@@ -1,6 +1,6 @@
 //! The owner registers executable paths and complete argument vectors outside
 //! the workspace. An agent can select a job by name but cannot supply argv.
-use anyhow::{Result, bail, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
@@ -24,10 +24,51 @@ pub struct Job {
     pub seconds: u64,
     #[serde(default)]
     pub workflow_only: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub container: Option<crate::container::Container>,
 }
 
 pub type Jobs = BTreeMap<String, Job>;
+
+const MAX_JOBS_FILE_BYTES: usize = 256 * 1024;
+
+fn validate_job(name: &str, job: &Job) -> Result<()> {
+    if let Some(container) = &job.container {
+        container.validate(&job.args)?;
+    }
+    ensure!(
+        !name.is_empty()
+            && name.len() <= 48
+            && name
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "_-".contains(c)),
+        "Invalid job name"
+    );
+    if let Some(spec) = &job.connector {
+        ensure!(
+            job.tool == "connector_call"
+                && job.args.is_empty()
+                && job.program.as_os_str().is_empty()
+                && job.container.is_none()
+                && job.seconds == 10,
+            "Use connector_call, seconds=10 and no executable for native connectors"
+        );
+        spec.validate()?;
+        return Ok(());
+    }
+    ensure!(
+        job.program.is_absolute() && job.program.is_file() && (1..=120).contains(&job.seconds),
+        "Check program and timeout for {name}"
+    );
+    ensure!(
+        matches!(
+            job.tool.as_str(),
+            "run_task" | "browser_snapshot" | "connector_call"
+        ),
+        "Invalid job type"
+    );
+    Ok(())
+}
 
 pub fn load(home: &Path) -> Result<Jobs> {
     let Some(raw) = crate::config::read_optional_private_file(home, "jobs.toml", false)? else {
@@ -35,42 +76,131 @@ pub fn load(home: &Path) -> Result<Jobs> {
     };
     let jobs: Jobs = toml::from_str(&raw)?;
     for (name, job) in &jobs {
-        if let Some(container) = &job.container {
-            container.validate(&job.args)?;
-        }
-        ensure!(
-            !name.is_empty()
-                && name.len() <= 48
-                && name
-                    .chars()
-                    .all(|c| c.is_ascii_alphanumeric() || "_-".contains(c)),
-            "Invalid job name"
-        );
-        if let Some(spec) = &job.connector {
-            ensure!(
-                job.tool == "connector_call"
-                    && job.args.is_empty()
-                    && job.program.as_os_str().is_empty()
-                    && job.container.is_none()
-                    && job.seconds == 10,
-                "Use connector_call, seconds=10 and no executable for native connectors"
-            );
-            spec.validate()?;
-            continue;
-        }
-        ensure!(
-            job.program.is_absolute() && job.program.is_file() && (1..=120).contains(&job.seconds),
-            "Check program and timeout for {name}"
-        );
-        ensure!(
-            matches!(
-                job.tool.as_str(),
-                "run_task" | "browser_snapshot" | "connector_call"
-            ),
-            "Invalid job type"
-        );
+        validate_job(name, job)?;
     }
     Ok(jobs)
+}
+
+pub fn save(home: &Path, workspace: &Path, args: &Value) -> Result<Value> {
+    let object = args.as_object().context("Expected job settings")?;
+    ensure!(
+        object.keys().all(|key| matches!(
+            key.as_str(),
+            "id" | "program" | "args" | "tool" | "seconds" | "workflow_only"
+        )),
+        "Unknown job setting"
+    );
+    let id = object
+        .get("id")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim();
+    ensure!(!id.is_empty(), "Invalid job name");
+    ensure!(
+        object.get("program").is_some_and(Value::is_string),
+        "Enter the full path to the program"
+    );
+    let program = PathBuf::from(
+        object
+            .get("program")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .trim(),
+    );
+    ensure!(
+        program.is_absolute() && program.is_file(),
+        "Program not found at that path"
+    );
+    let canonical_program = program
+        .canonicalize()
+        .context("Program not found at that path")?;
+    let canonical_workspace = workspace
+        .canonicalize()
+        .unwrap_or_else(|_| workspace.to_path_buf());
+    ensure!(
+        !canonical_program.starts_with(&canonical_workspace) && !program.starts_with(workspace),
+        "Choose a program outside the workspace"
+    );
+    let values = match object.get("args") {
+        None | Some(Value::Null) => &[] as &[Value],
+        Some(Value::Array(values)) => values.as_slice(),
+        Some(_) => bail!("Arguments must be a list of text values"),
+    };
+    ensure!(values.len() <= 64, "Use 64 arguments or fewer");
+    let mut arguments = Vec::with_capacity(values.len());
+    for value in values {
+        let argument = value.as_str().context("Each argument must be text")?;
+        ensure!(
+            argument.len() <= 4096 && !argument.contains('\0'),
+            "An argument is too long or contains an invalid character"
+        );
+        arguments.push(argument.to_owned());
+    }
+    let tool = object
+        .get("tool")
+        .and_then(Value::as_str)
+        .unwrap_or("run_task");
+    ensure!(
+        matches!(tool, "run_task" | "browser_snapshot"),
+        "Choose a fixed-command or browser job"
+    );
+    let seconds = object
+        .get("seconds")
+        .and_then(Value::as_u64)
+        .context("Timeout must be 1 to 120 seconds")?;
+    ensure!(
+        (1..=120).contains(&seconds),
+        "Timeout must be 1 to 120 seconds"
+    );
+    let workflow_only = match object.get("workflow_only") {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(value)) => *value,
+        Some(_) => bail!("Expected workflow_only to be true or false"),
+    };
+    let job = Job {
+        connector: None,
+        program,
+        args: arguments,
+        tool: tool.to_owned(),
+        seconds,
+        workflow_only,
+        container: None,
+    };
+    validate_job(id, &job)?;
+    let raw =
+        crate::config::read_optional_private_file(home, "jobs.toml", false)?.unwrap_or_default();
+    let existing: Jobs = if raw.trim().is_empty() {
+        Jobs::new()
+    } else {
+        toml::from_str(&raw).context("Fix the existing jobs.toml before saving from the console")?
+    };
+    ensure!(
+        !existing.contains_key(id),
+        "A job with this ID already exists"
+    );
+    let mut addition = String::new();
+    if !raw.is_empty() && !raw.ends_with('\n') {
+        addition.push('\n');
+    }
+    if !raw.trim().is_empty() && !raw.ends_with("\n\n") {
+        addition.push('\n');
+    }
+    addition.push_str(&format!("[{id}]\n{}", toml::to_string(&job)?));
+    let combined = format!("{raw}{addition}");
+    ensure!(
+        combined.len() <= MAX_JOBS_FILE_BYTES,
+        "jobs.toml would exceed its size limit"
+    );
+    let parsed: Jobs =
+        toml::from_str(&combined).context("The new job could not be added safely")?;
+    validate_job(
+        id,
+        parsed
+            .get(id)
+            .context("The new job could not be validated")?,
+    )?;
+    crate::config::write_private_atomic(home, "jobs.toml", combined.as_bytes())?;
+    Ok(json!({"saved": true, "restart_required": true, "id": id}))
 }
 
 pub async fn run(app: &crate::App, tool: &str, args: &Value) -> Result<Value> {
@@ -357,5 +487,98 @@ mod win_job {
             return Err(io::Error::other("No thread found to resume"));
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn program() -> String {
+        std::env::current_exe()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned()
+    }
+
+    fn temp_state() -> (tempfile::TempDir, std::path::PathBuf, std::path::PathBuf) {
+        let root = tempfile::tempdir().unwrap();
+        let home = root.path().join("state");
+        let workspace = root.path().join("workspace");
+        std::fs::create_dir_all(&home).unwrap();
+        std::fs::create_dir_all(&workspace).unwrap();
+        (root, home, workspace)
+    }
+
+    #[test]
+    fn save_appends_valid_job_and_preserves_existing_file() {
+        let (_root, home, workspace) = temp_state();
+        let first = save(
+            &home,
+            &workspace,
+            &json!({"id":"first","program":program(),"args":["-I","-V"],"tool":"run_task","seconds":15,"workflow_only":true}),
+        )
+        .unwrap();
+        assert!(first["saved"].as_bool().unwrap());
+        assert!(first["restart_required"].as_bool().unwrap());
+        let jobs = load(&home).unwrap();
+        assert_eq!(jobs.len(), 1);
+        assert_eq!(jobs["first"].args, vec!["-I", "-V"]);
+        assert!(jobs["first"].workflow_only);
+        let before = std::fs::read_to_string(home.join("jobs.toml")).unwrap();
+        let second = save(
+            &home,
+            &workspace,
+            &json!({"id":"second","program":program(),"tool":"browser_snapshot","seconds":120}),
+        )
+        .unwrap();
+        assert_eq!(second["id"].as_str(), Some("second"));
+        let after = std::fs::read_to_string(home.join("jobs.toml")).unwrap();
+        assert!(after.starts_with(&before));
+        let jobs = load(&home).unwrap();
+        assert_eq!(jobs.len(), 2);
+        assert_eq!(jobs["second"].tool, "browser_snapshot");
+        assert!(jobs["second"].args.is_empty());
+        let error = save(
+            &home,
+            &workspace,
+            &json!({"id":"second","program":program(),"tool":"run_task","seconds":5}),
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("already exists"));
+    }
+
+    #[test]
+    fn save_rejects_bad_inputs_without_writing() {
+        let (root, home, workspace) = temp_state();
+        let inside = workspace.join("tool.bin");
+        std::fs::write(&inside, "not a real program").unwrap();
+        let cases = [
+            json!({"id":"bad name","program":program(),"tool":"run_task","seconds":5}),
+            json!({"id":"missing","program":root.path().join("missing"),"tool":"run_task","seconds":5}),
+            json!({"id":"inside","program":inside,"tool":"run_task","seconds":5}),
+            json!({"id":"timeout","program":program(),"tool":"run_task","seconds":0}),
+            json!({"id":"tool","program":program(),"tool":"read_file","seconds":5}),
+            json!({"id":"args","program":program(),"args":["ok", 2],"tool":"run_task","seconds":5}),
+            json!({"id":"extra","program":program(),"tool":"run_task","seconds":5,"unknown":true}),
+        ];
+        for case in cases {
+            assert!(save(&home, &workspace, &case).is_err(), "{case}");
+        }
+        assert!(!home.join("jobs.toml").exists());
+        std::fs::write(home.join("jobs.toml"), "not toml =").unwrap();
+        assert!(
+            save(
+                &home,
+                &workspace,
+                &json!({"id":"good","program":program(),"tool":"run_task","seconds":5}),
+            )
+            .is_err()
+        );
+        assert_eq!(
+            std::fs::read_to_string(home.join("jobs.toml")).unwrap(),
+            "not toml ="
+        );
     }
 }

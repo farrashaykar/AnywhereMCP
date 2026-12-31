@@ -721,6 +721,62 @@ class Gateway(unittest.TestCase):
         )
 
 
+    def test_job_save_from_console(self):
+        saved = self.owner(
+            "job_save",
+            id="console-job",
+            program=sys.executable,
+            args=["-I", "-V"],
+            tool="run_task",
+            seconds=5,
+            workflow_only=False,
+        )
+        self.assertTrue(saved["saved"])
+        self.assertTrue(saved["restart_required"])
+        self.assertEqual(saved["id"], "console-job")
+        for bad in [
+            dict(
+                id="console-job",
+                program=sys.executable,
+                args=[],
+                tool="run_task",
+                seconds=5,
+            ),
+            dict(
+                id="inside",
+                program=str(self.workspace / "readme.md"),
+                args=[],
+                tool="run_task",
+                seconds=5,
+            ),
+            dict(
+                id="bad name",
+                program=sys.executable,
+                args=[],
+                tool="run_task",
+                seconds=5,
+            ),
+        ]:
+            with self.assertRaises(httpx.HTTPStatusError):
+                self.owner("job_save", **bad)
+        text = (self.home / "jobs.toml").read_text()
+        self.assertEqual(text.count("[console-job]"), 1)
+        self.assertNotIn("[inside]", text)
+        self.assertNotIn("console-job", self.owner()["jobs"])
+        self.stop()
+        self.start()
+        jobs = self.owner()["jobs"]
+        self.assertIn("console-job", jobs)
+        self.assertEqual(jobs["console-job"]["args"], ["-I", "-V"])
+        self.assertFalse(jobs["console-job"]["workflow_only"])
+        token = self.issue("--write")["token"]
+        policy = self.owner()["policy"]
+        policy["rules"]["run_task"] = "allow"
+        self.owner("policy", **policy)
+        result = self.call(token, "run_task", name="console-job")
+        self.assertFalse(result["isError"])
+        self.assertIn("Python", result["structuredContent"]["stdout"])
+
     def test_admin_logs_and_approvals_ops(self):
         self.assertIsInstance(self.owner("logs"), list)
         self.assertIsInstance(self.owner("approvals"), list)
