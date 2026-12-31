@@ -29,6 +29,8 @@
   <a href="https://toolindex.org/tools/anywheremcp/"><img src="https://toolindex.org/badges/anywheremcp.svg" alt="Listed in ToolIndex" height="20" width="156"></a>
   <a href="https://mcptoplist.com/server/io.github.farrashaykar%2Fanywheremcp"><img src="https://mcptoplist.com/badge/io.github.farrashaykar%2Fanywheremcp.svg" alt="MCP Toplist: Top 5% of MCP servers"></a>
   <a href="https://aihot0818.com/tool/farrashaykar-anywheremcp/?ref=badge"><img src="https://img.shields.io/badge/Featured%20on-AI%20Hot%20List-6366f1?style=flat-square&labelColor=111827" alt="Featured on AI Hot List"></a>
+  <a href="https://upstar.dev/r/farrashaykar/AnywhereMCP"><img src="https://upstar.dev/badge/farrashaykar/AnywhereMCP.svg" alt="Upstar: stars gained this week" height="20"></a>
+  <a href="https://trendoday.com/github/repo/farrashaykar/anywheremcp"><img src="https://trendoday.com/badge/github/repo/farrashaykar/anywheremcp.svg?size=s&style=flat" alt="Trendoday: best rank #21 on Rising, 26 Dec 2026" height="20"></a>
 </p>
 
 <p align="center">
