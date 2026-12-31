@@ -742,7 +742,6 @@ async fn main() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use clap::Parser as _;
 
     fn connect_command(args: &[&str]) -> Result<Value> {
         let cli =

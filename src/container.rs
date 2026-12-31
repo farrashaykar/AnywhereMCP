@@ -196,7 +196,7 @@ mod tests {
         vec!["/bin/sh".into()]
     }
 
-    fn container(socket: &str) -> Container {
+    fn container_with_socket(socket: &str) -> Container {
         Container {
             image: IMAGE.into(),
             memory_mib: 128,
@@ -296,7 +296,7 @@ mod tests {
         assert_eq!(parsed.socket, default_socket());
         assert!(parsed.validate(&argv()).is_ok());
 
-        let serialized = toml::to_string(&container("//./pipe/docker_engine")).unwrap();
+        let serialized = toml::to_string(&container_with_socket("//./pipe/docker_engine")).unwrap();
         assert!(serialized.contains("socket = \"//./pipe/docker_engine\""));
         let reparsed: Container = toml::from_str(&serialized).unwrap();
         assert_eq!(reparsed.socket, PathBuf::from("//./pipe/docker_engine"));
@@ -375,7 +375,7 @@ mod tests {
         assert_eq!(args.get(1).map(String::as_str), Some("run"));
 
         assert!(
-            container("relative.sock")
+            container_with_socket("relative.sock")
                 .start(Path::new("docker"), &argv(), 10)
                 .is_err()
         );
