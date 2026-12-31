@@ -248,7 +248,7 @@ class ReverseTunnel(unittest.TestCase):
         self.assertFalse((h.home / "tunnel.toml").exists())
 
         result = json.loads(self.connect_invite(h, local_invite))
-        self.assertEqual(result["state"], "connected")
+        self.assertIn(result["state"], ("connecting", "connected"))
         self.wait_state(h, "connected")
         self.assertNotIn("client_secret", json.dumps(h.owner()))
 
