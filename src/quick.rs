@@ -61,7 +61,6 @@ struct State {
 }
 
 pub struct QuickTunnel {
-    home: PathBuf,
     state: Mutex<State>,
 }
 
@@ -101,7 +100,6 @@ impl QuickTunnel {
             "off"
         };
         Ok(Self {
-            home: home.to_owned(),
             state: Mutex::new(State {
                 config,
                 phase: phase.into(),
