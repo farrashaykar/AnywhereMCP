@@ -67,11 +67,12 @@ otomatis yang tersedia sekarang.
 
 Buka **Opsi lanjutan** di panel untuk jalur manual.
 
-### Relay sendiri (VPS atau PC IP publik)
+### Reverse tunnel bawaan (relay sendiri)
 
-Ini jalur self-hosted tanpa Cloudflare. Jalankan relay di VPS atau komputer
-yang punya IP publik, nama DNS, dan port 443 terbuka. Komputer pribadi
-menjalankan gateway dan terhubung keluar ke relay.
+Ini jalur self-hosted: relay bawaan AnywhereMCP, bukan OpenSSH, Tailscale, atau
+Cloudflare. Jalankan relay di VPS atau komputer yang punya IP publik, nama DNS,
+dan port 443 terbuka. Komputer pribadi menjalankan gateway dan terhubung keluar
+ke relay. Komputer pribadi tidak butuh klien OpenSSH.
 
 1. Arahkan nama DNS seperti `mcp.example.org` ke server relay dan buka TCP 80
    serta 443.

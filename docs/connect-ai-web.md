@@ -67,11 +67,13 @@ provider shipped now.
 
 Open **Advanced options** in the panel for manual paths.
 
-### My own relay (VPS or public PC)
+### Built-in reverse tunnel (own relay)
 
-This is the self-hosted path with no Cloudflare dependency. Run the relay on a
-VPS or any computer with a public IP, a DNS name and an open port 443. The
-personal computer runs the gateway and connects outbound to the relay.
+This is the self-hosted path: the built-in AnywhereMCP relay, not OpenSSH,
+Tailscale or Cloudflare. Run the relay on a VPS or any computer with a public
+IP, a DNS name and an open port 443. The personal computer runs the gateway and
+connects outbound to the relay. No OpenSSH client is needed on the personal
+computer.
 
 1. Point a DNS name such as `mcp.example.org` at the relay server and allow TCP
    80 and 443.

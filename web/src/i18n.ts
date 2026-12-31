@@ -369,7 +369,8 @@ const en = {
   'term.handoffDesc': 'A short summary one assistant leaves for the next session.',
   'help.guideAddrAria': 'Copy guide address',
   'bt.title': 'Built-in reverse tunnel',
-  'bt.desc': 'Publish only the MCP listener through your own VPS. The owner API stays on loopback.',
+  'bt.desc':
+    'Own relay: use your own AnywhereMCP relay on a VPS or public computer. No Tailscale, Cloudflare, or OpenSSH client. Install the relay with one command, paste the one-time invite, and get a stable HTTPS address that reconnects automatically. Only the MCP listener is published; the owner API stays on loopback.',
   'bt.stateNotConfigured': 'Not configured',
   'bt.stateDisconnected': 'Disconnected',
   'bt.stateConnecting': 'Connecting',
@@ -831,11 +832,11 @@ const en = {
     'Keep this token private. It expires in 60 minutes. Use Disconnect access to revoke it sooner.',
   'cw.step2Title': 'Choose the public door',
   'cw.modeLabel': 'Public door type',
-  'cw.modeVps': 'My own relay (VPS or public PC)',
+  'cw.modeVps': 'Built-in reverse tunnel (own relay)',
   'cw.modeQuick': 'Cloudflare Quick Tunnel (temporary)',
   'cw.modeUrl': 'Existing HTTPS URL',
   'cw.vpsHelp':
-    'Run this on a VPS or a computer with a public IP. The relay gets HTTPS, and this computer connects to it from inside your network. The owner console is never published.',
+    'Uses the built-in AnywhereMCP relay, not OpenSSH, Tailscale or Cloudflare. Run this on a VPS or a computer with a public IP. The relay gets HTTPS, and this computer connects to it from inside your network. The owner console is never published.',
   'cw.publicHost': 'Public relay hostname',
   'cw.email': 'Email for the TLS certificate',
   'cw.commandHelp':
@@ -967,7 +968,7 @@ const en = {
   'qa.advanced': 'Advanced options',
   'qa.advancedHelp':
     'Manual VPS relay, OAuth settings and existing HTTPS routes. The automatic Quick Tunnel above is the recommended path.',
-  'qa.vpsTitle': 'My own relay (VPS or public PC)',
+  'qa.vpsTitle': 'Built-in reverse tunnel (own relay)',
   'qa.oauthTitle': 'OAuth settings',
   'qa.oauthNeedsToken':
     'Activate access or rotate the token first so OAuth can map to a local agent token.',
@@ -1319,7 +1320,8 @@ const id: Record<MessageKey, string> = {
   'term.handoffDesc': 'Ringkasan singkat yang ditinggalkan satu asisten untuk sesi berikutnya.',
   'help.guideAddrAria': 'Salin alamat panduan',
   'bt.title': 'Reverse tunnel bawaan',
-  'bt.desc': 'Publikasikan hanya listener MCP lewat VPS Anda sendiri. Owner API tetap di loopback.',
+  'bt.desc':
+    'Relay sendiri: pakai server relay AnywhereMCP milik Anda di VPS atau komputer IP publik. Tanpa Tailscale, Cloudflare, atau klien OpenSSH. Pasang relay dengan satu perintah, tempel undangan sekali pakai, lalu dapatkan alamat HTTPS tetap yang tersambung ulang otomatis. Hanya listener MCP yang dipublikasikan; owner API tetap di loopback.',
   'bt.stateNotConfigured': 'Belum diatur',
   'bt.stateDisconnected': 'Terputus',
   'bt.stateConnecting': 'Menghubungkan',
@@ -1780,11 +1782,11 @@ const id: Record<MessageKey, string> = {
     'Simpan token ini secara privat. Token kedaluwarsa dalam 60 menit. Pakai Putuskan akses untuk mencabutnya lebih cepat.',
   'cw.step2Title': 'Pilih pintu publik',
   'cw.modeLabel': 'Jenis pintu publik',
-  'cw.modeVps': 'Relay sendiri (VPS atau PC IP publik)',
+  'cw.modeVps': 'Reverse tunnel bawaan (relay sendiri)',
   'cw.modeQuick': 'Cloudflare Quick Tunnel (sementara)',
   'cw.modeUrl': 'URL HTTPS yang sudah ada',
   'cw.vpsHelp':
-    'Jalankan perintah ini di VPS atau komputer dengan IP publik. Relay mendapat HTTPS, lalu komputer ini terhubung keluar dari jaringan Anda. Konsol pemilik tidak pernah dipublikasikan.',
+    'Memakai relay bawaan AnywhereMCP, bukan OpenSSH, Tailscale, atau Cloudflare. Jalankan perintah ini di VPS atau komputer dengan IP publik. Relay mendapat HTTPS, lalu komputer ini terhubung keluar dari jaringan Anda. Konsol pemilik tidak pernah dipublikasikan.',
   'cw.publicHost': 'Hostname relay publik',
   'cw.email': 'Email untuk sertifikat TLS',
   'cw.commandHelp':
@@ -1914,7 +1916,7 @@ const id: Record<MessageKey, string> = {
   'qa.advanced': 'Opsi lanjutan',
   'qa.advancedHelp':
     'Relay VPS manual, pengaturan OAuth, dan rute HTTPS yang sudah ada. Quick Tunnel otomatis di atas adalah jalur yang disarankan.',
-  'qa.vpsTitle': 'Relay sendiri (VPS atau PC IP publik)',
+  'qa.vpsTitle': 'Reverse tunnel bawaan (relay sendiri)',
   'qa.oauthTitle': 'Pengaturan OAuth',
   'qa.oauthNeedsToken':
     'Aktifkan akses atau rotasi token dulu agar OAuth bisa dipetakan ke token agen lokal.',

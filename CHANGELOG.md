@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Clarify the **Built-in reverse tunnel** as the AnywhereMCP-owned relay on your
+  own VPS or public computer, with no OpenSSH, Tailscale or Cloudflare needed,
+  and keep it under Advanced options alongside the Quick Tunnel provider
+  choices.
 - Add **Tunnel provider** choices for the automatic Quick Tunnel: Cloudflare
   Quick Tunnel (default), localhost.run over OpenSSH (`nokey@localhost.run`), and
   Pinggy over OpenSSH (`free.pinggy.io`, 60 minute free limit) with an

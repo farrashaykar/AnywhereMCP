@@ -46,7 +46,7 @@ class Tour(unittest.TestCase):
         for url in page.locator("a[href]").evaluate_all(
             "links=>links.map(a=>a.getAttribute('href'))"
         ):
-            if not url.startswith("#"):
+            if not url.startswith("#") and not url.startswith(("http://", "https://")):
                 self.assertTrue((path.parent / url).is_file(), url)
         page.get_by_text("Reject", exact=True).click()
         expect(page.get_by_role("status")).to_contain_text("Rejected")
