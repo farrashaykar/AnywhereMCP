@@ -1,0 +1,53 @@
+name: Relay installer smoke
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'packaging/install-relay.sh'
+      - '.github/workflows/relay-smoke.yml'
+      - 'src/tunnel/**'
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: rustup update stable --no-self-update
+      - run: rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: cargo build --release --locked
+      - name: Install relay with a test certificate
+        run: |
+          set -euo pipefail
+          sudo mkdir -p /etc/anywheremcp-relay-test
+          sudo openssl req -x509 -newkey rsa:2048 -nodes \
+            -keyout /etc/anywheremcp-relay-test/tls.key \
+            -out /etc/anywheremcp-relay-test/tls.crt \
+            -days 1 -subj "/CN=relay.test"
+          sudo chmod 600 /etc/anywheremcp-relay-test/tls.key
+          output=$(sudo sh packaging/install-relay.sh \
+            --host relay.test \
+            --cert /etc/anywheremcp-relay-test/tls.crt \
+            --key /etc/anywheremcp-relay-test/tls.key \
+            --binary target/release/anywheremcp \
+            --bind 127.0.0.1:18443 \
+            --home /var/lib/anywheremcp-tunnel-test)
+          echo "$output"
+          echo "$output" | grep -q 'Pairing invite (one-time): anywheremcp://tunnel?'
+          echo "$output" | grep -q 'Public MCP endpoint: https://relay.test/mcp'
+          sudo systemctl is-active --quiet anywheremcp-tunnel.service
+          sudo test -f /etc/systemd/system/anywheremcp-tunnel.service
+          sudo grep -q 'ExecStart=/usr/local/bin/anywheremcp --home /var/lib/anywheremcp-tunnel-test tunnel serve --host relay.test' /etc/systemd/system/anywheremcp-tunnel.service
+      - name: Remove relay service
+        if: always()
+        run: |
+          set -euo pipefail
+          sudo sh packaging/install-relay.sh --remove
+          if sudo systemctl is-active --quiet anywheremcp-tunnel.service; then
+            echo "Relay service is still active after removal" >&2
+            exit 1
+          fi

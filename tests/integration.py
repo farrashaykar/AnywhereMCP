@@ -516,6 +516,65 @@ class Gateway(unittest.TestCase):
         self.start()
         self.assertFalse(self.owner()["channels"]["telegram"]["configured"])
 
+    def test_oauth_config_applies_without_restart(self):
+        host = "oauth.example.org"
+        self.owner("tunnel", url=f"https://{host}/mcp")
+        token = self.issue("--tool", "list_files")["token"]
+        settings = {
+            "host": host,
+            "issuer": "https://id.example.org/realms/team",
+            "introspection": "https://id.example.org/realms/team/introspect",
+            "user": "gateway",
+            "password": "fixture-secret",
+            "subject": "owner",
+            "client_id": "desktop",
+            "agent_token": token,
+        }
+        for bad in (
+            {**settings, "host": "unregistered.example.org"},
+            {**settings, "issuer": "http://id.example.org/realms/team"},
+            {**settings, "introspection": "https://other.example.org/introspect"},
+            {**settings, "agent_token": "a" * 64},
+            {**settings, "password": ""},
+            {k: v for k, v in settings.items() if k != "subject"},
+            {**settings, "extra": True},
+        ):
+            with self.assertRaises(httpx.HTTPStatusError):
+                self.owner("oauth_config", **bad)
+        saved = self.owner("oauth_config", **settings)
+        self.assertTrue(saved["saved"])
+        self.assertFalse(saved["restart_required"])
+        self.assertTrue(saved["oauth"]["configured"])
+        self.assertEqual(saved["oauth"]["host"], host)
+        state = self.owner()
+        self.assertTrue(state["oauth"]["configured"])
+        self.assertEqual(state["oauth"]["issuer"], settings["issuer"])
+        encoded = json.dumps(state)
+        self.assertNotIn("fixture-secret", encoded)
+        self.assertNotIn(token, encoded)
+        env_file = self.home / "service.env"
+        self.assertTrue(env_file.is_file())
+        if os.name == "posix":
+            self.assertEqual(env_file.stat().st_mode & 0o777, 0o600)
+        metadata = self.client.get(
+            self.endpoint[:-4] + "/.well-known/oauth-protected-resource/mcp",
+            headers={"Host": host},
+        )
+        self.assertEqual(metadata.status_code, 200)
+        self.assertEqual(metadata.json()["resource"], f"https://{host}/mcp")
+        with self.assertRaises(httpx.HTTPStatusError):
+            self.owner("oauth_config", clear=True, host=host)
+        cleared = self.owner("oauth_config", clear=True)
+        self.assertTrue(cleared["cleared"])
+        self.assertFalse(cleared["restart_required"])
+        self.assertFalse(self.owner()["oauth"]["configured"])
+        metadata = self.client.get(
+            self.endpoint[:-4] + "/.well-known/oauth-protected-resource/mcp",
+            headers={"Host": host},
+        )
+        self.assertEqual(metadata.status_code, 404)
+        self.assertNotIn("AMCP_OAUTH_", env_file.read_text())
+
     def test_cli_and_dashboard_decide_at_once(self):
         token = self.issue()["token"]
         req = self.call(token, "read_file", path="readme.md")["structuredContent"]["id"]

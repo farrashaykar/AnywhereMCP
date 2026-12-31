@@ -139,6 +139,11 @@ still open. Sign-off is recorded here before the beta.
   `packaging/install-relay.sh` installs a systemd service with a private state
   directory, opens ufw only when active, keeps the one-time pairing invite in
   runtime memory under `/run` until printed, and clears it immediately after.
+  The additive `oauth_config` operation validates a registered hostname, same
+  origin issuer and introspection URLs, and an active local agent token, writes
+  the eight `AMCP_OAUTH_*` values to private `service.env`, applies the
+  resource server in memory without restart, returns no secrets, and is cleared
+  by Disconnect access or `{clear:true}`.
 - **Updates (if added later).** Update packages are downloaded over HTTPS,
   verified against signed release metadata and SHA-256 checksums, refuse
   downgrade, and stage atomically before launch. No silent update, telemetry or

@@ -41,7 +41,7 @@ struct Gateway {
     jobs: harness::Jobs,
     desktop: desktop::Desktop,
     vault: connectors::Vault,
-    oauth: Option<oauth::Resource>,
+    oauth: std::sync::RwLock<Option<oauth::Resource>>,
     tools: Vec<Value>,
     stop: tokio::sync::watch::Sender<()>,
     slots: tokio::sync::Semaphore,

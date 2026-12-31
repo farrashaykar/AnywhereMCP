@@ -52,7 +52,7 @@ fn fixture(root: &Path, url: &str) -> Result<App> {
         tools: mcp::tools(&jobs),
         desktop: Default::default(),
         vault: Default::default(),
-        oauth: None,
+        oauth: std::sync::RwLock::new(None),
         jobs,
         sessions: Default::default(),
         stop: tokio::sync::watch::channel(()).0,

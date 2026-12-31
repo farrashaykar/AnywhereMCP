@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Align the root crate version with the desktop preview at `2.0.0-beta.1`.
+  The release tag stays gated on signed desktop artifacts, D10 sign-off and
+  the T1 independent review; `v1.0.2` remains the live maintenance release.
+- Add guided OAuth setup to **Connect AI web**: the panel now collects issuer,
+  introspection, client and subject fields and saves the eight `AMCP_OAUTH_*`
+  settings to private `service.env` through the additive `oauth_config` owner
+  operation. The validated OAuth resource server is applied to the running
+  gateway immediately without a restart, the state snapshot exposes only
+  non-secret OAuth status, and **Disconnect access** clears the mapping for the
+  active hostname. Integration and Playwright tests cover private storage,
+  metadata discovery, invalid fields and cleanup.
 - Add the guided **Connect AI web** panel at the top of Connections: it creates
   a 60-minute read-only connection for `list_files` and `read_file`, offers a
   one-command relay installer for a VPS or public computer, a clearly labelled

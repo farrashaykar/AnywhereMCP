@@ -78,7 +78,13 @@ fn closing(mut response: Response) -> Response {
 }
 
 async fn metadata(State(app): State<App>, headers: HeaderMap) -> Response {
-    if let Some(resource) = &app.oauth
+    let resource = app
+        .oauth
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .cloned();
+    if let Some(resource) = resource
         && resource.matches(host(&headers))
         && app
             .db
@@ -108,9 +114,12 @@ async fn guard_mcp(State(app): State<App>, mut req: Request, next: Next) -> Resp
     }
     let oauth = app
         .oauth
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
         .as_ref()
-        .filter(|r| tunnel && r.matches(host(headers)));
-    let token = if let Some(resource) = oauth {
+        .filter(|r| tunnel && r.matches(host(headers)))
+        .cloned();
+    let token = if let Some(resource) = &oauth {
         resource
             .authenticate(bearer(headers))
             .await
@@ -126,6 +135,7 @@ async fn guard_mcp(State(app): State<App>, mut req: Request, next: Next) -> Resp
             .await
             .audit("Unknown", "mcp/auth", "unauthorized");
         let challenge = oauth
+            .as_ref()
             .map(|r| r.challenge())
             .unwrap_or_else(|| "Bearer".into());
         return closing(
@@ -277,6 +287,7 @@ async fn operation(app: &App, op: &str, args: Value) -> Result<Value> {
             let db = app.db.lock().await;
             crate::access::test(&db, &args)
         }
+        "oauth_config" => crate::oauth::configure(app, &args).await,
         "tunnel" => app.db.lock().await.tunnel(&app.config, args),
         "tunnel_connect" => crate::tunnel::connect(app, args).await,
         "tunnel_disconnect" => crate::tunnel::disconnect(app, args).await,
@@ -324,6 +335,13 @@ async fn operation(app: &App, op: &str, args: Value) -> Result<Value> {
                 v["jobs"] = json!(app.jobs);
                 v["ai"] = app.ai.status(&db)?;
                 v["reverse_tunnel"] = app.reverse.status();
+                v["oauth"] = app
+                    .oauth
+                    .read()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .as_ref()
+                    .map(crate::oauth::Resource::status)
+                    .unwrap_or_else(|| json!({"configured": false}));
                 v["hardware"] = app.hardware.clone();
                 v["locked"] = json!(db.locked()?);
                 v["version"] = json!(env!("CARGO_PKG_VERSION"));
@@ -362,7 +380,7 @@ pub async fn serve(cfg: Config, home: &FsPath, admin_key: String) -> Result<()> 
         home: home.to_path_buf(),
         channels: crate::channels::Channels::load()?,
         admin: admin_key,
-        oauth: crate::oauth::Resource::load()?,
+        oauth: std::sync::RwLock::new(crate::oauth::Resource::load()?),
         desktop: crate::desktop::Desktop::load(home)?,
         vault: crate::connectors::Vault::load()?,
         jobs,

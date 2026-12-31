@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import { request, type Snapshot } from './api'
   import { locale, t, type MessageKey } from './i18n'
 
@@ -31,7 +32,13 @@
   let email = $state('')
   let invite = $state('')
   let publicUrl = $state('')
-  let oauth = $state(false)
+  let oauth = $state(untrack(() => snapshot.oauth?.configured ?? false))
+  let oauthIssuer = $state(untrack(() => snapshot.oauth?.issuer ?? ''))
+  let oauthIntrospection = $state('')
+  let oauthUser = $state('')
+  let oauthPassword = $state('')
+  let oauthSubject = $state(untrack(() => snapshot.oauth?.subject ?? ''))
+  let oauthClientId = $state(untrack(() => snapshot.oauth?.client_id ?? ''))
   let agent = $state<Agent | null>(null)
   let busy = $state(false)
   let error = $state('')
@@ -79,6 +86,15 @@
   })
 
   let authHeader = $derived(agent ? `Authorization: Bearer ${agent.token}` : '')
+  let oauthHost = $derived.by(() => {
+    const raw = normalizeUrl(activeUrl)
+    if (!raw) return ''
+    try {
+      return new URL(raw).hostname
+    } catch {
+      return ''
+    }
+  })
 
   async function copyText(text: string, message: MessageKey) {
     if (!text) return
@@ -198,6 +214,67 @@
     }
   }
 
+  async function saveOAuth() {
+    if (busy) return
+    if (!agent) {
+      error = t($locale, 'cw.needToken')
+      return
+    }
+    if (!oauthHost) {
+      error = t($locale, 'cw.needUrl')
+      return
+    }
+    if (
+      !oauthIssuer.trim() ||
+      !oauthIntrospection.trim() ||
+      !oauthUser.trim() ||
+      !oauthPassword ||
+      !oauthSubject.trim() ||
+      !oauthClientId.trim()
+    ) {
+      error = t($locale, 'cw.oauthRequired')
+      return
+    }
+    busy = true
+    error = ''
+    info = ''
+    try {
+      const saved = await request<{ restart_required: boolean }>(owner, 'oauth_config', {
+        host: oauthHost,
+        issuer: oauthIssuer.trim(),
+        introspection: oauthIntrospection.trim(),
+        user: oauthUser.trim(),
+        password: oauthPassword,
+        subject: oauthSubject.trim(),
+        client_id: oauthClientId.trim(),
+        agent_token: agent.token,
+      })
+      oauthPassword = ''
+      info = t($locale, saved.restart_required ? 'cw.oauthSavedRestart' : 'cw.oauthSaved')
+      await refresh()
+    } catch (e) {
+      error = (e as Error).message
+    } finally {
+      busy = false
+    }
+  }
+
+  async function clearOAuth() {
+    if (busy) return
+    busy = true
+    error = ''
+    info = ''
+    try {
+      await request(owner, 'oauth_config', { clear: true })
+      info = t($locale, 'cw.oauthCleared')
+      await refresh()
+    } catch (e) {
+      error = (e as Error).message
+    } finally {
+      busy = false
+    }
+  }
+
   async function disconnectAccess() {
     if (busy) return
     if (!confirm(t($locale, 'cw.disconnectConfirm'))) return
@@ -212,6 +289,9 @@
       } catch (e) {
         failures.push((e as Error).message)
       }
+    }
+    if (snapshot.oauth?.configured && snapshot.oauth.host === oauthHost) {
+      await attempt(() => request(owner, 'oauth_config', { clear: true }))
     }
     if (snapshot.reverse_tunnel.configured) {
       await attempt(() => request(owner, 'tunnel_disconnect', { forget: true }))
@@ -437,6 +517,73 @@
             {t($locale, 'cw.test')}
           </button>
         </div>
+        {#if oauth}
+          <div class="cw-oauth">
+            {#if snapshot.oauth?.configured}
+              <p class="cw-oauth-active">
+                {t($locale, 'cw.oauthActive', {
+                  host: snapshot.oauth.host ?? '',
+                  issuer: snapshot.oauth.issuer ?? '',
+                })}
+              </p>
+            {/if}
+            <p class="section-help">{t($locale, 'cw.oauthHelp')}</p>
+            <div class="fields two">
+              <label>
+                {t($locale, 'cw.oauthIssuer')}
+                <input
+                  type="url"
+                  placeholder="https://id.example.org/realms/team"
+                  bind:value={oauthIssuer}
+                />
+              </label>
+              <label>
+                {t($locale, 'cw.oauthIntrospection')}
+                <input
+                  type="url"
+                  placeholder="https://id.example.org/realms/team/protocol/openid-connect/token/introspect"
+                  bind:value={oauthIntrospection}
+                />
+              </label>
+              <label>
+                {t($locale, 'cw.oauthClientId')}
+                <input type="text" bind:value={oauthClientId} />
+              </label>
+              <label>
+                {t($locale, 'cw.oauthClientSecret')}
+                <input type="password" autocomplete="new-password" bind:value={oauthPassword} />
+              </label>
+              <label>
+                {t($locale, 'cw.oauthUser')}
+                <input type="text" autocomplete="off" bind:value={oauthUser} />
+              </label>
+              <label>
+                {t($locale, 'cw.oauthSubject')}
+                <input type="text" autocomplete="off" bind:value={oauthSubject} />
+              </label>
+            </div>
+            <small>{t($locale, 'cw.oauthTokenNote')}</small>
+            <div class="cw-actions">
+              <button
+                type="button"
+                disabled={busy || !agent || !oauthHost}
+                onclick={saveOAuth}
+              >
+                {t($locale, 'cw.oauthSave')}
+              </button>
+              {#if snapshot.oauth?.configured}
+                <button
+                  type="button"
+                  class="link danger"
+                  disabled={busy}
+                  onclick={clearOAuth}
+                >
+                  {t($locale, 'cw.oauthClear')}
+                </button>
+              {/if}
+            </div>
+          </div>
+        {/if}
         {#if result}
           <div class={['cw-checks', { ok: result.ok, failed: !result.ok }]}>
             <strong>{result.ok ? t($locale, 'cw.testPassed') : t($locale, 'cw.testFailed')}</strong>
@@ -654,6 +801,28 @@
   .cw-ok,
   .cw-copied {
     color: var(--mint-ink, #2f7d5b);
+  }
+  .cw-oauth {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px;
+    margin-top: 12px;
+    background: var(--bg);
+  }
+  .cw-oauth .section-help {
+    margin: 0 0 10px;
+  }
+  .cw-oauth-active {
+    margin: 0 0 8px;
+    color: var(--accent);
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .cw-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
   }
   .cw-footer {
     border-top: 1px solid var(--line);

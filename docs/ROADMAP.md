@@ -4,6 +4,8 @@ AnywhereMCP ships v2.0.0 as a desktop-first release, followed by v2.1.0 with a b
 
 The plan comes from `docs/AUDIT.md` and `docs/COMPETITOR-ANALYSIS.md`. A feature is not added just because a competitor has it. Each item has to fit a single-owner gateway that binds to loopback first and keeps a human in control of risky actions.
 
+Release decision on 2027-01-01: main now carries crate version `2.0.0-beta.1`, matching the desktop app version, as the target preview release. The tag is intentionally not created until D10 sign-off, signed desktop artifacts and the T1 review gate are satisfied; the live maintenance line remains `v1.0.2` / `anywheremcp@1.0.2` on the release branch.
+
 Status on 2026-12-31: D2, D3, D4, D5, D7, D11 and D12 are done. P0.1 to P0.6 are done. A non-developer usability pass added the in-app Help guide, the first-run Overview panel, bilingual getting-started guides, the printable quick cards and `docs/USABILITY-AUDIT.md` with the remaining suggestions. The console now uses the Daylight direction, the Models guide shows the host's detected hardware and suggested tier, the Connections page has a three-step **Connect AI web** panel with a one-command relay installer and public endpoint check (`docs/connect-ai-web.md`), and the Workflows helper can validate and save a job through the additive `job_save` owner operation. Maintenance release `v1.0.2` is live with all five platform assets and backports #14, #15 and #16 to the 1.0.x browser-console line; `anywheremcp@1.0.2` is live on npm and published to the MCP Registry. The v2.0 desktop work remains on main. D6 has the EN and ID rewrite, live npm badge and release paths; its final desktop path and pass wait for D1. D1, D6, D8, D9 and D10 remain open.
 
 ## v2.0.0: Desktop-first

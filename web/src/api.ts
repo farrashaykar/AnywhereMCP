@@ -166,6 +166,13 @@ export type Snapshot = {
     error: string | null
     connected_at: number | null
   }
+  oauth: {
+    configured: boolean
+    host?: string
+    issuer?: string
+    subject?: string
+    client_id?: string
+  }
   concurrency: {
     limits: { agents: number; calls: number; idle_seconds: number; tunnels: number }
     active: { id: number; running: number; remaining: number | null }[]

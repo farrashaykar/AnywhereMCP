@@ -139,10 +139,26 @@ class Console(unittest.TestCase):
         expect(p.locator(".cw-copyrow code").last).to_have_text(
             "https://trial.trycloudflare.com/mcp"
         )
+        p.get_by_label("This AI web app uses OAuth").check()
+        p.get_by_label("OAuth issuer URL").fill("https://id.example.org/realms/team")
+        p.get_by_label("OAuth introspection URL").fill(
+            "https://id.example.org/realms/team/protocol/openid-connect/token/introspect"
+        )
+        p.get_by_label("OAuth client ID").fill("desktop")
+        p.get_by_label("OAuth client secret").fill("fixture-secret")
+        p.get_by_label("OAuth introspection user").fill("gateway")
+        p.get_by_label("OAuth allowed subject").fill("owner")
+        self.click("Save OAuth settings")
+        expect(p.get_by_role("status")).to_contain_text("OAuth settings saved and applied")
+        oauth = h.owner()["oauth"]
+        self.assertTrue(oauth["configured"])
+        self.assertEqual(oauth["host"], "trial.trycloudflare.com")
+        self.assertNotIn("fixture-secret", json.dumps(h.owner()))
         self.click("Disconnect access")
         expect(p.get_by_role("status")).to_contain_text("Public access stopped")
         self.assertEqual(h.owner()["agents"], [])
         self.assertEqual(h.owner()["tunnels"], [])
+        self.assertFalse(h.owner()["oauth"]["configured"])
 
     def test_job_save_helper(self):
         p = self.page

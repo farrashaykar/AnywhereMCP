@@ -115,12 +115,18 @@ pemakaian terus-menerus, buat lease lebih panjang di **Koneksi -> Tambah
 koneksi** setelah percobaan berhasil.
 
 Banyak layanan AI web hosted memakai OAuth, bukan header Authorization statis.
-AnywhereMCP bisa menjadi OAuth resource server untuk satu hostname. Atur
-variabel `AMCP_OAUTH_*` yang didokumentasikan di [Hubungkan klien](access.md)
-dan teruskan dua path `/.well-known/oauth-protected-resource/mcp` serta
-`/.well-known/oauth-protected-resource`. Relay bawaan sudah meneruskan path
-tersebut. Centang **Aplikasi AI web ini memakai OAuth** di wizard agar tes
-endpoint memeriksanya.
+AnywhereMCP bisa menjadi OAuth resource server untuk satu hostname. Centang
+**Aplikasi AI web ini memakai OAuth** di wizard, isi URL issuer, URL
+introspection, client ID, client secret, user introspection dan subject yang
+diizinkan, lalu pilih **Simpan pengaturan OAuth**. Wizard memakai token akses
+aman sebagai agen lokal yang dipetakan, menulis delapan entri `AMCP_OAUTH_*`
+ke `service.env` privat lewat operasi aditif `oauth_config`, dan langsung
+menerapkan resource server tanpa restart. Teruskan dua path
+`/.well-known/oauth-protected-resource/mcp` serta
+`/.well-known/oauth-protected-resource` ke listener MCP; relay bawaan sudah
+meneruskannya. Lalu jalankan **Tes endpoint publik** untuk memeriksa metadata.
+Konfigurasi manual `AMCP_OAUTH_*` tetap didokumentasikan di
+[Hubungkan klien](access.md).
 
 ## Pemecahan masalah
 

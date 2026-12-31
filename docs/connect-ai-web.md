@@ -116,12 +116,18 @@ before copying it. For an always-on setup, create a longer lease under
 **Connections -> Add connection** after the trial works.
 
 Many hosted AI web services require OAuth instead of a static Authorization
-header. AnywhereMCP can act as an OAuth resource server for one hostname. Set
-the `AMCP_OAUTH_*` variables documented in [Connect a client](access.md) and
-forward both `/.well-known/oauth-protected-resource/mcp` and
-`/.well-known/oauth-protected-resource`. The built-in relay already forwards
-those paths. Tick **This AI web app uses OAuth** in the wizard so the endpoint
-test checks them.
+header. AnywhereMCP can act as an OAuth resource server for one hostname. Tick
+**This AI web app uses OAuth** in the wizard, enter the issuer URL,
+introspection URL, client ID, client secret, introspection user and allowed
+subject, then choose **Save OAuth settings**. The wizard uses the safe access
+token as the mapped local agent, writes the eight `AMCP_OAUTH_*` entries to
+private `service.env` through the additive `oauth_config` operation, and
+applies the resource server immediately without a restart. Forward both
+`/.well-known/oauth-protected-resource/mcp` and
+`/.well-known/oauth-protected-resource` to the MCP listener; the built-in
+relay already forwards those paths. Then run **Test public endpoint** to check
+the metadata routes. The CLI and manual `AMCP_OAUTH_*` configuration remain
+documented in [Connect a client](access.md).
 
 ## Troubleshooting
 
