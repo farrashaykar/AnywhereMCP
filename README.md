@@ -198,7 +198,7 @@ Open **Approvals** and its **Channels** tab in the desktop console, or use the C
 | Task | Start here |
 | --- | --- |
 | Review an edit | Choose **Compare versions** on a write request. Enable file recovery in **Activity** before the edit if you need rollback. |
-| Connect a hosted AI web app | Open **Connections** and use the three-step **Connect AI web** panel, or follow [Connect a hosted AI web app](docs/connect-ai-web.md). |
+| Connect a hosted AI web app | Open **Connections** and click **Activate AI web access** for a one-click automatic Quick Tunnel, or follow [Connect a hosted AI web app](docs/connect-ai-web.md). |
 | Hand work to another agent | Save a handoff in **Memory**. Let the next client call `handoff_read`. |
 | Search notes by meaning | [Select an embedding model](docs/models.md) and use semantic or hybrid search. |
 | Chat with a local model | Choose a chat model and opt into memory or tool suggestions per conversation. |

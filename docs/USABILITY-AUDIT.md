@@ -82,12 +82,13 @@ Ordered by user impact for a non-developer. Items 1 and 2 remain open:
 
 Landed after this audit: Workflows now saves a validated fixed-command job to
 `jobs.toml` and explains the restart step, Models labels the tier that matches
-the host's detected RAM and GPU, and Connections now opens with a three-step
-**Connect AI web** panel that creates safe read-only access, provides a
-one-command relay installer, a labelled temporary Cloudflare Quick Tunnel
-option and a public endpoint test, with EN and ID guides in
-`docs/connect-ai-web.md`. The remaining open items are the signed release gate
-and the moderated test.
+the host's detected RAM and GPU, and Connections now opens with a one-click
+**Connect AI web** panel that creates a persistent read-only token, starts a
+temporary Cloudflare Quick Tunnel automatically, offers on/off, token rotation,
+single-connection limit and revoke cleanup plus a public endpoint test, and keeps
+the one-command relay installer and OAuth under Advanced options, with EN and ID
+guides in `docs/connect-ai-web.md`. The remaining open items are the signed
+release gate and the moderated test.
 
 ## Verification
 

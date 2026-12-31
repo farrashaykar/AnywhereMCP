@@ -159,7 +159,7 @@ impl QuickTunnel {
         (receiver, generation)
     }
 
-    fn stop_active(&self, phase: &str, error: Option<String>) {
+    fn stop_active(&self, phase: &str, error: Option<String>) -> Option<String> {
         let mut state = lock(&self.state);
         state.generation = state.generation.wrapping_add(1);
         if let Some(cancel) = state.cancel.take() {
@@ -167,19 +167,28 @@ impl QuickTunnel {
         }
         state.phase = phase.into();
         state.endpoint = None;
-        state.host = None;
         state.error = error;
+        state.host.take()
     }
 
-    fn mark_on(&self, generation: u64, host: &str) {
+    fn commit_on(
+        &self,
+        generation: u64,
+        home: &Path,
+        config: QuickConfig,
+        host: &str,
+    ) -> Result<bool> {
         let mut state = lock(&self.state);
         if state.generation != generation {
-            return;
+            return Ok(false);
         }
+        save_config(home, &config)?;
+        state.config = Some(config);
         state.phase = "on".into();
         state.endpoint = Some(format!("https://{host}/mcp"));
         state.host = Some(host.to_owned());
         state.error = None;
+        Ok(true)
     }
 
     fn set_error(&self, generation: u64, error: String) {
@@ -230,12 +239,20 @@ fn parse_quick_url(line: &str) -> Option<String> {
     let start = clean.find("https://")?;
     let rest = &clean[start + "https://".len()..];
     let end = rest
-        .find(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | '/')))
+        .find(|c: char| {
+            !(c.is_ascii_alphanumeric()
+                || matches!(c, '-' | '.' | '/' | '?' | '#' | ':' | '@' | '%'))
+        })
         .unwrap_or(rest.len());
-    let url = Url::parse(&format!("https://{}", &rest[..end])).ok()?;
+    let authority = &rest[..end];
+    if authority.contains(':') {
+        return None;
+    }
+    let url = Url::parse(&format!("https://{authority}")).ok()?;
     if url.scheme() != "https"
         || !url.username().is_empty()
         || url.password().is_some()
+        || url.port().is_some()
         || url.query().is_some()
         || url.fragment().is_some()
         || !matches!(url.path(), "" | "/")
@@ -570,23 +587,36 @@ async fn run_inner(
             .unwrap_or_else(|| "closed before printing a public URL".into());
         bail!("Quick Tunnel helper {detail}");
     };
-    if let Err(error) = switch_host(app, config.host.as_deref(), &host).await {
-        let _ = child.kill().await;
-        let _ = child.wait().await;
-        return Err(error).context("Register Quick Tunnel hostname");
-    }
     let updated = QuickConfig {
         provider: config.provider.clone(),
         enabled: true,
         host: Some(host.clone()),
     };
-    if let Err(error) = save_config(&app.home, &updated) {
+    if *cancel.borrow() {
         let _ = child.kill().await;
         let _ = child.wait().await;
-        return Err(error);
+        return Ok(());
     }
-    app.quick.set_config(updated);
-    app.quick.mark_on(generation, &host);
+    if let Err(error) = switch_host(app, config.host.as_deref(), &host).await {
+        let _ = child.kill().await;
+        let _ = child.wait().await;
+        return Err(error).context("Register Quick Tunnel hostname");
+    }
+    match app.quick.commit_on(generation, &app.home, updated, &host) {
+        Ok(true) => {}
+        Ok(false) => {
+            let _ = remove_host(app, &host).await;
+            let _ = child.kill().await;
+            let _ = child.wait().await;
+            return Ok(());
+        }
+        Err(error) => {
+            let _ = remove_host(app, &host).await;
+            let _ = child.kill().await;
+            let _ = child.wait().await;
+            return Err(error);
+        }
+    }
     let _ = app
         .db
         .lock()
@@ -661,11 +691,20 @@ pub async fn control(app: &App, args: Value) -> Result<Value> {
         }
         "stop" => {
             let config = app.quick.config();
-            app.quick.stop_active("off", None);
+            let live = app.quick.stop_active("off", None);
+            let mut hosts = Vec::new();
+            if let Some(host) = config.as_ref().and_then(|item| item.host.clone()) {
+                hosts.push(host);
+            }
+            if let Some(host) = live
+                && !hosts.contains(&host)
+            {
+                hosts.push(host);
+            }
+            for host in hosts {
+                remove_host(app, &host).await?;
+            }
             if let Some(config) = config {
-                if let Some(old) = config.host.as_deref() {
-                    remove_host(app, old).await?;
-                }
                 let updated = QuickConfig {
                     provider: config.provider,
                     enabled: false,
@@ -682,11 +721,18 @@ pub async fn control(app: &App, args: Value) -> Result<Value> {
         }
         "cleanup" => {
             let config = app.quick.config();
-            app.quick.stop_active("off", None);
-            if let Some(config) = config
-                && let Some(old) = config.host.as_deref()
+            let live = app.quick.stop_active("off", None);
+            let mut hosts = Vec::new();
+            if let Some(host) = config.as_ref().and_then(|item| item.host.clone()) {
+                hosts.push(host);
+            }
+            if let Some(host) = live
+                && !hosts.contains(&host)
             {
-                remove_host(app, old).await?;
+                hosts.push(host);
+            }
+            for host in hosts {
+                remove_host(app, &host).await?;
             }
             config::remove_private_file(&app.home, FILE)?;
             app.quick.clear_config();
@@ -709,7 +755,8 @@ pub async fn start(app: &App) {
         return;
     }
     if app.db.lock().await.locked().unwrap_or(false) {
-        app.quick
+        let _ = app
+            .quick
             .stop_active("stopped", Some("Emergency lock active".into()));
         return;
     }
@@ -722,12 +769,22 @@ pub async fn start(app: &App) {
 
 pub async fn emergency_stop(app: &App) {
     let config = app.quick.config();
-    app.quick
+    let live = app
+        .quick
         .stop_active("stopped", Some("Emergency lock active".into()));
+    let mut hosts = Vec::new();
+    if let Some(host) = config.as_ref().and_then(|item| item.host.clone()) {
+        hosts.push(host);
+    }
+    if let Some(host) = live
+        && !hosts.contains(&host)
+    {
+        hosts.push(host);
+    }
+    for host in hosts {
+        let _ = remove_host(app, &host).await;
+    }
     if let Some(config) = config {
-        if let Some(old) = config.host.as_deref() {
-            let _ = remove_host(app, old).await;
-        }
         let updated = QuickConfig {
             provider: config.provider,
             enabled: false,
@@ -758,6 +815,8 @@ mod tests {
             "https://blue-cat.trycloudflare.com/extra",
             "https://user@blue-cat.trycloudflare.com",
             "https://blue-cat.trycloudflare.com?x=1",
+            "https://blue-cat.trycloudflare.com#frag",
+            "https://blue-cat.trycloudflare.com:443",
             "https://blue-cat.trycloudflare.com.evil.example",
             "no url here",
         ] {

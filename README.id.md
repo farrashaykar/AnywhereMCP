@@ -187,7 +187,7 @@ Buka **Approvals** lalu tab **Channels** di konsol desktop, atau pakai CLI, untu
 
 | Tugas | Mulai di sini |
 | --- | --- |
-| Hubungkan aplikasi AI web hosted | Buka **Koneksi** dan pakai panel tiga langkah **Hubungkan AI web**, atau ikuti [Hubungkan aplikasi AI web](docs/connect-ai-web.id.md). |
+| Hubungkan aplikasi AI web hosted | Buka **Koneksi** lalu klik **Aktifkan akses AI web** untuk Quick Tunnel otomatis satu klik, atau ikuti [Hubungkan aplikasi AI web](docs/connect-ai-web.id.md). |
 | Tinjau perubahan | Pilih **Compare versions** pada permintaan tulis. Aktifkan pemulihan file di **Activity** sebelum perubahan jika Anda butuh rollback. |
 | Serahkan pekerjaan ke agen lain | Simpan handoff di **Memory**. Biarkan klien berikutnya memanggil `handoff_read`. |
 | Cari catatan berdasarkan makna | [Pilih model embedding](docs/models.md) lalu pakai pencarian semantik atau hibrida. |

@@ -18,9 +18,9 @@ The real pairing flow is:
 
 1. The relay operator runs `anywheremcp tunnel serve` on the VPS. It prints a
    fresh one-time 64-hex pairing code (and its invite) once.
-2. The gateway operator pastes the invite in **Connections -> Connect AI web**,
-   enters the server URL, public hostname and code under the advanced
-   **Built-in reverse tunnel** panel, or runs `anywheremcp tunnel connect`.
+2. The gateway operator pastes the invite in **Connections -> Connect AI web ->
+   Advanced options**, enters the server URL, public hostname and code under the
+   advanced **Built-in reverse tunnel** panel, or runs `anywheremcp tunnel connect`.
 
 The desktop app has no camera scanner, no URL-scheme deep-link handler, and no
 web console is served (the owner API stays on loopback). A QR shown on the VPS
