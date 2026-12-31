@@ -77,10 +77,10 @@ process. Avoid concurrent writers and review the expected file revision.
 
 ## Desktop app review (required before v2.0.0-beta.1)
 
-The Tauri v2 desktop app replaces the browser console in v2.0.0. This checklist
-is the D10 review scope. It is a draft for the implementation in issue #1, not
-a statement that the app already exists or passed review. Sign-off is recorded
-here before the beta.
+The Tauri v2 desktop app replaces the browser console in v2.0.0 and now exists
+in `desktop/`. This checklist is the D10 review scope. The implementation and
+automated checks below are in place, but this is not a sign-off: the review is
+still open. Sign-off is recorded here before the beta.
 
 - **Loopback boundary.** The owner API binds to `127.0.0.1` only, rejects
   non-local `Host` and `Origin`, and is never registered as a tunnel target.

@@ -4,7 +4,7 @@ This file is a step-by-step setup guide for coding agents such as Cline. Follow 
 
 ## What you are installing
 
-AnywhereMCP is a self-hosted MCP gateway written in Rust. It runs on the machine that holds the checkout (desktop, dev server or VPS) and exposes MCP over Streamable HTTP at `http://127.0.0.1:8931/mcp`, plus a local stdio bridge. The owner controls it from a local console at `http://127.0.0.1:8932/` or the CLI.
+AnywhereMCP is a self-hosted MCP gateway written in Rust. It runs on the machine that holds the checkout (desktop, dev server or VPS) and exposes MCP over Streamable HTTP at `http://127.0.0.1:8931/mcp`, plus a local stdio bridge. The owner controls it from the Svelte console inside the Tauri desktop app under `desktop/` (source preview on main) or the CLI. The released `v1.0.2` gateway still serves its browser console at `http://127.0.0.1:8932/`; the v2 gateway on main serves only `/mcp` and the loopback owner API.
 
 Both listeners bind to loopback by default. Remote clients need an HTTPS tunnel or reverse proxy that the user operates. The project runs no public relay.
 
@@ -12,8 +12,8 @@ Both listeners bind to loopback by default. Remote clients need an HTTPS tunnel 
 
 - Node.js 18 or newer on Windows x86-64, macOS Apple Silicon or Intel, or Linux x86-64 or ARM64 for the npm wrapper, or
 - Linux x86-64 with glibc 2.39 or newer for the one-line installer or release bundle, or
-- Windows x86-64, macOS Apple Silicon or Intel, or Linux ARM64 using the release binary from GitHub Releases `v1.0.1` or newer, or
-- Any platform with current stable Rust, a C compiler for bundled SQLite, and Node.js 24 with npm to build from source.
+- Windows x86-64, macOS Apple Silicon or Intel, or Linux ARM64 using the release binary from GitHub Releases `v1.0.2` or newer, or
+- Any platform with current stable Rust and a C compiler for bundled SQLite to build the gateway from source (Node.js 24 with npm is only needed to build the desktop console in `web/`).
 - The user must be able to run `anywheremcp admin-key` or open the local console. Never ask the user to paste the owner key into chat or into an MCP client configuration.
 
 ## 1. Install the binary
@@ -32,17 +32,15 @@ curl -fsSL https://raw.githubusercontent.com/farrashaykar/AnywhereMCP/main/packa
 
 The script downloads the release bundle, verifies its SHA-256 against the release manifest and installs `anywheremcp` into `~/.local/bin`. Make sure `~/.local/bin` is on `PATH`.
 
-Windows x86-64, macOS Apple Silicon or Intel, and Linux ARM64 without Node.js: download the matching `AnywhereMCP-1.0.1-<platform>` file from GitHub Releases (`v1.0.1` or newer) and verify its SHA-256 against `AnywhereMCP-1.0.1-SHA256SUMS.txt`.
+Windows x86-64, macOS Apple Silicon or Intel, and Linux ARM64 without Node.js: download the matching `AnywhereMCP-1.0.2-<platform>` file from GitHub Releases (`v1.0.2` or newer) and verify its SHA-256 against `AnywhereMCP-1.0.2-SHA256SUMS.txt`.
 
-Other platforms, build from source:
+Other platforms, build the gateway from source:
 
 ```sh
-npm ci --prefix web
-npm run build --prefix web
 cargo build --locked --release
 ```
 
-The binary is `target/release/anywheremcp` (`anywheremcp.exe` on Windows). Cargo embeds the dashboard assets, so the running gateway needs no Node.js process.
+The binary is `target/release/anywheremcp` (`anywheremcp.exe` on Windows). The v2 gateway serves no web assets and needs no Node.js process. To build the desktop console too, run `npm ci --prefix web`, `npm run build --prefix web`, then `cargo build --manifest-path desktop/src-tauri/Cargo.toml --release --locked`.
 
 Confirm the install:
 
@@ -66,7 +64,7 @@ Start the gateway so it keeps running in the background (a separate terminal or 
 anywheremcp start
 ```
 
-`start` prints the console URL `http://127.0.0.1:8932/` and opens it when a terminal is attached. State lives in `~/.anywheremcp` unless `AMCP_HOME` is set. On a headless machine use `anywheremcp start --no-dashboard` and administer it through the CLI.
+On `v1.0.2`, `start` prints the console URL `http://127.0.0.1:8932/` and opens it when a terminal is attached. On the v2 gateway from main, `start` prints the owner API URL `http://127.0.0.1:8932/api` and opens no browser; the desktop app is the console. State lives in `~/.anywheremcp` unless `AMCP_HOME` is set. `--no-dashboard` stays accepted as a no-op alias for existing scripts; headless machines are administered through the CLI or the loopback owner API.
 
 ## 3. Issue an agent token with the smallest scope
 
@@ -78,7 +76,7 @@ anywheremcp issue reviewer --read-only --minutes 15 --tool list_files --tool rea
 
 The command prints a JSON object with `token`, `id` and `expires`. Copy only the `token` value into the client configuration in the next step. Do not echo it into logs, chat or commits.
 
-Alternative: the owner signs in to the console with the owner key from `anywheremcp admin-key`, opens Connections, adds an agent with read-only access and copies the token while it is visible.
+Alternative: in the `v1.0.2` browser console the owner signs in with the owner key from `anywheremcp admin-key`; the desktop preview opens already signed in. The owner opens Connections, adds an agent with read-only access and copies the token while it is visible.
 
 The owner key is only for the local console and CLI. Never put it in MCP client settings.
 
@@ -153,7 +151,7 @@ anywheremcp approvals
 
 ## Remote access (optional)
 
-Remote web assistants need an HTTPS endpoint the user controls in front of the loopback listener on port 8931. Use the user's own tunnel or reverse proxy, register the public hostname with `anywheremcp tunnel https://dev.example.org/mcp`, and keep the owner console on loopback. See [docs/access.md](docs/access.md) and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+Remote web assistants need an HTTPS endpoint the user controls in front of the loopback listener on port 8931. Use the user's own tunnel or reverse proxy, or the built-in reverse tunnel (`anywheremcp tunnel serve` on a VPS and `anywheremcp tunnel connect` from the gateway), register the public hostname with `anywheremcp tunnel https://dev.example.org/mcp`, and keep the owner console on loopback. See [docs/access.md](docs/access.md), [docs/tunnel.md](docs/tunnel.md) and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Safety rules for the installing agent
 

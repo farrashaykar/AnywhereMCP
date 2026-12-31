@@ -1,6 +1,6 @@
 # Usability audit for non-developers
 
-Date: 2026-12-30. Scope: desktop console copy and flows, the published
+Date: 2026-12-30; updated 2026-12-31. Scope: desktop console copy and flows, the published
 `v1.0.2` browser console paths, README in English and Indonesian, docs landing
 page and help docs. The question behind the audit: can someone who does not
 read code install the gateway, connect an AI client, approve a request and get
@@ -68,7 +68,7 @@ gateway hides or disables the action that would start a connection.
 
 ## Recommended next steps
 
-Ordered by user impact for a non-developer. None of these are claimed as done.
+Ordered by user impact for a non-developer. Items 1 and 2 remain open:
 
 1. **Publish signed desktop installers.** Until a non-developer can download
    and open the desktop app without Cargo or Node.js, the primary flow still
@@ -79,10 +79,11 @@ Ordered by user impact for a non-developer. None of these are claimed as done.
    [Usability test kit](usability-test-kit.md). The session itself still needs
    five real participants; record observations without claiming generalization
    from a small sample.
-3. **Job save and device-aware model guide are done.** Workflows now saves a
-   validated fixed-command job to `jobs.toml` and explains the restart step, and
-   Models labels the tier that matches the host's detected RAM and GPU. The
-   remaining open items are the signed release gate and the moderated test.
+
+Landed after this audit: Workflows now saves a validated fixed-command job to
+`jobs.toml` and explains the restart step, and Models labels the tier that
+matches the host's detected RAM and GPU. The remaining open items are the
+signed release gate and the moderated test.
 
 ## Verification
 

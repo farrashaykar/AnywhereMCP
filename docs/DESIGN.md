@@ -50,6 +50,10 @@ their data-driven structure on the same tokens until their final layout polish.
 D2 has removed the browser console, PWA and Python tray; the desktop app loads
 `web/dist` and the gateway serves only its APIs.
 
+Note: the sections below this point record the earlier Night Watch design pass
+and are kept as the previous design record. Where they differ from the Daylight
+update above, the Daylight summary and `web/src/style.css` are current.
+
 ## What came from where
 
 - The private `konten` notes were read as a preference check only. No private
@@ -322,7 +326,8 @@ Approved on 2026-12-28:
 7. Figma holds the editable file: Direction v2 (approved card), Foundations
    (`00 Foundations · Night Watch`) and Screens (14 frames).
 
-Remaining before D8 closes: owner walkthrough of the final 14-frame Screens
-page and any wording or layout fixes in Figma. D1 foundation already exists in
-`desktop/src-tauri`; porting the approved frames into the desktop frontend
-starts after that walkthrough and uses `docs/OWNER-API.md`.
+Status update (2026-12-31): the owner selected Daylight and the Svelte console
+in `web/` implements it using `docs/OWNER-API.md`; `desktop/src-tauri` already
+exists. Remaining before D8 closes: the owner walkthrough of the final 14-frame
+Screens page (refreshed for Daylight where needed) and any wording or layout
+fixes in Figma. D10 security sign-off remains open.

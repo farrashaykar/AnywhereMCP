@@ -6,7 +6,7 @@ Cetak halaman ini atau simpan di dekat komputer. Satu halaman, empat nilai, enam
 
 | Nilai | Di mana mencarinya | Contoh |
 | --- | --- | --- |
-| Alamat konsol | Aplikasi desktop terbuka sendiri, atau buka alamat lokal ini di browser pada `v1.0.2` | `http://127.0.0.1:8932/` |
+| Alamat konsol | Aplikasi desktop membuka konsolnya sendiri; pada `v1.0.2` buka alamat lokal ini di browser | `http://127.0.0.1:8932/` |
 | Kunci pemilik | Jalankan `anywheremcp admin-key` di host, atau buka `admin.key` di `~/.anywheremcp` | 64 karakter hex |
 | Alamat MCP | **Koneksi** setelah gateway berjalan | `http://127.0.0.1:8931/mcp` |
 | Token koneksi | Ditampilkan sekali saat Anda memilih **Buat token** | 64 karakter hex |

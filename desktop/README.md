@@ -4,11 +4,12 @@ Tauri v2 shell in `desktop/src-tauri` wraps the Svelte console built in
 `web/dist`. It is a separate Cargo workspace so root builds and the 5-OS Checks
 matrix stay unchanged.
 
-Current status: the Night Watch console is ported, the browser console, PWA and
-Python tray are removed from main (D2), and the desktop security checks are in
-place. The desktop workflow builds unsigned binaries and runs a headless check
-plus Rust unit tests, not a signed installer. Release `v1.0.2` still includes the
-older browser console on the 1.0.x line.
+Current status: the Daylight console is ported (Night Watch was the previous
+theme), the browser console, PWA and Python tray are removed from main (D2),
+and the desktop security checks are in place. The desktop workflow builds
+unsigned binaries and runs a headless check plus Rust unit tests, not a signed
+installer. Release `v1.0.2` still includes the older browser console on the
+1.0.x line.
 
 ## Behaviour
 

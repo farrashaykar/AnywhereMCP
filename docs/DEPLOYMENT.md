@@ -10,7 +10,7 @@ Source-build compatibility vs binary packaging are kept separate
 
 | Path | Platform | Status | Where |
 | --- | --- | --- | --- |
-| One-line Linux installer (SHA256 verified, rollback) | Linux x86-64, glibc ≥ 2.39 | current, recommended Linux install; verified against v1.0.0 | `packaging/install-web.sh`, `README.md` |
+| One-line Linux installer (SHA256 verified, rollback) | Linux x86-64, glibc ≥ 2.39 | current, recommended Linux install; covered by the Checks install smoke job | `packaging/install-web.sh`, `README.md` |
 | Offline bundle + `install.sh` (install/rollback, SHA256) | Linux x86-64, glibc ≥ 2.39 | current; offline install and rollback | `packaging/install.sh`, `docs/linux.md` |
 | systemd user service (NoNewPrivileges, UMask 0077, control-group kill) | Linux | current, always-on option | `packaging/anywheremcp.service` |
 | supervisor program (stopasgroup/killasgroup) | Linux/POSIX | current alternative to systemd | `packaging/supervisor.conf` |

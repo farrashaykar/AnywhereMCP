@@ -79,7 +79,10 @@ For a self-hosted reverse tunnel using your own VPS, see
 never forwards the owner API; the manual and third-party routes below remain
 supported.
 
-![Two registered routes to the same workspace](tunnels.png)
+![Earlier v1.0.0 console capture showing two registered routes to the same workspace](tunnels.png)
+
+*Earlier v1.0.0 console capture; the current console manages the same tunnel
+hostnames under **Connections**.*
 
 1. Use a dedicated hostname. Point your proxy at the loopback MCP listener
    on the host. Route POST requests to `/mcp` and preserve the original Host,

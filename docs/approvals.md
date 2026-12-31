@@ -12,7 +12,10 @@ saving, enable the channel switch, then use **Send test notification** to check
 delivery. The CLI `secret set` and environment variable paths below remain
 available for headless hosts.
 
-![The approval queue in a test workspace with a pending write diff and a registered job request](approvals.png)
+![Earlier Night Watch capture of the approval queue in a test workspace with a pending write diff and a registered job request](approvals.png)
+
+*Earlier Night Watch console capture; the current Daylight console keeps the
+same approval queue.*
 
 ## Who can decide
 

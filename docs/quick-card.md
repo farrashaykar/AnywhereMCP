@@ -6,7 +6,7 @@ Print this page or keep it next to the computer. One page, four values, six step
 
 | Value | Where to find it | Example |
 | --- | --- | --- |
-| Console address | The desktop app opens itself, or open this local address in a browser on `v1.0.2` | `http://127.0.0.1:8932/` |
+| Console address | The desktop app opens its console; on `v1.0.2` open this local address in a browser | `http://127.0.0.1:8932/` |
 | Owner key | Run `anywheremcp admin-key` on the host, or open `admin.key` in `~/.anywheremcp` | 64 hex characters |
 | MCP address | **Connections** after the gateway starts | `http://127.0.0.1:8931/mcp` |
 | Connection token | Shown once when you choose **Create token** | 64 hex characters |

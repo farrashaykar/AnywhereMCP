@@ -158,8 +158,11 @@ For a local stdio client, run the same binary with the argument `stdio`, the sam
 The owner console is the Tauri desktop app under `desktop/`. It covers Connections, Approvals, Policies, Memory, Chat, Workflows, Models, Activity and Settings. **Pause access** blocks new calls and clears approvals. The **kill switch** revokes every token, cancels managed jobs, stops the virtual desktop and disables schedules, channels and native connectors. The lock persists across restart. Recovery steps are in [Access and approvals](docs/access.md#emergency-stop). Build and launch notes are in [desktop/README.md](desktop/README.md).
 
 <p align="center">
-  <img src="docs/approvals.png" alt="Approval queue in the desktop console with a pending write diff and a registered job request" width="100%">
+  <img src="docs/approvals.png" alt="Earlier Night Watch capture of the approval queue with a pending write diff and a registered job request" width="100%">
 </p>
+
+*Earlier Night Watch console capture; the current Daylight theme keeps the same
+approval queue. See the Overview capture above.*
 
 ### CLI
 

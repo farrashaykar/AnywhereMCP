@@ -149,7 +149,10 @@ Untuk klien stdio lokal, jalankan binary yang sama dengan argumen `stdio`, `AMCP
 
 Konsol pemilik adalah aplikasi desktop Tauri di `desktop/`. Konsol ini mencakup Connections, Approvals, Policies, Memory, Chat, Workflows, Models, Activity, dan Settings. **Pause access** memblokir panggilan baru dan menghapus persetujuan. **kill switch** mencabut semua token, membatalkan job terkelola, menghentikan desktop virtual, dan menonaktifkan jadwal, kanal, serta konektor native. Kuncinya bertahan setelah restart. Langkah pemulihan ada di [Akses dan persetujuan](docs/access.md#emergency-stop). Catatan build dan menjalankan aplikasi desktop ada di [desktop/README.md](desktop/README.md).
 
-<p align="center"><img src="docs/approvals.png" alt="Antrean persetujuan di konsol desktop dengan diff tulis yang menunggu dan permintaan job terdaftar" width="100%"></p>
+<p align="center"><img src="docs/approvals.png" alt="Tangkapan konsol Night Watch sebelumnya yang menunjukkan antrean persetujuan dengan diff tulis yang menunggu dan permintaan job terdaftar" width="100%"></p>
+
+*Tangkapan konsol Night Watch sebelumnya; tema Daylight saat ini memakai antrean
+persetujuan yang sama. Lihat tangkapan Overview di atas.*
 
 ### CLI
 

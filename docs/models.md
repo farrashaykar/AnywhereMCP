@@ -3,7 +3,9 @@
 The gateway stores notes and handoffs in the workspace's private SQLite
 database. You can search it by phrase without running a model. A second
 client can see what the first client saved if both have the relevant tool
-permissions. Model conversations themselves stay in the current browser tab.
+permissions. Model conversations themselves stay in the open console window
+(the desktop app, or the browser tab in the `v1.0.2` console); they are not
+added to shared memory.
 
 ## Start locally
 
@@ -77,6 +79,11 @@ Ollama separately, pull the chosen model, then in **Models** select the
 provider, choose or type the model ID, run **Test model**, **Save settings**
 and **Rebuild** the memory index.
 
+The **Models** page also reads the host's local hardware snapshot (`hardware`
+in the owner state: total RAM in MB and CPU threads) plus a local GPU check,
+then shows the detected specs, a suggested tier and highlights the matching
+row in the guide below. The summary stays on the host.
+
 Changing the embedding model clears stored vectors and keeps the notes, so
 plan a rebuild. Vector storage is small: roughly 1.5 KB per note at 384
 dimensions and 4 KB per note at 1024 dimensions, on top of the text and
@@ -86,7 +93,10 @@ vectors at either size.
 <details>
 <summary>Model settings on a phone-sized screen</summary>
 
-<img src="models-mobile.png" alt="Embedding and chat provider controls in the dark theme" width="330">
+<img src="models-mobile.png" alt="Earlier v1.0.0 console capture showing embedding and chat provider controls in the dark theme" width="330">
+
+Earlier console capture from v1.0.0; the current Daylight console keeps the
+same provider, test and memory-index controls.
 
 </details>
 
