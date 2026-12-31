@@ -8,7 +8,7 @@ import subprocess
 import time
 import unittest
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlencode, urlparse
 
 import httpx
 import integration
@@ -229,16 +229,25 @@ class ReverseTunnel(unittest.TestCase):
         self.assertEqual(query["code"], [self.code])
         self.assertEqual(query["host"], ["tunnel.example.org"])
         self.assertEqual(
-            query["server"], [f"wss://127.0.0.1:{self.port}/tunnel"]
+            query["server"], [f"wss://tunnel.example.org:{self.port}/tunnel"]
+        )
+        # The test relay binds loopback while advertising the public hostname;
+        # rewrite only the server address so the TLS client can reach it.
+        local_invite = "anywheremcp://tunnel?" + urlencode(
+            {
+                "server": f"wss://127.0.0.1:{self.port}/tunnel",
+                "host": "tunnel.example.org",
+                "code": self.code,
+            }
         )
 
         with self.assertRaises(subprocess.CalledProcessError):
             self.connect_invite(
-                h, self.invite.replace("code=" + self.code, "code=0")
+                h, local_invite.replace("code=" + self.code, "code=0")
             )
         self.assertFalse((h.home / "tunnel.toml").exists())
 
-        result = json.loads(self.connect_invite(h, self.invite))
+        result = json.loads(self.connect_invite(h, local_invite))
         self.assertEqual(result["state"], "connected")
         self.wait_state(h, "connected")
         self.assertNotIn("client_secret", json.dumps(h.owner()))
