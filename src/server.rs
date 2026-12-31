@@ -280,6 +280,7 @@ async fn operation(app: &App, op: &str, args: Value) -> Result<Value> {
         "tunnel" => app.db.lock().await.tunnel(&app.config, args),
         "tunnel_connect" => crate::tunnel::connect(app, args).await,
         "tunnel_disconnect" => crate::tunnel::disconnect(app, args).await,
+        "endpoint_check" => crate::tunnel::endpoint_check(app, args).await,
         "limits" => {
             let db = app.db.lock().await;
             if args

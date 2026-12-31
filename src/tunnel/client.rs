@@ -162,14 +162,33 @@ fn spawn_task(app: App, config: TunnelConfig, initial: Option<(TunnelStream, Val
     });
 }
 
-pub async fn connect(app: &App, args: Value) -> Result<Value> {
+fn normalize_connect_args(args: Value) -> Result<Value> {
     let object = args.as_object().context("Expected tunnel settings")?;
     for key in object.keys() {
         ensure!(
-            matches!(key.as_str(), "server" | "host" | "code"),
+            matches!(key.as_str(), "server" | "host" | "code" | "invite"),
             "Unknown tunnel setting"
         );
     }
+    if let Some(invite) = object.get("invite") {
+        ensure!(
+            object.len() == 1,
+            "Use either the pairing invite or the server, host and code fields"
+        );
+        let invite = invite.as_str().context("Pairing invite must be text")?;
+        let parsed = super::parse_pairing_invite(invite)?;
+        return Ok(json!({
+            "server": parsed.server,
+            "host": parsed.host,
+            "code": parsed.code,
+        }));
+    }
+    Ok(args)
+}
+
+pub async fn connect(app: &App, args: Value) -> Result<Value> {
+    let args = normalize_connect_args(args)?;
+    let object = args.as_object().context("Expected tunnel settings")?;
     let requested_code = optional_string(&args, "code")?;
     let requested_server = optional_string(&args, "server")?;
     let requested_host = optional_string(&args, "host")?
@@ -644,4 +663,32 @@ async fn forward_local(
         headers,
         body,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn connect_args_accept_invite_and_reject_conflicts() {
+        let code = "a".repeat(64);
+        let invite = crate::tunnel::pairing_invite(
+            "wss://relay.example.org/tunnel",
+            "mcp.example.org",
+            &code,
+        )
+        .unwrap();
+        let normalized = normalize_connect_args(json!({"invite": &invite})).unwrap();
+        assert_eq!(normalized["server"], "wss://relay.example.org/tunnel");
+        assert_eq!(normalized["host"], "mcp.example.org");
+        assert_eq!(normalized["code"].as_str(), Some(code.as_str()));
+        assert!(
+            normalize_connect_args(json!({"invite": &invite, "code": &code})).is_err(),
+            "mixed invite and fields must fail"
+        );
+        assert!(
+            normalize_connect_args(json!({"invite": &invite, "extra": true})).is_err(),
+            "unknown setting must fail"
+        );
+    }
 }

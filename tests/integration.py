@@ -188,6 +188,30 @@ class Gateway(unittest.TestCase):
         self.assertEqual(self.owner()["workspace"], "sample-app")
         self.assertEqual(self.client.get(self.base + "/").status_code, 404)
 
+    def test_endpoint_check_requires_registered_https_url(self):
+        token = self.issue()["token"]
+        self.owner("tunnel", url="https://web.example.org/mcp")
+        valid = {"url": "https://web.example.org/mcp", "token": token}
+        for bad in (
+            {**valid, "url": "http://web.example.org/mcp"},
+            {**valid, "url": "https://web.example.org/other"},
+            {**valid, "url": "https://web.example.org/mcp?x=1"},
+            {**valid, "url": "https://unregistered.example.org/mcp"},
+            {"url": "https://web.example.org/mcp"},
+            {**valid, "oauth": "yes"},
+            {**valid, "extra": True},
+        ):
+            with self.assertRaises(httpx.HTTPStatusError):
+                self.owner("endpoint_check", **bad)
+        with self.assertRaises(httpx.HTTPStatusError) as caught:
+            self.owner("endpoint_check", url=valid["url"], token=token, extra=True)
+        self.assertIn("Unknown endpoint check setting", caught.exception.response.text)
+        with self.assertRaises(httpx.HTTPStatusError) as caught:
+            self.owner(
+                "endpoint_check", url="https://unregistered.example.org/mcp", token=token
+            )
+        self.assertIn("Register the public hostname", caught.exception.response.text)
+
     def test_owner_api_identity_challenge(self):
         import hashlib
         import hmac

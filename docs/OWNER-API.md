@@ -33,7 +33,7 @@ The migrated Svelte frontend keeps its existing argument shapes (`web/src`).
 | Read-only | `logs`, `approvals` | Readable under emergency lock |
 | Access | `issue`, `connection_test`, `revoke`, `policy`, `forget`, `approve`, `reject`, `note` | `issue {name, minutes?, no_lease?, readonly?, scope?}` returns `{token, id, expires}`; `connection_test {token}` validates a token, pause state, scope and policy without creating an approval and returns `{ok, id, name, message}` plus `{tool, rule}` when a read tool is allowed; `policy` takes a complete Policy JSON (`paused` field implements pause/resume) and expires pending/approved requests; `note` creates a note or handoff |
 | Limits | `limits`, `release_slot` | `limits` with all-null fields returns status |
-| Tunnels | `tunnel`, `tunnel_connect`, `tunnel_disconnect` | `tunnel` registers an existing hostname or `off`; `tunnel_connect {server?, host?, code?}` pairs or reconnects the built-in reverse tunnel; `tunnel_disconnect {forget?}` stops it. Added for v2.1.0 T1, additive to the v2.0.0 surface |
+| Tunnels | `tunnel`, `tunnel_connect`, `tunnel_disconnect`, `endpoint_check` | `tunnel` registers an existing hostname or `off`; `tunnel_connect {server?, host?, code?}` pairs or reconnects the built-in reverse tunnel and also accepts `{invite}` with the strict `anywheremcp://tunnel` payload; `tunnel_disconnect {forget?}` stops it; `endpoint_check {url, token, oauth?}` checks a registered public `https://host/mcp` route from this host: unauthenticated POST must return 401, `/api/state` must return 404, the token must call `tools/list` when `oauth` is false, and with `oauth:true` both discovery paths must return success (the local token check is skipped because OAuth hosts reject local 64-hex credentials by design). Returns `{ok, host, checks}` and audits the outcome without storing the token. Added for v2.1.0 T1, additive to the v2.0.0 surface |
 | Channels | `channels`, `channel_config`, `channel_test` | `channels` with `{}` returns status; otherwise toggle/configure. `channel_config {channel, values}` stores known channel variables in the private `service.env`; `{channel, clear:true}` removes them and disables the channel. Restart the gateway to apply saved values. `channel_test {channel}` sends a harmless test notification through an enabled, configured channel |
 | Workflows | `workflows`, `workflow_save`, `workflow_run`, `workflow_delete`, `workflow_stop` | |
 | Jobs | `job_save` | `job_save {id, program, args, tool, seconds, workflow_only}` validates a fixed-command (`run_task`) or browser (`browser_snapshot`) job, including an absolute existing program path outside the workspace, and appends it to private `jobs.toml` without overwriting existing entries; returns `{saved, restart_required, id}`. Restart the gateway to load the job. Additive to the v2.0.0 surface |
@@ -45,6 +45,6 @@ The migrated Svelte frontend keeps its existing argument shapes (`web/src`).
 
 Source of truth: `src/server.rs` (`admin`, `operation`), `src/store.rs`
 (`admin`), plus `src/ai`, `src/workflows`, `src/history`, `src/access`,
-`src/harness` and `src/hardware`.
+`src/harness`, `src/hardware` and `src/tunnel`.
 Argument schemas live with those handlers and the existing `web/src` calls;
 this document freezes the surface, not a re-specification of every field.

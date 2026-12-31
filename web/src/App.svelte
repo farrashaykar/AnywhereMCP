@@ -31,6 +31,7 @@
   import Concurrency from './Concurrency.svelte'
   import Tunnel from './Tunnel.svelte'
   import BuiltinTunnel from './BuiltinTunnel.svelte'
+  import ConnectWeb from './ConnectWeb.svelte'
   import Models from './Models.svelte'
   import Chat from './Chat.svelte'
   import Memory from './Memory.svelte'
@@ -931,6 +932,7 @@
           </div>
         {/if}
         {#if page === 'Connections'}
+          <ConnectWeb owner={key} snapshot={snapshot} {refresh} />
           <div class="section-head">
             <h2>{t($locale, 'conn.gatewayEndpoint')}</h2>
           </div>

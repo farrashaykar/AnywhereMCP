@@ -325,6 +325,10 @@ const en = {
   'help.step3':
     'Anything set to Ask waits under Approvals. Approve once or reject. A request expires if you do nothing, and the first decision wins.',
   'help.openApprovals': 'Open Approvals',
+  'help.webTitle': 'Connect a hosted AI web app',
+  'help.webBody':
+    'Open Connections and use the three-step Connect AI web panel. It creates a short-lived read-only token, helps you publish one HTTPS public door to this computer, and tests that the endpoint is safe before you paste it into the AI web app.',
+  'help.openConnections': 'Open Connections',
   'help.wordsTitle': 'Words you may see',
   'help.questionsTitle': 'Common questions',
   'help.q1Title': 'Where is my token?',
@@ -812,6 +816,74 @@ const en = {
   'jh.invalidSeconds': 'Timeout must be 1 to 120 seconds.',
   'jh.note':
     'Saving adds one new job to jobs.toml after the checks and never overwrites existing jobs. Restart the gateway to apply it. In the desktop app, Quit from the tray and reopen AnywhereMCP. New jobs stay denied until you change the matching rule under Policies.',
+  'cw.kicker': 'Connect AI web',
+  'cw.title': 'Connect an AI web app in three steps',
+  'cw.intro':
+    'Make this computer reachable from a hosted AI assistant over HTTPS. You get a short-lived read-only token, one public door, and a test that checks the endpoint. The owner console stays local.',
+  'cw.step1Title': 'Create safe access',
+  'cw.step1Help':
+    'Creates a read-only connection named AI web for 60 minutes. It can list files and read text files only. Write, jobs, desktop and owner controls stay blocked.',
+  'cw.createToken': 'Create safe access',
+  'cw.tokenReady': 'Safe access created. Copy the token now; it is shown only in this session.',
+  'cw.copyHeader': 'Copy header',
+  'cw.headerCopied': 'Authorization header copied.',
+  'cw.tokenNote':
+    'Keep this token private. It expires in 60 minutes. Use Disconnect access to revoke it sooner.',
+  'cw.step2Title': 'Choose the public door',
+  'cw.modeLabel': 'Public door type',
+  'cw.modeVps': 'My own relay (VPS or public PC)',
+  'cw.modeQuick': 'Cloudflare Quick Tunnel (temporary)',
+  'cw.modeUrl': 'Existing HTTPS URL',
+  'cw.vpsHelp':
+    'Run this on a VPS or a computer with a public IP. The relay gets HTTPS, and this computer connects to it from inside your network. The owner console is never published.',
+  'cw.publicHost': 'Public relay hostname',
+  'cw.email': 'Email for the TLS certificate',
+  'cw.commandHelp':
+    'Enter a public hostname and an email to build the one-command relay installer.',
+  'cw.copyCommand': 'Copy command',
+  'cw.commandCopied': 'Installer command copied.',
+  'cw.publicEndpoint': 'Public endpoint',
+  'cw.pending': 'Pending',
+  'cw.configured': 'Configured',
+  'cw.invite': 'Pairing invite',
+  'cw.inviteHelp':
+    'Paste the one-time anywheremcp://tunnel invite printed by the installer. It is sent only to the local gateway and is not saved.',
+  'cw.connect': 'Connect this computer',
+  'cw.reconnect': 'Reconnect this computer',
+  'cw.tunnelConnected': 'This computer is connected to the public relay.',
+  'cw.tunnelReconnected': 'Reconnecting the tunnel.',
+  'cw.quickHelp':
+    'For a quick trial without a VPS, run the Cloudflare command on this computer. It prints a temporary https://...trycloudflare.com URL. Paste that URL here with /mcp at the end.',
+  'cw.quickWarning':
+    'Temporary and third-party: the URL changes when the command restarts, Cloudflare carries the traffic, and the connection is meant for a short test.',
+  'cw.publicMcpUrl': 'Public HTTPS address',
+  'cw.saveUrl': 'Save public URL',
+  'cw.urlSaved': 'Public URL registered. You can test it now.',
+  'cw.urlHelp':
+    'Use a public HTTPS URL that forwards /mcp to this gateway. Forward the two OAuth metadata paths too if your AI web uses OAuth.',
+  'cw.invalidUrl': 'Enter a public HTTPS URL ending in /mcp.',
+  'cw.step3Title': 'Add it to your AI web app',
+  'cw.step3Help':
+    'In your hosted AI assistant, choose a custom MCP server or remote connector, use Streamable HTTP, then paste the URL and the Authorization header below.',
+  'cw.copyUrl': 'Copy URL',
+  'cw.urlCopied': 'MCP URL copied.',
+  'cw.noUrl':
+    'The public MCP URL appears here after the relay connects or you save a URL.',
+  'cw.oauth': 'This AI web app uses OAuth',
+  'cw.test': 'Test public endpoint',
+  'cw.testPassed': 'Public endpoint checks passed',
+  'cw.testFailed': 'Public endpoint checks need attention',
+  'cw.needToken': 'Create safe access first so the test can use its token.',
+  'cw.needUrl': 'Connect the relay or save a public URL before testing.',
+  'cw.checkReachable': 'Public endpoint requires a token',
+  'cw.checkToken': 'Token can call tools/list',
+  'cw.checkOwner': 'Owner API is not published',
+  'cw.checkOauth': 'OAuth metadata is reachable',
+  'cw.disconnect': 'Disconnect access',
+  'cw.disconnectConfirm':
+    'Disconnect the tunnel, remove the public URL and revoke the AI web token?',
+  'cw.disconnected': 'Public access stopped and the AI web token was revoked.',
+  'cw.copyFailed': 'Copy the value manually.',
 } as const
 
 export type MessageKey = keyof typeof en
@@ -1116,6 +1188,10 @@ const id: Record<MessageKey, string> = {
   'help.step3':
     'Apa pun yang disetel Ask menunggu di Persetujuan. Setujui sekali atau tolak. Permintaan kedaluwarsa jika dibiarkan, dan keputusan pertama menang.',
   'help.openApprovals': 'Buka Persetujuan',
+  'help.webTitle': 'Hubungkan aplikasi AI web',
+  'help.webBody':
+    'Buka Koneksi lalu pakai panel tiga langkah Hubungkan AI web. Panel ini membuat token read-only berumur pendek, membantu mempublikasikan satu pintu HTTPS ke komputer ini, dan menguji endpoint sebelum Anda menempelkannya ke aplikasi AI web.',
+  'help.openConnections': 'Buka Koneksi',
   'help.wordsTitle': 'Istilah yang mungkin Anda lihat',
   'help.questionsTitle': 'Pertanyaan umum',
   'help.q1Title': 'Di mana token saya?',
@@ -1602,6 +1678,72 @@ const id: Record<MessageKey, string> = {
   'jh.invalidSeconds': 'Batas waktu harus 1 sampai 120 detik.',
   'jh.note':
     'Menyimpan menambahkan satu job baru ke jobs.toml setelah pemeriksaan dan tidak menimpa job yang ada. Restart gateway untuk menerapkannya. Di aplikasi desktop, pilih Quit dari tray lalu buka lagi AnywhereMCP. Job baru tetap ditolak sampai aturan yang sesuai diubah di Kebijakan.',
+  'cw.kicker': 'Hubungkan AI web',
+  'cw.title': 'Hubungkan aplikasi AI web dalam tiga langkah',
+  'cw.intro':
+    'Buat komputer ini bisa diakses asisten AI hosted lewat HTTPS. Anda mendapat token read-only berumur pendek, satu pintu publik, dan tes endpoint. Konsol pemilik tetap lokal.',
+  'cw.step1Title': 'Buat akses aman',
+  'cw.step1Help':
+    'Membuat koneksi read-only bernama AI web selama 60 menit. Hanya bisa melihat daftar file dan membaca file teks. Tulis, job, desktop, dan kontrol pemilik tetap diblokir.',
+  'cw.createToken': 'Buat akses aman',
+  'cw.tokenReady': 'Akses aman dibuat. Salin token sekarang; token hanya tampil di sesi ini.',
+  'cw.copyHeader': 'Salin header',
+  'cw.headerCopied': 'Header Authorization disalin.',
+  'cw.tokenNote':
+    'Simpan token ini secara privat. Token kedaluwarsa dalam 60 menit. Pakai Putuskan akses untuk mencabutnya lebih cepat.',
+  'cw.step2Title': 'Pilih pintu publik',
+  'cw.modeLabel': 'Jenis pintu publik',
+  'cw.modeVps': 'Relay sendiri (VPS atau PC IP publik)',
+  'cw.modeQuick': 'Cloudflare Quick Tunnel (sementara)',
+  'cw.modeUrl': 'URL HTTPS yang sudah ada',
+  'cw.vpsHelp':
+    'Jalankan perintah ini di VPS atau komputer dengan IP publik. Relay mendapat HTTPS, lalu komputer ini terhubung keluar dari jaringan Anda. Konsol pemilik tidak pernah dipublikasikan.',
+  'cw.publicHost': 'Hostname relay publik',
+  'cw.email': 'Email untuk sertifikat TLS',
+  'cw.commandHelp':
+    'Isi hostname publik dan email untuk membuat perintah installer relay sekali jalan.',
+  'cw.copyCommand': 'Salin perintah',
+  'cw.commandCopied': 'Perintah installer disalin.',
+  'cw.publicEndpoint': 'Endpoint publik',
+  'cw.pending': 'Menunggu',
+  'cw.configured': 'Terpasang',
+  'cw.invite': 'Undangan pairing',
+  'cw.inviteHelp':
+    'Tempel undangan sekali pakai anywheremcp://tunnel yang dicetak installer. Undangan hanya dikirim ke gateway lokal dan tidak disimpan.',
+  'cw.connect': 'Hubungkan komputer ini',
+  'cw.reconnect': 'Sambung ulang komputer ini',
+  'cw.tunnelConnected': 'Komputer ini terhubung ke relay publik.',
+  'cw.tunnelReconnected': 'Menyambung ulang tunnel.',
+  'cw.quickHelp':
+    'Untuk uji cepat tanpa VPS, jalankan perintah Cloudflare di komputer ini. Perintah mencetak URL sementara https://...trycloudflare.com. Tempel URL itu di sini dengan /mcp di akhir.',
+  'cw.quickWarning':
+    'Sementara dan lewat pihak ketiga: URL berubah saat perintah dijalankan ulang, trafik lewat Cloudflare, dan koneksi ini untuk uji singkat.',
+  'cw.publicMcpUrl': 'Alamat HTTPS publik',
+  'cw.saveUrl': 'Simpan URL publik',
+  'cw.urlSaved': 'URL publik terdaftar. Anda bisa mengujinya sekarang.',
+  'cw.urlHelp':
+    'Pakai URL HTTPS publik yang meneruskan /mcp ke gateway ini. Teruskan juga dua path metadata OAuth jika AI web memakai OAuth.',
+  'cw.invalidUrl': 'Masukkan URL HTTPS publik yang berakhiran /mcp.',
+  'cw.step3Title': 'Tambahkan ke aplikasi AI web',
+  'cw.step3Help':
+    'Di asisten AI hosted, pilih custom MCP server atau remote connector, pakai Streamable HTTP, lalu tempel URL dan header Authorization di bawah.',
+  'cw.copyUrl': 'Salin URL',
+  'cw.urlCopied': 'URL MCP disalin.',
+  'cw.noUrl': 'URL MCP publik muncul di sini setelah relay terhubung atau Anda menyimpan URL.',
+  'cw.oauth': 'Aplikasi AI web ini memakai OAuth',
+  'cw.test': 'Tes endpoint publik',
+  'cw.testPassed': 'Pemeriksaan endpoint publik lulus',
+  'cw.testFailed': 'Pemeriksaan endpoint publik perlu diperbaiki',
+  'cw.needToken': 'Buat akses aman dulu agar tes bisa memakai tokennya.',
+  'cw.needUrl': 'Hubungkan relay atau simpan URL publik sebelum menguji.',
+  'cw.checkReachable': 'Endpoint publik meminta token',
+  'cw.checkToken': 'Token bisa memanggil tools/list',
+  'cw.checkOwner': 'Owner API tidak dipublikasikan',
+  'cw.checkOauth': 'Metadata OAuth bisa dijangkau',
+  'cw.disconnect': 'Putuskan akses',
+  'cw.disconnectConfirm': 'Putuskan tunnel, hapus URL publik, dan cabut token AI web?',
+  'cw.disconnected': 'Akses publik dihentikan dan token AI web dicabut.',
+  'cw.copyFailed': 'Salin nilai secara manual.',
 }
 
 export function t(

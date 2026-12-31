@@ -187,6 +187,7 @@ Buka **Approvals** lalu tab **Channels** di konsol desktop, atau pakai CLI, untu
 
 | Tugas | Mulai di sini |
 | --- | --- |
+| Hubungkan aplikasi AI web hosted | Buka **Koneksi** dan pakai panel tiga langkah **Hubungkan AI web**, atau ikuti [Hubungkan aplikasi AI web](docs/connect-ai-web.id.md). |
 | Tinjau perubahan | Pilih **Compare versions** pada permintaan tulis. Aktifkan pemulihan file di **Activity** sebelum perubahan jika Anda butuh rollback. |
 | Serahkan pekerjaan ke agen lain | Simpan handoff di **Memory**. Biarkan klien berikutnya memanggil `handoff_read`. |
 | Cari catatan berdasarkan makna | [Pilih model embedding](docs/models.md) lalu pakai pencarian semantik atau hibrida. |
@@ -256,7 +257,7 @@ Build ini melayani satu pemilik dan satu checkout tepercaya. Gateway menerima pe
 
 | Mulai | Pelajari lebih dalam | Bukti dan kepercayaan |
 | --- | --- | --- |
-| [Panduan mulai](docs/getting-started.id.md) ([EN](docs/getting-started.md))<br>[Kartu cepat](docs/quick-card.id.md) ([EN](docs/quick-card.md))<br>[Demo offline](docs/index.html) (buka dari salinan yang sudah diekstrak)<br>[Instalasi Linux](docs/linux.md)<br>[Hubungkan klien](docs/access.md)<br>[Tunnel bawaan](docs/tunnel.md)<br>[Kanal persetujuan](docs/approvals.md) | [Aplikasi desktop](desktop/README.md)<br>[Arsitektur](docs/ARCHITECTURE.md)<br>[Model dan memori](docs/models.md)<br>[Job dan alur kerja](docs/workflows.md)<br>[Konektor dan integrasi](docs/integrations.md)<br>[Desktop virtual](docs/desktop.md) | [Evaluasi](docs/EVALUATION.md)<br>[Reliability](docs/RELIABILITY.md)<br>[Metodologi performa](docs/PERFORMANCE.md)<br>[Keamanan](SECURITY.md)<br>[Audit](docs/AUDIT.md) dan [analisis pesaing](docs/COMPETITOR-ANALYSIS.md)<br>[Audit kegunaan](docs/USABILITY-AUDIT.md) |
+| [Panduan mulai](docs/getting-started.id.md) ([EN](docs/getting-started.md))<br>[Kartu cepat](docs/quick-card.id.md) ([EN](docs/quick-card.md))<br>[Demo offline](docs/index.html) (buka dari salinan yang sudah diekstrak)<br>[Instalasi Linux](docs/linux.md)<br>[Hubungkan klien](docs/access.md)<br>[Hubungkan aplikasi AI web](docs/connect-ai-web.id.md)<br>[Tunnel bawaan](docs/tunnel.md)<br>[Kanal persetujuan](docs/approvals.md) | [Aplikasi desktop](desktop/README.md)<br>[Arsitektur](docs/ARCHITECTURE.md)<br>[Model dan memori](docs/models.md)<br>[Job dan alur kerja](docs/workflows.md)<br>[Konektor dan integrasi](docs/integrations.md)<br>[Desktop virtual](docs/desktop.md) | [Evaluasi](docs/EVALUATION.md)<br>[Reliability](docs/RELIABILITY.md)<br>[Metodologi performa](docs/PERFORMANCE.md)<br>[Keamanan](SECURITY.md)<br>[Audit](docs/AUDIT.md) dan [analisis pesaing](docs/COMPETITOR-ANALYSIS.md)<br>[Audit kegunaan](docs/USABILITY-AUDIT.md) |
 | [Opsi deployment](docs/DEPLOYMENT.md) | [Roadmap](docs/ROADMAP.md) | [Kompatibilitas](docs/COMPATIBILITY.md)<br>[Changelog](CHANGELOG.md) |
 
 ## Kontribusi

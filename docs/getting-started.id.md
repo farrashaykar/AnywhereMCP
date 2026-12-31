@@ -158,6 +158,7 @@ Anda membagikan screenshot atau log, samarkan token dan kunci pemilik.
 
 Alamat lokal ini hanya bekerja di komputer yang sama. Untuk klien dari jaringan
 lain, Anda perlu tunnel HTTPS atau proxy yang Anda kendalikan; lihat
+[Hubungkan aplikasi AI web](connect-ai-web.id.md),
 [Hubungkan klien](access.md) dan [Reverse tunnel bawaan](tunnel.md).
 
 ## Langkah 6: Coba satu permintaan dan setujui

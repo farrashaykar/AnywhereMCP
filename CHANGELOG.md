@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- Add the guided **Connect AI web** panel at the top of Connections: it creates
+  a 60-minute read-only connection for `list_files` and `read_file`, offers a
+  one-command relay installer for a VPS or public computer, a clearly labelled
+  temporary Cloudflare Quick Tunnel path, and an existing HTTPS URL path. It
+  shows the public MCP URL and `Authorization` header with copy buttons, and
+  its **Test public endpoint** action calls the additive `endpoint_check`
+  owner operation to verify unauthenticated 401, the token's `tools/list`
+  call, the `/api/state` 404 boundary and optional OAuth discovery paths.
+  `tunnel_connect` now also accepts the strict `{invite}` payload for this
+  panel. Add `packaging/install-relay.sh` to install or download the binary,
+  request a Let's Encrypt certificate with Certbot, write a hardened systemd
+  unit, keep the one-time invite in runtime memory until printed, and remove
+  the service cleanly. Add `docs/connect-ai-web.md` and the Indonesian guide,
+  README and Help guide links. Add the public endpoint check, panel tests and
+  shell syntax checks to CI.
 - Harden console job saving and desktop credential handling: `job_save` stores
   the canonical program path outside the workspace and refuses to append when
   an existing `jobs.toml` entry is invalid; the desktop verifies a fresh

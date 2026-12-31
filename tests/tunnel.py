@@ -252,6 +252,22 @@ class ReverseTunnel(unittest.TestCase):
         self.wait_state(h, "connected")
         self.assertNotIn("client_secret", json.dumps(h.owner()))
 
+    def test_connect_with_owner_invite(self):
+        h = self.h
+        local_invite = "anywheremcp://tunnel?" + urlencode(
+            {
+                "server": f"wss://127.0.0.1:{self.port}/tunnel",
+                "host": "tunnel.example.org",
+                "code": self.code,
+            }
+        )
+        with self.assertRaises(httpx.HTTPStatusError) as caught:
+            h.owner("tunnel_connect", invite=local_invite, code=self.code)
+        self.assertNotIn(self.code, caught.exception.response.text)
+        result = h.owner("tunnel_connect", invite=local_invite)
+        self.assertIn(result["state"], ("connecting", "connected"))
+        self.wait_state(h, "connected")
+
     def test_pair_policy_reconnect_replay_and_kill_switch(self):
         h = self.h
         self.connect(h)

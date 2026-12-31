@@ -156,6 +156,7 @@ owner key.
 
 This local address works only on the same computer. For a remote client you
 need an HTTPS tunnel or proxy that you control; see
+[Connect a hosted AI web app](connect-ai-web.md),
 [Built-in reverse tunnel](tunnel.md) and
 [Connect a client](access.md#bring-a-tunnel).
 

@@ -198,6 +198,7 @@ Open **Approvals** and its **Channels** tab in the desktop console, or use the C
 | Task | Start here |
 | --- | --- |
 | Review an edit | Choose **Compare versions** on a write request. Enable file recovery in **Activity** before the edit if you need rollback. |
+| Connect a hosted AI web app | Open **Connections** and use the three-step **Connect AI web** panel, or follow [Connect a hosted AI web app](docs/connect-ai-web.md). |
 | Hand work to another agent | Save a handoff in **Memory**. Let the next client call `handoff_read`. |
 | Search notes by meaning | [Select an embedding model](docs/models.md) and use semantic or hybrid search. |
 | Chat with a local model | Choose a chat model and opt into memory or tool suggestions per conversation. |
@@ -271,7 +272,7 @@ This build serves one owner and one trusted checkout. It accepts Streamable HTTP
 
 | Get started | Go deeper | Trust and evidence |
 | --- | --- | --- |
-| [Getting started](docs/getting-started.md) ([ID](docs/getting-started.id.md))<br>[Quick card](docs/quick-card.md) ([ID](docs/quick-card.id.md))<br>[Offline demo](docs/index.html) (open from an extracted copy)<br>[Linux installation](docs/linux.md)<br>[Connect a client](docs/access.md)<br>[Built-in tunnel](docs/tunnel.md)<br>[Approval channels](docs/approvals.md) | [Desktop app](desktop/README.md)<br>[Architecture](docs/ARCHITECTURE.md)<br>[Models and memory](docs/models.md)<br>[Jobs and workflows](docs/workflows.md)<br>[Connectors and integrations](docs/integrations.md)<br>[Virtual desktop](docs/desktop.md) | [Evaluation](docs/EVALUATION.md)<br>[Reliability](docs/RELIABILITY.md)<br>[Performance methodology](docs/PERFORMANCE.md)<br>[Security](SECURITY.md)<br>[Audit](docs/AUDIT.md) and [competitor analysis](docs/COMPETITOR-ANALYSIS.md)<br>[Usability audit](docs/USABILITY-AUDIT.md) |
+| [Getting started](docs/getting-started.md) ([ID](docs/getting-started.id.md))<br>[Quick card](docs/quick-card.md) ([ID](docs/quick-card.id.md))<br>[Offline demo](docs/index.html) (open from an extracted copy)<br>[Linux installation](docs/linux.md)<br>[Connect a client](docs/access.md)<br>[Connect a hosted AI web app](docs/connect-ai-web.md)<br>[Built-in tunnel](docs/tunnel.md)<br>[Approval channels](docs/approvals.md) | [Desktop app](desktop/README.md)<br>[Architecture](docs/ARCHITECTURE.md)<br>[Models and memory](docs/models.md)<br>[Jobs and workflows](docs/workflows.md)<br>[Connectors and integrations](docs/integrations.md)<br>[Virtual desktop](docs/desktop.md) | [Evaluation](docs/EVALUATION.md)<br>[Reliability](docs/RELIABILITY.md)<br>[Performance methodology](docs/PERFORMANCE.md)<br>[Security](SECURITY.md)<br>[Audit](docs/AUDIT.md) and [competitor analysis](docs/COMPETITOR-ANALYSIS.md)<br>[Usability audit](docs/USABILITY-AUDIT.md) |
 | [Deployment options](docs/DEPLOYMENT.md) | [Roadmap](docs/ROADMAP.md) | [Compatibility](docs/COMPATIBILITY.md)<br>[Changelog](CHANGELOG.md) |
 
 ## Contribute

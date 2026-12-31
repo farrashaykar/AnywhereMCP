@@ -131,6 +131,14 @@ still open. Sign-off is recorded here before the beta.
   opened-file metadata and inode identity on Unix, reject oversized files and
   fail closed on symlinks. Workspace path and port inputs are validated before
   spawn.
+- **Public endpoint wizard.** The Connect AI web panel creates a short-lived
+  read-only token (`list_files` and `read_file` only), and its public endpoint
+  test is an owner-only additive `endpoint_check` operation that only accepts
+  registered public HTTPS hostnames from the allowlist, disables redirects,
+  never returns or logs the token, and checks that `/api/state` is not exposed.
+  `packaging/install-relay.sh` installs a systemd service with a private state
+  directory, opens ufw only when active, keeps the one-time pairing invite in
+  runtime memory under `/run` until printed, and clears it immediately after.
 - **Updates (if added later).** Update packages are downloaded over HTTPS,
   verified against signed release metadata and SHA-256 checksums, refuse
   downgrade, and stage atomically before launch. No silent update, telemetry or

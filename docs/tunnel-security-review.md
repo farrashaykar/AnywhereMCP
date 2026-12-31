@@ -27,10 +27,12 @@ change. **This is not a sign-off.** The final review and approval remain open.
 In scope:
 
 - `src/tunnel/mod.rs`, `src/tunnel/server.rs`, `src/tunnel/client.rs`,
-  `src/tunnel/ws.rs`
+  `src/tunnel/ws.rs`, `src/tunnel/check.rs`
+- `packaging/install-relay.sh` and the Connect AI web panel in
+  `web/src/ConnectWeb.svelte`
 - Tunnel CLI wiring in `src/main.rs` (`tunnel serve`, `tunnel connect`,
   `--invite`) and additive owner operations in `src/server.rs`
-  (`tunnel_connect`, `tunnel_disconnect`)
+  (`tunnel_connect`, `tunnel_disconnect`, `endpoint_check`)
 - Tunnel fields in the owner snapshot (`reverse_tunnel`)
 - Desktop panel in `web/src/BuiltinTunnel.svelte`
 - `docs/tunnel.md`, `docs/tunnel-qr.md`, `tests/tunnel.py`,

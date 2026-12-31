@@ -92,6 +92,20 @@
   </section>
 
   <section class="help-section">
+    <h3>{t($locale, 'help.webTitle')}</h3>
+    <p>{t($locale, 'help.webBody')}</p>
+    <button
+      type="button"
+      onclick={() => {
+        onclose()
+        navigate('Connections')
+      }}
+    >
+      {t($locale, 'help.openConnections')}
+    </button>
+  </section>
+
+  <section class="help-section">
     <h3>{t($locale, 'help.wordsTitle')}</h3>
     <dl class="help-terms">
       {#each terms as [term, meaning]}

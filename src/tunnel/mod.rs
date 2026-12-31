@@ -1,6 +1,9 @@
+mod check;
 mod client;
 mod server;
 mod ws;
+
+pub use check::endpoint_check;
 
 use crate::{
     App, config,

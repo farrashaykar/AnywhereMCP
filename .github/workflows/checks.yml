@@ -24,7 +24,10 @@ jobs:
         with:
           python-version: '3.12'
       - if: matrix.os == 'ubuntu-latest'
-        run: node tests/links.mjs
+        run: |
+          node tests/links.mjs
+          sh -n packaging/install-relay.sh
+          sh packaging/install-relay.sh --help >/dev/null
       - run: npm ci --prefix web
       - run: npm run check --prefix web
       - run: npm run build --prefix web

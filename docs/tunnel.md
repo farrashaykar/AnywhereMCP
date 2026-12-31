@@ -136,6 +136,11 @@ implemented controls, assumptions and open questions. It is not a sign-off.
 
 ## Desktop console
 
+For a guided setup aimed at non-developers, see
+[Connect a hosted AI web app](connect-ai-web.md). It adds the one-command relay
+installer, the temporary Cloudflare Quick Tunnel option and a public endpoint
+test.
+
 Open **Connections → Built-in reverse tunnel** to enter the server URL, public
 hostname and one-time pairing code without the CLI. The same panel shows the
 current state, public endpoint and server, with **Reconnect**, **Disconnect**

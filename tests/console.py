@@ -105,6 +105,45 @@ class Console(unittest.TestCase):
         expect(p.get_by_role("status")).to_contain_text("URL removed")
         self.assertEqual(h.owner()["tunnels"], ["https://node2.example.org/mcp"])
 
+    def test_connect_ai_web_wizard(self):
+        p = self.page
+        h = self.host
+        self.click("Connections")
+        expect(
+            p.get_by_role("heading", name="Connect an AI web app in three steps")
+        ).to_be_visible()
+        self.click("Create safe access")
+        expect(p.get_by_role("status")).to_contain_text("Safe access created")
+        expect(p.locator(".cw-copyrow code.cw-secret")).to_contain_text(
+            "Authorization: Bearer "
+        )
+        agents = h.owner()["agents"]
+        self.assertEqual(agents[-1]["name"], "AI web")
+        self.assertEqual(
+            agents[-1]["scope"]["tools"], ["list_files", "read_file"]
+        )
+        p.get_by_label("Public relay hostname").fill("mcp.example.org")
+        p.get_by_label("Email for the TLS certificate").fill("owner@example.org")
+        expect(p.locator(".cw-cmd pre")).to_contain_text(
+            "install-relay.sh | sudo sh -s -- --host mcp.example.org"
+        )
+        expect(p.locator(".cw-cmd pre")).to_contain_text(
+            "--email owner@example.org"
+        )
+        self.click("Cloudflare Quick Tunnel (temporary)")
+        expect(p.get_by_text("Temporary and third-party", exact=False)).to_be_visible()
+        p.get_by_label("Public HTTPS address").fill("https://trial.trycloudflare.com")
+        self.click("Save public URL")
+        expect(p.get_by_role("status")).to_contain_text("Public URL registered")
+        self.assertEqual(h.owner()["tunnels"], ["https://trial.trycloudflare.com/mcp"])
+        expect(p.locator(".cw-copyrow code").last).to_have_text(
+            "https://trial.trycloudflare.com/mcp"
+        )
+        self.click("Disconnect access")
+        expect(p.get_by_role("status")).to_contain_text("Public access stopped")
+        self.assertEqual(h.owner()["agents"], [])
+        self.assertEqual(h.owner()["tunnels"], [])
+
     def test_job_save_helper(self):
         p = self.page
         h = self.host
