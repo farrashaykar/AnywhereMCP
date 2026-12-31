@@ -233,6 +233,9 @@ enum TunnelCommand {
     },
     /// Pair this gateway with a tunnel server, or reconnect using saved credentials.
     Connect {
+        /// One-time `anywheremcp://tunnel?...` invite printed by `tunnel serve`.
+        #[arg(long, conflicts_with_all = ["server", "host", "code"])]
+        invite: Option<String>,
         #[arg(long)]
         server: Option<String>,
         #[arg(long)]
@@ -398,6 +401,25 @@ fn tunnel_arguments(args: &[std::ffi::OsString]) -> Vec<std::ffi::OsString> {
     out
 }
 
+fn tunnel_connect_args(
+    invite: Option<String>,
+    server: Option<String>,
+    host: Option<String>,
+    code: Option<String>,
+) -> Result<Value> {
+    match invite {
+        Some(invite) => {
+            let invite = tunnel::parse_pairing_invite(&invite)?;
+            Ok(json!({
+                "server": invite.server,
+                "host": invite.host,
+                "code": invite.code,
+            }))
+        }
+        None => Ok(json!({"server": server, "host": host, "code": code})),
+    }
+}
+
 async fn owner_call(home: &std::path::Path, op: &str, args: Value) -> Result<Value> {
     let cfg = Config::load(home)?;
     let admin = config::read_admin_key(home)?;
@@ -437,11 +459,16 @@ async fn main() -> Result<()> {
                 key,
                 bind,
             } => return tunnel::serve(host, bind, cert, key, home).await,
-            TunnelCommand::Connect { server, host, code } => {
+            TunnelCommand::Connect {
+                invite,
+                server,
+                host,
+                code,
+            } => {
                 owner_call(
                     &home,
                     "tunnel_connect",
-                    json!({"server":server,"host":host,"code":code}),
+                    tunnel_connect_args(invite, server, host, code)?,
                 )
                 .await?
             }
@@ -710,4 +737,74 @@ async fn main() -> Result<()> {
     ensure!(ok, "{body}");
     println!("{body}");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::Parser as _;
+
+    fn connect_command(args: &[&str]) -> Result<Value> {
+        let cli =
+            TunnelCli::try_parse_from(std::iter::once("anywheremcp").chain(args.iter().copied()))
+                .context("Invalid tunnel CLI arguments")?;
+        match cli.command {
+            TunnelCommand::Connect {
+                invite,
+                server,
+                host,
+                code,
+            } => tunnel_connect_args(invite, server, host, code),
+            _ => anyhow::bail!("Expected tunnel connect"),
+        }
+    }
+
+    #[test]
+    fn tunnel_connect_cli_parses_explicit_fields_and_invite() {
+        let code = "a".repeat(64);
+        let explicit = connect_command(&[
+            "connect",
+            "--server",
+            "wss://relay.example.org/tunnel",
+            "--host",
+            "mcp.example.org",
+            "--code",
+            &code,
+        ])
+        .unwrap();
+        assert_eq!(explicit["server"], "wss://relay.example.org/tunnel");
+        assert_eq!(explicit["host"], "mcp.example.org");
+        assert_eq!(explicit["code"], code);
+
+        let invite = tunnel::pairing_invite(
+            "wss://relay.example.org:9443/tunnel",
+            "mcp.example.org",
+            &code,
+        )
+        .unwrap();
+        let from_invite = connect_command(&["connect", "--invite", &invite]).unwrap();
+        assert_eq!(from_invite["server"], "wss://relay.example.org:9443/tunnel");
+        assert_eq!(from_invite["host"], "mcp.example.org");
+        assert_eq!(from_invite["code"], code);
+        assert_eq!(from_invite.as_object().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn tunnel_connect_cli_rejects_invite_with_explicit_fields_or_bad_code() {
+        let code = "a".repeat(64);
+        let invite =
+            tunnel::pairing_invite("wss://relay.example.org/tunnel", "mcp.example.org", &code)
+                .unwrap();
+        assert!(connect_command(&["connect", "--invite", &invite, "--code", &code]).is_err());
+        assert!(
+            connect_command(&["connect", "--invite", &invite, "--host", "mcp.example.org"])
+                .is_err()
+        );
+        let bad = invite.replacen(&code, &"g".repeat(64), 1);
+        let error = connect_command(&["connect", "--invite", &bad])
+            .unwrap_err()
+            .to_string();
+        assert!(!error.contains(&code));
+        assert!(!error.contains(&"g".repeat(64)));
+    }
 }

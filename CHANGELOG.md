@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Add the strict `anywheremcp://tunnel?server=...&host=...&code=...` pairing
+  invite for the built-in reverse tunnel: `tunnel serve` prints a one-time
+  invite beside the pairing code and `tunnel connect --invite <uri>` validates
+  it locally and uses the existing `tunnel_connect` operation. The invite is
+  never written to state, snapshots or logs and its `Debug` output redacts the
+  code. QR rendering is intentionally not shipped because the desktop app has
+  no camera scanner or deep-link consumer; see `docs/tunnel-qr.md`.
 - Save jobs from the console: **Job setup helper** under Workflows now validates
   the job ID, absolute program path outside the workspace, arguments, job type
   and timeout, then appends one new entry to `jobs.toml` with a private atomic

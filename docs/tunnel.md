@@ -27,19 +27,21 @@ anywheremcp tunnel serve \
 ```
 
 Run it in a terminal or under your own systemd unit. It prints the pairing
-code once:
+code and a matching pairing invite once:
 
 ```text
 Tunnel server listening on wss://mcp.example.org:443/tunnel
 Public MCP endpoint: https://mcp.example.org:443/mcp
 Pairing code (one-time): <64 hex characters>
+Pairing invite (one-time): anywheremcp://tunnel?server=...&host=...&code=<64 hex characters>
 ```
 
 The relay stores only the SHA-256 digest of each paired gateway credential in
 `tunnel-server.json` inside the state directory (0600 on Unix). The pairing
-code itself is held in memory and is consumed by the first successful pair.
-Restarting the relay prints a fresh pairing code for new gateways; already
-paired gateways reconnect with their saved credential.
+code and invite are printed once to stdout, dropped from memory after printing,
+and the code is consumed by the first successful pair. Neither is written to
+disk. Restarting the relay prints a fresh pairing code and invite for new
+gateways; already paired gateways reconnect with their saved credential.
 
 ## 2. Pair the gateway
 
@@ -51,6 +53,18 @@ anywheremcp tunnel connect \
   --host mcp.example.org \
   --code <pairing-code>
 ```
+
+You can also pass the one-time invite printed by `tunnel serve` instead of the
+three fields; it is validated locally and uses the same operation:
+
+```sh
+anywheremcp tunnel connect --invite 'anywheremcp://tunnel?server=...&host=...&code=...'
+```
+
+`--invite` conflicts with `--server`, `--host` and `--code`. The invite contains
+the same one-time secret as the code and is never written to disk. The desktop
+console still takes the three fields manually because there is no camera scanner
+or deep-link handler yet; see the [tunnel pairing QR design note](tunnel-qr.md).
 
 The gateway opens an outbound TLS connection to the relay, receives a client
 id and secret, stores them in `tunnel.toml` in the private state directory
@@ -115,9 +129,10 @@ implemented controls, assumptions and open questions. It is not a sign-off.
   The tunnel stays stopped after unlock until you run `tunnel connect` again or
   restart the gateway.
 - **State privacy.** `tunnel.toml`, `tunnel-server.json` and `admin.key` use
-  private regular-file checks and atomic 0600 writes on Unix. Pairing codes and
-  client secrets are rejected from shared memory and never appear in the
-  owner snapshot.
+  private regular-file checks and atomic 0600 writes on Unix. Pairing codes,
+  pairing invites and client secrets are rejected from shared memory and never
+  written to state or shown in the owner snapshot or logs; only the one-time
+  code and invite are printed once to `tunnel serve` stdout.
 
 ## Desktop console
 
@@ -132,9 +147,12 @@ cleared after a successful connection; the saved client secret is written to
 
 The relay is a single-route, single-host endpoint. It does not provide a
 managed public relay, certificate issuance, QR rendering or a multi-host
-tenant boundary. Third-party HTTPS proxies, Tailscale Serve and Cloudflare
-Tunnel stay supported at the same time; use only one active public hostname
-per route.
+tenant boundary. QR rendering is intentionally deferred until the desktop app
+has a scanner or deep-link consumer that can use the invite; `tunnel serve`
+prints the strict pairing invite that `tunnel connect --invite` accepts, as
+recorded in the [tunnel pairing QR design note](tunnel-qr.md). Third-party
+HTTPS proxies, Tailscale Serve and Cloudflare Tunnel stay supported at the same
+time; use only one active public hostname per route.
 
 The integration test `tests/tunnel.py` runs the real TLS relay and gateway as
 two processes on loopback: pairing, a public `list_files` call, a `read_file`

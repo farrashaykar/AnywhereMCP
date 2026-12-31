@@ -8,6 +8,7 @@ import subprocess
 import time
 import unittest
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 import httpx
 import integration
@@ -118,18 +119,23 @@ def start_server(home: Path, cert: Path, key: Path, port: int):
         text=True,
     )
     code = None
+    invite = None
     for _ in range(40):
         line = proc.stdout.readline()
         if not line:
             break
         if line.startswith("Pairing code (one-time): "):
             code = line.split(": ", 1)[1].strip()
+        elif line.startswith("Pairing invite (one-time): "):
+            invite = line.split(": ", 1)[1].strip()
             break
-    if code is None:
+    if code is None or invite is None:
         proc.terminate()
         output, error = proc.communicate(timeout=5)
-        raise AssertionError(f"Tunnel server did not print a code: {output} {error}")
-    return proc, code
+        raise AssertionError(
+            f"Tunnel server did not print a code and invite: {output} {error}"
+        )
+    return proc, code, invite
 
 
 def stop_server(proc):
@@ -156,7 +162,7 @@ class ReverseTunnel(unittest.TestCase):
         self.server_home = h.root / "server-state"
         self.public_url = f"https://127.0.0.1:{self.port}/mcp"
         self.client = self.open_client()
-        self.server, self.code = start_server(
+        self.server, self.code, self.invite = start_server(
             self.server_home, self.cert, self.key, self.port
         )
         self.addCleanup(stop_server, self.server)
@@ -210,6 +216,32 @@ class ReverseTunnel(unittest.TestCase):
             "--code",
             code or self.code,
         )
+
+    def connect_invite(self, gateway, invite):
+        return gateway.cli("tunnel", "connect", "--invite", invite)
+
+    def test_connect_with_pairing_invite(self):
+        h = self.h
+        parsed = urlparse(self.invite)
+        self.assertEqual(parsed.scheme, "anywheremcp")
+        self.assertEqual(parsed.netloc, "tunnel")
+        query = parse_qs(parsed.query)
+        self.assertEqual(query["code"], [self.code])
+        self.assertEqual(query["host"], ["tunnel.example.org"])
+        self.assertEqual(
+            query["server"], [f"wss://127.0.0.1:{self.port}/tunnel"]
+        )
+
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.connect_invite(
+                h, self.invite.replace("code=" + self.code, "code=0")
+            )
+        self.assertFalse((h.home / "tunnel.toml").exists())
+
+        result = json.loads(self.connect_invite(h, self.invite))
+        self.assertEqual(result["state"], "connected")
+        self.wait_state(h, "connected")
+        self.assertNotIn("client_secret", json.dumps(h.owner()))
 
     def test_pair_policy_reconnect_replay_and_kill_switch(self):
         h = self.h
@@ -290,12 +322,13 @@ class ReverseTunnel(unittest.TestCase):
                 break
             time.sleep(0.05)
         self.assertEqual(h.owner()["reverse_tunnel"]["state"], "reconnecting")
-        self.server, new_code = start_server(
+        self.server, new_code, new_invite = start_server(
             self.server_home, self.cert, self.key, self.port
         )
         self.addCleanup(stop_server, self.server)
         self.client = self.open_client()
         self.assertNotEqual(new_code, self.code)
+        self.assertNotEqual(new_invite, self.invite)
         self.wait_state(h, "connected", timeout=20)
         result = self.public_call(readonly, "list_files").raise_for_status().json()[
             "result"

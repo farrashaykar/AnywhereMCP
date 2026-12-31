@@ -28,11 +28,13 @@ In scope:
 
 - `src/tunnel/mod.rs`, `src/tunnel/server.rs`, `src/tunnel/client.rs`,
   `src/tunnel/ws.rs`
-- Tunnel CLI wiring in `src/main.rs` and additive owner operations in
-  `src/server.rs` (`tunnel_connect`, `tunnel_disconnect`)
+- Tunnel CLI wiring in `src/main.rs` (`tunnel serve`, `tunnel connect`,
+  `--invite`) and additive owner operations in `src/server.rs`
+  (`tunnel_connect`, `tunnel_disconnect`)
 - Tunnel fields in the owner snapshot (`reverse_tunnel`)
 - Desktop panel in `web/src/BuiltinTunnel.svelte`
-- `docs/tunnel.md`, `tests/tunnel.py`, `tests/tunnel_evaluation.py`
+- `docs/tunnel.md`, `docs/tunnel-qr.md`, `tests/tunnel.py`,
+  `tests/tunnel_evaluation.py`
 
 Out of scope:
 
@@ -54,13 +56,16 @@ Out of scope:
 ## Data flow and trust boundaries
 
 1. `tunnel serve` binds the VPS TLS listener and prints a fresh 64-hex one-time
-   pairing code to stdout. Only its SHA-256 digest stays in memory. Paired
-   client records in `tunnel-server.json` keep client IDs and SHA-256 digests,
-   not plaintext secrets.
+   pairing code and its strict `anywheremcp://tunnel` invite to stdout, then
+   drops both plaintext strings. Only the pairing code's SHA-256 digest stays
+   in memory. Paired client records in `tunnel-server.json` keep client IDs
+   and SHA-256 digests, not plaintext secrets.
 2. `tunnel connect` opens an outbound TLS WebSocket to `/tunnel` with the
    pairing code (or the saved client secret), verifies the WebSocket accept
    value and expected hostname, saves `tunnel.toml` privately, registers the
-   tunnel hostname and starts the session.
+   tunnel hostname and starts the session. `--invite` parses the invite
+   locally and feeds the same `server`, `host` and `code` fields to
+   `tunnel_connect`.
 3. A public request arrives at the relay over HTTPS. The relay checks the Host
    header, Origin when present, method, path, body limits and duplicate framing
    headers, then forwards only allowlisted headers and body over the WebSocket.
@@ -74,7 +79,7 @@ Out of scope:
 
 | Asset | Storage / exposure | Expected protection |
 | --- | --- | --- |
-| Pairing code | Printed once by `tunnel serve`; entered in CLI or console password field | Never written to disk, owner snapshot or logs |
+| Pairing code and invite | Printed once by `tunnel serve` (code as text and in the invite); entered in CLI (`--code` or `--invite`) or console password field | Never written to disk, owner snapshot or logs; parser errors and `Debug` do not echo the code |
 | Client secret | `tunnel.toml` on gateway; SHA-256 digest in `tunnel-server.json` | Private atomic file, 0600 on Unix; never returned by API/CLI/snapshot |
 | Agent tokens | Normal gateway token database | Required on public MCP calls; never stored by the relay |
 | Owner key | Local state directory only | Owner API is never tunneled |
@@ -88,6 +93,7 @@ Out of scope:
 | Agent authentication | Relay forwards Authorization to the loopback MCP listener and does not replace token, scope or policy checks | `tests/tunnel.py` unauthenticated 401 and read/write permission calls |
 | TLS verification | Gateway requires `wss://`, verifies system roots by default and supports `AMCP_TUNNEL_CA`; it checks the WebSocket accept hash and expected host in the welcome message | `src/tunnel/client.rs`, `tests/tunnel.py` with a test CA |
 | One-time pairing | Pairing digest is consumed under a mutex before pairing completes; replay fails with 401 and does not overwrite the active route | `tests/tunnel.py` second gateway replay refusal |
+| Pairing invite | Strict `anywheremcp://tunnel?server=&host=&code=` payload with exact query keys and 2048-byte cap; parser validates the server URL, public hostname and 64-hex code with static errors, and `PairingInvite` debug output redacts the code | Rust tests in `src/tunnel/mod.rs` and `src/main.rs`; `tests/tunnel.py` `--invite` pairing |
 | Host and origin checks | Relay validates Host equals the configured host (with allowed port) and Origin equals the public HTTPS origin when present; rejects duplicate Host and Origin | `process_http`, `docs/tunnel.md` |
 | Request framing limits | Relay rejects transfer-encoding, duplicate Content-Length, non-numeric or oversized bodies (262,144 bytes), unexpected bodies and wrong methods; gateway re-validates through its normal MCP handler | `src/tunnel/server.rs`, `src/tunnel/client.rs` |
 | Header sanitization | Only allowlisted request and response headers cross the tunnel; duplicates and control characters are rejected; response body cap is 1 MiB | `allowed_request_header`, `allowed_response_header`, `parse_response` |
@@ -114,8 +120,11 @@ Out of scope:
 - The tunnel header parser is custom Rust code over TLS (`src/tunnel/ws.rs`,
   `src/tunnel/server.rs`). It should receive focused review for request
   smuggling, HTTP/1.1 edge cases and WebSocket frame handling.
-- QR rendering is not implemented. The desktop panel accepts manual server URL,
-  hostname and pairing code fields; the code is cleared after a successful
+- QR rendering is intentionally not implemented in v2.1.0 because the desktop
+  app has no camera scanner or deep-link handler. `tunnel serve` prints a
+  strict `anywheremcp://tunnel` pairing invite and `tunnel connect --invite`
+  accepts it; see `docs/tunnel-qr.md`. The desktop panel accepts manual server
+  URL, hostname and pairing code fields; the code is cleared after a successful
   connect.
 - `tunnel_evaluation.py` measures local loopback protocol overhead only. It
   does not model VPS network distance or internet packet loss.

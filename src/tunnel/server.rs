@@ -1,5 +1,5 @@
 use super::{
-    GatewayResponse, IncomingRequest, allowed_response_header, lock,
+    GatewayResponse, IncomingRequest, allowed_response_header, lock, pairing_invite,
     ws::{self, Prefixed, RequestHead, ServerTls, WsFrame},
 };
 use crate::{config, store::now};
@@ -117,6 +117,9 @@ pub async fn serve(
         .context("Bind tunnel listener")?;
     let port = listener.local_addr()?.port();
     let pairing_token = config::secret();
+    let server_url = format!("wss://{host}:{port}/tunnel");
+    let public_endpoint = format!("https://{host}:{port}/mcp");
+    let invite = pairing_invite(&server_url, &host, &pairing_token)?;
     let shared = Arc::new(ServerShared {
         host: host.clone(),
         port,
@@ -125,10 +128,13 @@ pub async fn serve(
         clients: Mutex::new(state),
         active: Mutex::new(None),
     });
-    println!("Tunnel server listening on wss://{host}:{port}/tunnel");
-    println!("Public MCP endpoint: https://{host}:{port}/mcp");
+    println!("Tunnel server listening on {server_url}");
+    println!("Public MCP endpoint: {public_endpoint}");
     println!("Pairing code (one-time): {pairing_token}");
+    println!("Pairing invite (one-time): {invite}");
     std::io::Write::flush(&mut std::io::stdout())?;
+    drop(invite);
+    drop(pairing_token);
     let connections = Arc::new(Semaphore::new(64));
     let shutdown = tokio::signal::ctrl_c();
     tokio::pin!(shutdown);

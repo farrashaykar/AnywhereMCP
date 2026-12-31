@@ -7,7 +7,7 @@ use crate::{
     store::now,
     tunnel::ws::{ClientTls, Prefixed},
 };
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
@@ -76,6 +76,86 @@ pub(crate) fn public_endpoint(config: &TunnelConfig) -> Result<String> {
         format!("https://{}/mcp", config.host)
     } else {
         format!("https://{}:{port}/mcp", config.host)
+    })
+}
+
+pub(crate) fn validate_pairing_code(code: &str) -> Result<()> {
+    ensure!(
+        code.len() == 64 && code.bytes().all(|byte| byte.is_ascii_hexdigit()),
+        "Enter the 64-character pairing code"
+    );
+    Ok(())
+}
+
+/// One-time pairing invite shared by `tunnel serve` output and future QR/deep-link consumers.
+pub struct PairingInvite {
+    pub server: String,
+    pub host: String,
+    pub code: String,
+}
+
+impl std::fmt::Debug for PairingInvite {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("PairingInvite")
+            .field("server", &self.server)
+            .field("host", &self.host)
+            .field("code", &"<redacted>")
+            .finish()
+    }
+}
+
+/// Build the strict `anywheremcp://tunnel` payload for a one-time pairing code.
+pub fn pairing_invite(server: &str, host: &str, code: &str) -> Result<String> {
+    parse_server_url(server)?;
+    let host = crate::access::parse_host_name(host)?;
+    validate_pairing_code(code)?;
+    let mut url = Url::parse("anywheremcp://tunnel").context("Build pairing invite")?;
+    url.query_pairs_mut()
+        .append_pair("server", server.trim())
+        .append_pair("host", &host)
+        .append_pair("code", code);
+    Ok(url.to_string())
+}
+
+/// Parse a pairing invite with exact keys and validation matching `tunnel connect`.
+pub fn parse_pairing_invite(value: &str) -> Result<PairingInvite> {
+    let value = value.trim();
+    ensure!(value.len() <= 2048, "Enter a valid pairing invite");
+    let url = Url::parse(value).context("Enter a valid pairing invite")?;
+    ensure!(
+        url.scheme() == "anywheremcp"
+            && url.host_str() == Some("tunnel")
+            && url.port().is_none()
+            && url.username().is_empty()
+            && url.password().is_none()
+            && url.path().is_empty()
+            && url.fragment().is_none(),
+        "Enter a valid pairing invite"
+    );
+    let mut server = None;
+    let mut host = None;
+    let mut code = None;
+    for (key, item) in url.query_pairs() {
+        let slot = match &*key {
+            "server" => &mut server,
+            "host" => &mut host,
+            "code" => &mut code,
+            _ => bail!("Enter a valid pairing invite"),
+        };
+        ensure!(slot.is_none(), "Enter a valid pairing invite");
+        *slot = Some(item.into_owned());
+    }
+    let server = server.context("Enter a valid pairing invite")?;
+    let host = host.context("Enter a valid pairing invite")?;
+    let code = code.context("Enter a valid pairing invite")?;
+    parse_server_url(&server)?;
+    let host = crate::access::parse_host_name(&host)?;
+    validate_pairing_code(&code)?;
+    Ok(PairingInvite {
+        server: server.trim().to_owned(),
+        host,
+        code,
     })
 }
 
@@ -378,5 +458,73 @@ mod tests {
             public_endpoint(&config).unwrap(),
             "https://mcp.example.org:9443/mcp"
         );
+    }
+
+    #[test]
+    fn pairing_invite_round_trips_and_hides_code_in_debug() {
+        let code = "0123456789abcdef".repeat(4);
+        let server = "wss://relay.example.org:9443/tunnel";
+        let invite = pairing_invite(server, "MCP.Example.org", &code).unwrap();
+        assert!(invite.starts_with("anywheremcp://tunnel?"));
+        assert!(invite.contains("server=wss%3A%2F%2Frelay.example.org%3A9443%2Ftunnel"));
+        assert!(invite.contains("host=mcp.example.org"));
+        let parsed = parse_pairing_invite(&invite).unwrap();
+        assert_eq!(parsed.server, server);
+        assert_eq!(parsed.host, "mcp.example.org");
+        assert_eq!(parsed.code, code);
+        let debug = format!("{parsed:?}");
+        assert!(debug.contains("mcp.example.org"));
+        assert!(!debug.contains(&code));
+    }
+
+    #[test]
+    fn pairing_invite_validates_inputs() {
+        let code = "a".repeat(64);
+        assert!(
+            pairing_invite("https://relay.example.org/tunnel", "mcp.example.org", &code).is_err()
+        );
+        assert!(pairing_invite("wss://relay.example.org/other", "mcp.example.org", &code).is_err());
+        assert!(pairing_invite("wss://relay.example.org/tunnel", "localhost", &code).is_err());
+        assert!(
+            pairing_invite("wss://relay.example.org/tunnel", "mcp.example.org", "short").is_err()
+        );
+        assert!(
+            pairing_invite(
+                "wss://relay.example.org/tunnel",
+                "mcp.example.org",
+                &"g".repeat(64)
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn rejects_malformed_pairing_invites_without_echoing_secret() {
+        let code = "a".repeat(64);
+        let invite =
+            pairing_invite("wss://relay.example.org/tunnel", "mcp.example.org", &code).unwrap();
+        let bad_code = "g".repeat(64);
+        let cases = [
+            invite.replacen("anywheremcp://", "https://", 1),
+            invite.replacen("tunnel?", "other?", 1),
+            invite.replacen("host=mcp.example.org", "host=localhost", 1),
+            invite.replacen(&code, &bad_code, 1),
+            invite.replace("code=", "token="),
+            format!("{invite}&code={code}"),
+            format!("{invite}&extra=1"),
+            format!("{invite}#fragment"),
+            "anywheremcp://tunnel".into(),
+            "not a url".into(),
+            "anywheremcp://user@tunnel?server=x".into(),
+            "anywheremcp://tunnel/?server=x".into(),
+            format!(
+                "anywheremcp://tunnel?server=wss%3A%2F%2Frelay.example.org%2Ftunnel&host=mcp.example.org&code={bad_code}"
+            ),
+        ];
+        for bad in cases {
+            let error = parse_pairing_invite(&bad).unwrap_err().to_string();
+            assert!(!error.contains(&code), "{error}");
+            assert!(!error.contains(&bad_code), "{error}");
+        }
     }
 }
