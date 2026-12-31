@@ -389,6 +389,7 @@ pub(crate) mod win_job {
 
     #[repr(C)]
     #[derive(Default)]
+    #[allow(dead_code)]
     struct BasicLimitInformation {
         per_process_user_time_limit: i64,
         per_job_user_time_limit: i64,
@@ -403,6 +404,7 @@ pub(crate) mod win_job {
 
     #[repr(C)]
     #[derive(Default)]
+    #[allow(dead_code)]
     struct IoCounters {
         read_operation_count: u64,
         write_operation_count: u64,
@@ -414,6 +416,7 @@ pub(crate) mod win_job {
 
     #[repr(C)]
     #[derive(Default)]
+    #[allow(dead_code)]
     struct ExtendedLimitInformation {
         basic: BasicLimitInformation,
         io: IoCounters,
