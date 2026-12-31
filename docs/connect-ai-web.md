@@ -39,6 +39,11 @@ Quick Tunnel properties:
 - **Only one active AI connection at a time** switches concurrency limits
   between one active agent and one call (60 second idle hold) and the default
   8 agents and 8 calls. The token is unchanged.
+- **Test public endpoint** checks a Quick Tunnel hostname through Cloudflare DNS
+  over HTTPS, so a local router or ISP resolver that blocks or lags behind
+  `trycloudflare.com` does not hide a working tunnel. If a browser on the same
+  computer still cannot open the URL, use a different DNS resolver on that
+  computer; a hosted AI web service on another network can still reach it.
 - The owner API stays on loopback and is never tunneled. Only the MCP listener
   is published.
 
@@ -123,7 +128,7 @@ configuration is documented in [Connect a client](access.md).
 | --- | --- |
 | Quick Tunnel does not start | Check internet access; the first start downloads the pinned `cloudflared` helper. Check the error shown in the panel |
 | The public URL does not connect | Wait a few seconds after the URL appears, confirm the URL ends in `/mcp`, and retry **Test public endpoint** |
-| The test cannot reach the endpoint | Quick Tunnel may not be reachable yet, or the helper failed; turn public access off and on again |
+| The test cannot reach the endpoint | Quick Tunnel may not be reachable yet, or the helper failed; wait a few seconds, retry **Test public endpoint**, or turn public access off and on again. The test already falls back to Cloudflare DNS for `trycloudflare.com` hostnames |
 | The test says the endpoint accepted a request without a token | The public URL is not pointing at the AnywhereMCP MCP listener; stop the tunnel and start it again |
 | The test says `/api/state` is not 404 | The public route points at the owner port 8932 instead of the MCP port 8931; fix the route immediately |
 | The AI web app rejected the token after restart | The token stays valid after restart; confirm the URL was updated to the new Quick Tunnel URL |

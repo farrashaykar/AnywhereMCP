@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Resolve Cloudflare Quick Tunnel hostnames through Cloudflare DNS over HTTPS
+  during **Test public endpoint** so local resolvers that block or lag behind
+  `trycloudflare.com` no longer cause false failures, and include the root error
+  cause in failed endpoint check messages.
 - Simplify **Connect AI web** to one-click automatic Quick Tunnel: the panel
   creates a persistent read-only `AI web` token (no lease until revoked),
   downloads a pinned checksum-verified `cloudflared` helper on first use,

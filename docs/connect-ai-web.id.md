@@ -38,6 +38,12 @@ Sifat Quick Tunnel:
 - **Hanya satu koneksi AI aktif bersamaan** mengubah batas konkurensi antara satu
   agen aktif dan satu panggilan (idle 60 detik) dengan bawaan 8 agen dan 8
   panggilan. Token tidak berubah.
+- **Tes endpoint publik** memeriksa hostname Quick Tunnel lewat Cloudflare DNS
+  over HTTPS, jadi router atau resolver ISP lokal yang memblokir atau lambat
+  memperbarui `trycloudflare.com` tidak menutupi tunnel yang sebenarnya bekerja.
+  Jika browser di komputer yang sama tetap tidak bisa membuka URL, pakai
+  resolver DNS lain di komputer itu; layanan AI web hosted di jaringan lain tetap
+  bisa menjangkaunya.
 - Owner API tetap di loopback dan tidak pernah ditunnel. Hanya listener MCP yang
   dipublikasikan.
 
@@ -121,7 +127,7 @@ endpoint publik**. Konfigurasi manual `AMCP_OAUTH_*` ada di
 | --- | --- |
 | Quick Tunnel tidak mau mulai | Cek internet; start pertama mengunduh helper `cloudflared` versi tetap. Lihat error di panel |
 | URL publik tidak tersambung | Tunggu beberapa detik setelah URL muncul, pastikan URL berakhiran `/mcp`, lalu ulangi **Tes endpoint publik** |
-| Tes tidak bisa menjangkau endpoint | Quick Tunnel mungkin belum siap atau helper gagal; matikan lalu nyalakan lagi akses publik |
+| Tes tidak bisa menjangkau endpoint | Quick Tunnel mungkin belum siap atau helper gagal; tunggu beberapa detik, ulangi **Tes endpoint publik**, atau matikan lalu nyalakan lagi akses publik. Tes sudah memakai fallback Cloudflare DNS untuk hostname `trycloudflare.com` |
 | Tes bilang endpoint menerima request tanpa token | URL publik tidak mengarah ke listener MCP AnywhereMCP; hentikan lalu nyalakan lagi tunnel |
 | Tes bilang `/api/state` bukan 404 | Rute publik mengarah ke port pemilik 8932, bukan port MCP 8931; perbaiki segera |
 | Aplikasi AI web menolak token setelah restart | Token tetap valid setelah restart; pastikan URL sudah diperbarui ke URL Quick Tunnel yang baru |

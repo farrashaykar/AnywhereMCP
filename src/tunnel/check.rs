@@ -6,7 +6,10 @@ use reqwest::{
     header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE},
 };
 use serde_json::{Value, json};
-use std::time::Duration;
+use std::{
+    net::{IpAddr, SocketAddr},
+    time::Duration,
+};
 use url::{Host, Url};
 
 fn public_mcp_url(raw: &str) -> Result<Url> {
@@ -39,6 +42,77 @@ fn check_url(url: &Url, path: &str) -> Url {
     target.set_path(path);
     target.set_query(None);
     target
+}
+
+const DOH_URL: &str = "https://cloudflare-dns.com/dns-query";
+
+fn error_detail(error: &(dyn std::error::Error + 'static)) -> String {
+    let mut detail = error.to_string();
+    let mut source = error.source();
+    while let Some(item) = source {
+        let text = item.to_string();
+        if !detail.contains(&text) {
+            detail.push_str(": ");
+            detail.push_str(&text);
+        }
+        source = item.source();
+    }
+    detail
+}
+
+fn doh_addresses(body: &Value, record_type: u64) -> Vec<SocketAddr> {
+    let mut addrs: Vec<SocketAddr> = body["Answer"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|answer| answer["type"].as_u64() == Some(record_type))
+        .filter_map(|answer| answer["data"].as_str())
+        .filter_map(|data| data.parse::<IpAddr>().ok())
+        .map(|ip| SocketAddr::new(ip, 443))
+        .collect();
+    addrs.sort();
+    addrs.dedup();
+    addrs
+}
+
+async fn resolve_quick_host(host: &str) -> Result<Vec<SocketAddr>> {
+    let client = Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(5))
+        .build()?;
+    let mut addrs = Vec::new();
+    for (record, record_type) in [("A", 1_u64), ("AAAA", 28_u64)] {
+        let url = format!("{DOH_URL}?name={host}&type={record}");
+        let response = client
+            .get(&url)
+            .header(ACCEPT, "application/dns-json")
+            .send()
+            .await
+            .with_context(|| format!("Resolve {host} through Cloudflare DNS"))?;
+        ensure!(
+            response.status().is_success(),
+            "Cloudflare DNS lookup for {host} returned HTTP {}",
+            response.status().as_u16()
+        );
+        let body: Value = response
+            .json()
+            .await
+            .with_context(|| format!("Read Cloudflare DNS answer for {host}"))?;
+        addrs.extend(doh_addresses(&body, record_type));
+    }
+    ensure!(
+        !addrs.is_empty(),
+        "Cloudflare DNS returned no address for {host}"
+    );
+    Ok(addrs)
+}
+
+fn quick_client(host: &str, addrs: &[SocketAddr]) -> Result<Client> {
+    Ok(Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(15))
+        .resolve_to_addrs(host, addrs)
+        .build()?)
 }
 
 async fn run_checks(client: &Client, url: &Url, token: &str, oauth: bool) -> Vec<Value> {
@@ -78,7 +152,7 @@ async fn run_checks(client: &Client, url: &Url, token: &str, oauth: bool) -> Vec
             "reachable",
             false,
             None,
-            format!("Cannot reach the public endpoint: {error}"),
+            format!("Cannot reach the public endpoint: {}", error_detail(&error)),
         )),
     }
 
@@ -132,7 +206,10 @@ async fn run_checks(client: &Client, url: &Url, token: &str, oauth: bool) -> Vec
                 "token",
                 false,
                 None,
-                format!("Cannot check the token through the public endpoint: {error}"),
+                format!(
+                    "Cannot check the token through the public endpoint: {}",
+                    error_detail(&error)
+                ),
             )),
         }
     }
@@ -170,7 +247,10 @@ async fn run_checks(client: &Client, url: &Url, token: &str, oauth: bool) -> Vec
             "owner_api",
             false,
             None,
-            format!("Cannot check the owner API boundary: {error}"),
+            format!(
+                "Cannot check the owner API boundary: {}",
+                error_detail(&error)
+            ),
         )),
     }
 
@@ -201,7 +281,10 @@ async fn run_checks(client: &Client, url: &Url, token: &str, oauth: bool) -> Vec
                     "oauth_metadata",
                     false,
                     None,
-                    format!("Cannot reach OAuth metadata {path}: {error}"),
+                    format!(
+                        "Cannot reach OAuth metadata {path}: {}",
+                        error_detail(&error)
+                    ),
                 )),
             }
         }
@@ -251,7 +334,14 @@ pub async fn endpoint_check(app: &App, args: Value) -> Result<Value> {
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(15))
         .build()?;
-    let checks = run_checks(&client, &url, token, oauth).await;
+    let checks = if host.ends_with(".trycloudflare.com")
+        && let Ok(addrs) = resolve_quick_host(host).await
+        && let Ok(quick) = quick_client(host, &addrs)
+    {
+        run_checks(&quick, &url, token, oauth).await
+    } else {
+        run_checks(&client, &url, token, oauth).await
+    };
     let ok = checks.iter().all(|item| item["ok"] == true);
     app.db
         .lock()
@@ -269,6 +359,22 @@ mod tests {
         http::{HeaderMap, StatusCode},
         routing::{get, post},
     };
+
+    #[test]
+    fn doh_answers_select_requested_record_type() {
+        let body = json!({"Answer": [
+            {"name": "a.trycloudflare.com", "type": 5, "data": "cf.example"},
+            {"name": "a.trycloudflare.com", "type": 1, "data": "104.16.231.132"},
+            {"name": "a.trycloudflare.com", "type": 1, "data": "104.16.230.132"},
+            {"name": "a.trycloudflare.com", "type": 28, "data": "2606:4700::6810:e784"},
+            {"name": "a.trycloudflare.com", "type": 1, "data": "not-an-ip"}
+        ]});
+        let ipv4 = doh_addresses(&body, 1);
+        assert_eq!(ipv4.len(), 2);
+        assert!(ipv4.iter().all(|addr| addr.port() == 443));
+        assert_eq!(doh_addresses(&body, 28).len(), 1);
+        assert!(doh_addresses(&json!({}), 1).is_empty());
+    }
 
     #[test]
     fn public_url_requires_https_mcp_shape_and_public_hostname() {
