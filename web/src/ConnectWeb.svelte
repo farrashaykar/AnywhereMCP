@@ -44,6 +44,25 @@
   let oauthClientId = $state(untrack(() => snapshot.oauth?.client_id ?? ''))
 
   let quick = $derived(snapshot.quick_tunnel)
+  let providerChoice = $state(untrack(() => snapshot.quick_tunnel.provider || 'cloudflare'))
+  const providerLabels: Record<string, MessageKey> = {
+    cloudflare: 'qa.providerCloudflare',
+    localhostrun: 'qa.providerLocalhostRun',
+    pinggy: 'qa.providerPinggy',
+  }
+  const providerNotes: Record<string, MessageKey> = {
+    cloudflare: 'qa.autoNote',
+    localhostrun: 'qa.noteLocalhostRun',
+    pinggy: 'qa.notePinggy',
+  }
+  let providers = $derived(
+    snapshot.quick_tunnel.providers?.length
+      ? snapshot.quick_tunnel.providers
+      : [{ id: 'cloudflare', available: true, reason: null }],
+  )
+  let providerInfo = $derived(providers.find((item) => item.id === providerChoice))
+  let providerAvailable = $derived(providerInfo?.available ?? true)
+  let providerNote = $derived(t($locale, providerNotes[providerChoice] ?? 'qa.autoNote'))
   let quickStarting = $derived(quick.state === 'starting')
   let quickOn = $derived(quick.state === 'on' || quick.state === 'starting')
   let aiWebAgents = $derived(snapshot.agents.filter((item) => item.name === 'AI web'))
@@ -92,6 +111,10 @@
     return 'pending'
   }
 
+  function providerLabel(id: string) {
+    return t($locale, providerLabels[id] ?? 'qa.providerCloudflare')
+  }
+
   async function copyText(text: string, message: MessageKey) {
     if (!text) return
     try {
@@ -125,7 +148,10 @@
         await createPersistentAgent()
         await refresh()
       }
-      await request(owner, 'quick_tunnel', { action: 'start' })
+      await request(owner, 'quick_tunnel', {
+        action: 'start',
+        provider: providerChoice,
+      })
       let latest: Snapshot | null = null
       for (let i = 0; i < 240; i++) {
         await new Promise((resolve) => setTimeout(resolve, 500))
@@ -419,7 +445,24 @@
       </div>
       <span class={['tag', quickStateClass(quick.state)]}>{quickStateLabel(quick.state)}</span>
     </div>
-    <p class="quick-note">{t($locale, 'qa.autoNote')}</p>
+    <div class="quick-provider">
+      <label>
+        <span>{t($locale, 'qa.provider')}</span>
+        <select bind:value={providerChoice} disabled={busy || quickOn}>
+          {#each providers as item (item.id)}
+            <option value={item.id} disabled={!item.available}>
+              {providerLabel(item.id)}
+            </option>
+          {/each}
+        </select>
+      </label>
+      {#if quickOn}
+        <small>{t($locale, 'qa.providerLocked')}</small>
+      {:else if !providerAvailable}
+        <small class="quick-warn">{t($locale, 'qa.providerUnavailable')}</small>
+      {/if}
+    </div>
+    <p class="quick-note">{providerNote}</p>
     {#if quick.error}
       <p class="cw-error" role="alert">{quick.error}</p>
     {/if}
@@ -458,7 +501,12 @@
           {busy ? t($locale, 'qa.busy') : t($locale, 'qa.deactivate')}
         </button>
       {:else}
-        <button type="button" class="primary" disabled={busy} onclick={activate}>
+        <button
+          type="button"
+          class="primary"
+          disabled={busy || !providerAvailable}
+          onclick={activate}
+        >
           {busy ? t($locale, 'qa.starting') : t($locale, 'qa.activate')}
         </button>
       {/if}
@@ -704,6 +752,31 @@
   }
   .quick-head small {
     margin-top: 2px;
+  }
+  .quick-provider {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 12px;
+  }
+  .quick-provider label {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .quick-provider select {
+    max-width: 320px;
+    padding: 7px 9px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+  }
+  .quick-warn {
+    color: var(--danger);
   }
   .quick-note {
     margin: 10px 0 12px;

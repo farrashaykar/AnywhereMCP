@@ -7,31 +7,43 @@ rumah di belakang NAT tidak bisa menerima koneksi masuk secara langsung.
 
 Buka **Koneksi** di konsol desktop lalu pakai panel **Hubungkan AI web**. Jalur
 bawaannya satu klik: panel membuat token read-only permanen dan menjalankan
-Quick Tunnel publik sementara secara otomatis. Tidak perlu akun Cloudflare dan
-tidak perlu domain.
+Quick Tunnel publik sementara secara otomatis. Pilih salah satu dari tiga
+provider di **Provider tunnel**: Cloudflare Quick Tunnel (bawaan), localhost.run
+lewat OpenSSH, atau Pinggy lewat OpenSSH. Tidak perlu akun dan tidak perlu domain
+untuk ketiganya.
 
 ## Bawaan: Quick Tunnel otomatis
 
-1. Klik **Aktifkan akses AI web**.
-2. Panel membuat token read-only bernama `AI web` dengan akses hanya ke
+1. Pilih **Provider tunnel** jika tidak ingin memakai Cloudflare.
+2. Klik **Aktifkan akses AI web**.
+3. Panel membuat token read-only bernama `AI web` dengan akses hanya ke
    `list_files` dan `read_file`. Token tidak punya masa berlaku dan tetap sama
    setelah restart sampai Anda mencabut atau merotasinya.
-3. Gateway mengunduh helper `cloudflared` versi tetap dengan verifikasi checksum
-   ke direktori state privat saat pertama dipakai, lalu menjalankan Cloudflare
-   Quick Tunnel ke `127.0.0.1:8931`.
-4. Panel menampilkan URL publik, misalnya
+4. Gateway menjalankan helper provider terpilih dan mempublikasikan
+   `127.0.0.1:8931`: Cloudflare mengunduh helper `cloudflared` versi tetap dengan
+   verifikasi checksum ke direktori state privat, sedangkan localhost.run dan
+   Pinggy memakai klien OpenSSH (`ssh`) di komputer. Pinggy membuat kunci privat
+   khusus di direktori state dan menambahkannya ke `quick_known_hosts` privat;
+   localhost.run terhubung dengan `nokey@localhost.run`.
+5. Panel menampilkan URL publik, misalnya
    `https://random-words.trycloudflare.com/mcp`, dan header
    `Authorization: Bearer <token>`. Salin keduanya ke aplikasi AI web dan
    opsional jalankan **Tes endpoint publik**.
-5. Pakai **Matikan akses publik** untuk menghentikan tunnel tanpa mencabut token.
+6. Pakai **Matikan akses publik** untuk menghentikan tunnel tanpa mencabut token.
    Pakai **Cabut akses** untuk mematikan tunnel, menghapus hostname, menghapus
    OAuth, dan mencabut token `AI web`.
 
 Sifat Quick Tunnel:
 
-- Memakai jaringan Cloudflare. Tidak butuh akun atau domain pengguna, tetapi URL
-  publik bersifat sementara dan berubah saat tunnel dinyalakan lagi atau
-  gateway restart. Token tetap sama sampai dicabut.
+- Ketiga provider memakai jaringan pihak ketiga. Tidak butuh akun atau domain
+  pengguna, tetapi URL publik bersifat sementara dan berubah saat tunnel
+  dinyalakan lagi atau gateway restart. Token tetap sama sampai dicabut.
+- **Cloudflare Quick Tunnel** memakai jaringan Cloudflare dan mengunduh helper
+  sendiri. **localhost.run** memakai OpenSSH; alamat gratis berganti dan berbagi
+  bandwidth. **Pinggy** memakai OpenSSH dengan kunci lokal yang dibuat otomatis;
+  tunnel gratis Pinggy kedaluwarsa setelah 60 menit. Panel menonaktifkan provider
+  bila OpenSSH (`ssh`, dan `ssh-keygen` untuk Pinggy) tidak ada di komputer.
+  Matikan akses publik sebelum mengganti provider.
 - Setelah restart, panel menampilkan status token aktif tetapi tidak menampilkan
   ulang token demi keamanan. Jika perlu salinan baru, pilih **Rotasi token**;
   URL publik tidak berubah saat rotasi.
@@ -133,8 +145,11 @@ endpoint publik**. Konfigurasi manual `AMCP_OAUTH_*` ada di
 | Aplikasi AI web menolak token setelah restart | Token tetap valid setelah restart; pastikan URL sudah diperbarui ke URL Quick Tunnel yang baru |
 | Token hilang setelah restart | Pilih **Rotasi token** untuk membuat salinan baru; URL publik tetap sama |
 | Metadata OAuth gagal | OAuth butuh hostname tetap; pakai jalur relay sendiri atau perbarui hostname OAuth setelah Quick Tunnel restart |
-| URL publik berubah | Cloudflare Quick Tunnel memang sementara; matikan dan nyalakan lagi, lalu perbarui URL di aplikasi AI web |
+| URL publik berubah | Quick Tunnel memang sementara; matikan dan nyalakan lagi, lalu perbarui URL di aplikasi AI web |
+| Provider nonaktif di daftar | Pasang OpenSSH agar `ssh` (dan `ssh-keygen` untuk Pinggy) ada di PATH, lalu muat ulang panel |
+| Pinggy berhenti setelah satu jam | Tunnel gratis Pinggy kedaluwarsa setelah 60 menit; aktifkan lagi atau pilih provider lain |
 
 Pilih **Cabut akses** setelah selesai. Tombol itu menghentikan tunnel, menghapus
-URL publik, menghapus OAuth untuk akses terkelola, dan mencabut token `AI web`.
-**Kill switch** merah juga memutus Quick Tunnel dan mencabut semua token.
+URL publik, menghapus OAuth untuk akses terkelola, menghapus kunci SSH khusus
+dan file known-hosts, lalu mencabut token `AI web`. **Kill switch** merah juga
+memutus Quick Tunnel dan mencabut semua token.

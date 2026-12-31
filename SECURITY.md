@@ -144,17 +144,24 @@ still open. Sign-off is recorded here before the beta.
   the eight `AMCP_OAUTH_*` values to private `service.env`, applies the
   resource server in memory without restart, returns no secrets, and is cleared
   by Disconnect access or `{clear:true}`.
-- **Automatic Quick Tunnel.** `quick_tunnel` runs a Cloudflare Quick Tunnel
-  helper only for validated `*.trycloudflare.com` hostnames. The helper is
-  downloaded from the pinned `cloudflared` release with a per-platform SHA-256
-  check into a private tools directory, or supplied through
-  `AMCP_CLOUDFLARED_BIN` outside the workspace; it is spawned without a shell,
-  killed on stop, cleanup, kill switch or process exit, and its hostname is
-  removed from the allowlist when stopped. The token remains in the hashed
-  agent database across restarts and turns off/on; `Revoke access` clears the
-  helper, hostname, OAuth mapping and `AI web` tokens. Cloudflare terminates
-  TLS for this provider, so the traffic is visible to Cloudflare as documented
-  in the panel; the owner API is never forwarded.
+- **Automatic Quick Tunnel.** `quick_tunnel` supports Cloudflare Quick Tunnel
+  and OpenSSH-based localhost.run and Pinggy free tunnels. Cloudflare helper
+  downloads are pinned by release and SHA-256 into a private tools directory,
+  or supplied through `AMCP_CLOUDFLARED_BIN` outside the workspace, and only
+  validated `*.trycloudflare.com` hostnames are accepted. localhost.run uses
+  `ssh` with `nokey@localhost.run` and accepts only `*.lhr.life`,
+  `*.lhr.rocks` and `*.localhost.run`; Pinggy uses `ssh` with a dedicated
+  generated key in the private state directory, `BatchMode=yes`,
+  `StrictHostKeyChecking=accept-new` against a private `quick_known_hosts`
+  file, `free.pinggy.io` and accepts only `*.pinggy-free.link` and
+  `*.free.pinggy.net`. Helpers are spawned without a shell, killed on stop,
+  cleanup, kill switch or process exit, and hostnames are removed from the
+  allowlist when stopped or switched. The token remains in the hashed agent
+  database across restarts and turns off/on; `Revoke access` clears the
+  helper, hostname, OAuth mapping, dedicated SSH key/known-hosts files and
+  `AI web` tokens. Cloudflare, localhost.run or Pinggy terminates TLS for the
+  selected provider, so traffic is visible to that provider as documented in
+  the panel; the owner API is never forwarded.
 - **Updates (if added later).** Update packages are downloaded over HTTPS,
   verified against signed release metadata and SHA-256 checksums, refuse
   downgrade, and stage atomically before launch. No silent update, telemetry or

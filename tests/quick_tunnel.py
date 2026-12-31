@@ -27,7 +27,41 @@ class QuickTunnel(unittest.TestCase):
             "while true; do sleep 1; done\n"
         )
         self.fake.chmod(self.fake.stat().st_mode | stat.S_IXUSR)
-        self.env = {"AMCP_CLOUDFLARED_BIN": str(self.fake)}
+        self.bin_dir = h.root / "bin"
+        self.bin_dir.mkdir()
+        ssh = self.bin_dir / "ssh"
+        ssh.write_text(
+            "#!/bin/sh\n"
+            'for arg in "$@"; do\n'
+            '  case "$arg" in\n'
+            '    nokey@localhost.run) echo "tunneled with tls termination, https://quick-lr.app.lhr.life"; break;;\n'
+            '    free.pinggy.io) echo "https://quick-pg.run.pinggy-free.link"; break;;\n'
+            "  esac\n"
+            "done\n"
+            "echo fake > quick_known_hosts\n"
+            "trap 'exit 0' TERM INT\n"
+            "while true; do sleep 1; done\n"
+        )
+        ssh.chmod(ssh.stat().st_mode | stat.S_IXUSR)
+        keygen = self.bin_dir / "ssh-keygen"
+        keygen.write_text(
+            "#!/bin/sh\n"
+            'path=""\n'
+            'while [ $# -gt 0 ]; do\n'
+            '  if [ "$1" = "-f" ]; then shift; path="$1"; fi\n'
+            "  shift\n"
+            "done\n"
+            'if [ -n "$path" ]; then\n'
+            '  printf "FAKE PRIVATE KEY\\n" > "$path"\n'
+            '  printf "ssh-ed25519 AAAA fake\\n" > "$path.pub"\n'
+            "fi\n"
+            "exit 0\n"
+        )
+        keygen.chmod(keygen.stat().st_mode | stat.S_IXUSR)
+        self.env = {
+            "AMCP_CLOUDFLARED_BIN": str(self.fake),
+            "PATH": str(self.bin_dir) + os.pathsep + os.environ.get("PATH", ""),
+        }
         h.start(self.env)
 
     def wait_state(self, state, timeout=10):
@@ -46,6 +80,13 @@ class QuickTunnel(unittest.TestCase):
         self.assertIn(result["state"], ("starting", "on"))
         snapshot = self.wait_state("on")
         self.assertEqual(snapshot["quick_tunnel"]["provider"], "cloudflare")
+        providers = {
+            item["id"]: item["available"]
+            for item in snapshot["quick_tunnel"]["providers"]
+        }
+        self.assertEqual(
+            providers, {"cloudflare": True, "localhostrun": True, "pinggy": True}
+        )
         self.assertEqual(
             snapshot["quick_tunnel"]["endpoint"],
             "https://quick-one.trycloudflare.com/mcp",
@@ -104,6 +145,67 @@ class QuickTunnel(unittest.TestCase):
             {"action": "start", "extra": True},
             {"action": "unknown"},
             {},
+        ):
+            with self.assertRaises(httpx.HTTPStatusError):
+                h.owner("quick_tunnel", **bad)
+
+    def test_ssh_providers_switch_and_cleanup(self):
+        h = self.h
+        token = h.issue("--read-only")["token"]
+        result = h.owner("quick_tunnel", action="start", provider="localhostrun")
+        self.assertEqual(result["provider"], "localhostrun")
+        snapshot = self.wait_state("on")
+        self.assertEqual(snapshot["quick_tunnel"]["provider"], "localhostrun")
+        self.assertEqual(
+            snapshot["quick_tunnel"]["endpoint"],
+            "https://quick-lr.app.lhr.life/mcp",
+        )
+        self.assertEqual(snapshot["tunnels"], ["https://quick-lr.app.lhr.life/mcp"])
+        self.assertFalse(h.call(token, "list_files")["isError"])
+
+        h.owner("quick_tunnel", action="stop")
+        self.assertEqual(h.owner()["tunnels"], [])
+        h.owner("quick_tunnel", action="start", provider="pinggy")
+        snapshot = self.wait_state("on")
+        self.assertEqual(snapshot["quick_tunnel"]["provider"], "pinggy")
+        self.assertEqual(
+            snapshot["quick_tunnel"]["endpoint"],
+            "https://quick-pg.run.pinggy-free.link/mcp",
+        )
+        self.assertEqual(
+            snapshot["tunnels"], ["https://quick-pg.run.pinggy-free.link/mcp"]
+        )
+        key = h.home / "quick_ssh_key"
+        self.assertTrue(key.is_file())
+        self.assertEqual(stat.S_IMODE(key.stat().st_mode), 0o600)
+        self.assertTrue((h.home / "quick_known_hosts").is_file())
+        self.assertFalse(h.call(token, "list_files")["isError"])
+
+        # Switching provider while active must replace the old hostname.
+        h.owner("quick_tunnel", action="start", provider="localhostrun")
+        snapshot = self.wait_state("on")
+        self.assertEqual(snapshot["quick_tunnel"]["provider"], "localhostrun")
+        self.assertEqual(
+            snapshot["quick_tunnel"]["endpoint"],
+            "https://quick-lr.app.lhr.life/mcp",
+        )
+        self.assertEqual(snapshot["tunnels"], ["https://quick-lr.app.lhr.life/mcp"])
+        self.assertEqual(len(snapshot["agents"]), 1)
+
+        cleaned = h.owner("quick_tunnel", action="cleanup")
+        self.assertFalse(cleaned["configured"])
+        self.assertFalse((h.home / "quick.toml").exists())
+        self.assertFalse(key.exists())
+        self.assertFalse((h.home / "quick_ssh_key.pub").exists())
+        self.assertFalse((h.home / "quick_known_hosts").exists())
+        self.assertEqual(h.owner()["tunnels"], [])
+        self.assertEqual(len(h.owner()["agents"]), 1)
+        self.assertFalse(h.call(token, "list_files")["isError"])
+
+        for bad in (
+            {"action": "start", "provider": "evil"},
+            {"action": "start", "provider": 1},
+            {"action": "stop", "provider": "pinggy"},
         ):
             with self.assertRaises(httpx.HTTPStatusError):
                 h.owner("quick_tunnel", **bad)

@@ -1,6 +1,7 @@
 //! Automatic one-click public Quick Tunnel managed by the gateway.
-//! The current provider is Cloudflare Quick Tunnel. The persisted provider
-//! field leaves room for a managed AnywhereMCP relay without a schema change.
+//! Supports Cloudflare Quick Tunnel and OpenSSH-based localhost.run or Pinggy
+//! free tunnels. The persisted provider field also leaves room for a managed
+//! AnywhereMCP relay without a schema change.
 use crate::{App, config};
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
@@ -31,13 +32,52 @@ unsafe extern "C" {
     fn prctl(option: i32, arg2: i32, arg3: usize, arg4: usize, arg5: usize) -> i32;
 }
 
-const PROVIDER: &str = "cloudflare";
 const FILE: &str = "quick.toml";
 const CLOUDFLARED_VERSION: &str = "2026.12.2";
 const MAX_DOWNLOAD_BYTES: u64 = 128 * 1024 * 1024;
+const QUICK_SSH_KEY: &str = "quick_ssh_key";
+const QUICK_KNOWN_HOSTS: &str = "quick_known_hosts";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Provider {
+    Cloudflare,
+    LocalhostRun,
+    Pinggy,
+}
+
+impl Provider {
+    const ALL: [Provider; 3] = [
+        Provider::Cloudflare,
+        Provider::LocalhostRun,
+        Provider::Pinggy,
+    ];
+
+    fn id(self) -> &'static str {
+        match self {
+            Provider::Cloudflare => "cloudflare",
+            Provider::LocalhostRun => "localhostrun",
+            Provider::Pinggy => "pinggy",
+        }
+    }
+
+    fn parse(value: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|provider| provider.id() == value)
+    }
+
+    fn host_allowed(self, host: &str) -> bool {
+        let suffixes: &[&str] = match self {
+            Provider::Cloudflare => &[".trycloudflare.com"],
+            Provider::LocalhostRun => &[".lhr.life", ".lhr.rocks", ".localhost.run"],
+            Provider::Pinggy => &[".pinggy-free.link", ".free.pinggy.net"],
+        };
+        suffixes.iter().any(|suffix| host.ends_with(suffix))
+    }
+}
 
 fn default_provider() -> String {
-    PROVIDER.to_owned()
+    Provider::Cloudflare.id().to_owned()
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -73,14 +113,12 @@ fn load_config(home: &Path) -> Result<Option<QuickConfig>> {
         return Ok(None);
     };
     let config: QuickConfig = toml::from_str(&raw).context("Invalid quick.toml")?;
-    ensure!(
-        config.provider == PROVIDER,
-        "Unsupported Quick Tunnel provider in quick.toml"
-    );
+    let provider = Provider::parse(&config.provider)
+        .context("Unsupported Quick Tunnel provider in quick.toml")?;
     if let Some(host) = &config.host {
         let host = crate::access::parse_host_name(host)?;
         ensure!(
-            host.ends_with(".trycloudflare.com"),
+            provider.host_allowed(&host),
             "Invalid Quick Tunnel hostname in quick.toml"
         );
     }
@@ -115,10 +153,22 @@ impl QuickTunnel {
     pub fn status(&self) -> Value {
         let state = lock(&self.state);
         let enabled = state.config.as_ref().is_some_and(|item| item.enabled);
+        let providers: Vec<Value> = Provider::ALL
+            .iter()
+            .map(|provider| {
+                let reason = provider_unavailable_reason(*provider);
+                json!({
+                    "id": provider.id(),
+                    "available": reason.is_none(),
+                    "reason": reason,
+                })
+            })
+            .collect();
         json!({
             "configured": state.config.is_some(),
             "enabled": enabled,
             "provider": state.config.as_ref().map(|item| item.provider.clone()).unwrap_or_else(default_provider),
+            "providers": providers,
             "state": state.phase,
             "endpoint": state.endpoint,
             "host": state.host,
@@ -214,6 +264,26 @@ async fn remove_host(app: &App, host: &str) -> Result<()> {
     Ok(())
 }
 
+async fn remove_registered_hosts(
+    app: &App,
+    config: &Option<QuickConfig>,
+    live: Option<String>,
+) -> Result<()> {
+    let mut hosts = Vec::new();
+    if let Some(host) = config.as_ref().and_then(|item| item.host.clone()) {
+        hosts.push(host);
+    }
+    if let Some(host) = live
+        && !hosts.contains(&host)
+    {
+        hosts.push(host);
+    }
+    for host in hosts {
+        remove_host(app, &host).await?;
+    }
+    Ok(())
+}
+
 async fn switch_host(app: &App, old: Option<&str>, new: &str) -> Result<()> {
     let db = app.db.lock().await;
     if let Some(old) = old
@@ -234,7 +304,7 @@ async fn switch_host(app: &App, old: Option<&str>, new: &str) -> Result<()> {
     Ok(())
 }
 
-fn parse_quick_url(line: &str) -> Option<String> {
+fn parse_quick_url(provider: Provider, line: &str) -> Option<String> {
     let clean: String = line.chars().filter(|c| !c.is_control()).collect();
     let start = clean.find("https://")?;
     let rest = &clean[start + "https://".len()..];
@@ -260,10 +330,236 @@ fn parse_quick_url(line: &str) -> Option<String> {
         return None;
     }
     let host = url.host_str()?.to_ascii_lowercase();
-    if !host.ends_with(".trycloudflare.com") {
+    if !provider.host_allowed(&host) {
         return None;
     }
     crate::access::parse_host_name(&host).ok()
+}
+
+fn find_program(name: &str) -> Option<PathBuf> {
+    let file = if cfg!(windows) {
+        format!("{name}.exe")
+    } else {
+        name.to_owned()
+    };
+    std::env::var_os("PATH").and_then(|paths| {
+        std::env::split_paths(&paths).find_map(|dir| {
+            let candidate = dir.join(&file);
+            candidate.is_file().then_some(candidate)
+        })
+    })
+}
+
+fn provider_unavailable_reason(provider: Provider) -> Option<String> {
+    match provider {
+        Provider::Cloudflare => None,
+        Provider::LocalhostRun => find_program("ssh")
+            .is_none()
+            .then(|| "Install OpenSSH (ssh) to use localhost.run".to_owned()),
+        Provider::Pinggy => {
+            if find_program("ssh").is_none() {
+                Some("Install OpenSSH (ssh) to use Pinggy".to_owned())
+            } else if find_program("ssh-keygen").is_none() {
+                Some("Install OpenSSH ssh-keygen to use Pinggy".to_owned())
+            } else {
+                None
+            }
+        }
+    }
+}
+
+fn outside_workspace(app: &App, path: PathBuf) -> Result<PathBuf> {
+    let workspace = app
+        .config
+        .workspace
+        .canonicalize()
+        .unwrap_or_else(|_| app.config.workspace.clone());
+    let resolved = path.canonicalize().unwrap_or(path);
+    ensure!(
+        !resolved.starts_with(&workspace),
+        "Keep Quick Tunnel helpers outside the workspace"
+    );
+    Ok(resolved)
+}
+
+fn ensure_known_hosts(app: &App) -> Result<()> {
+    let path = app.home.join(QUICK_KNOWN_HOSTS);
+    if let Ok(meta) = fs::symlink_metadata(&path) {
+        ensure!(
+            !meta.file_type().is_symlink() && meta.is_file(),
+            "{} must be a regular file",
+            path.display()
+        );
+    }
+    Ok(())
+}
+
+fn restrict_private_file(path: &Path, mode: u32) -> Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(path, fs::Permissions::from_mode(mode))?;
+    }
+    #[cfg(not(unix))]
+    let _ = (path, mode);
+    Ok(())
+}
+
+async fn ensure_ssh_key(app: &App) -> Result<()> {
+    let key = app.home.join(QUICK_SSH_KEY);
+    if is_regular_file(&key)? {
+        restrict_private_file(&key, 0o600)?;
+        return Ok(());
+    }
+    let keygen = outside_workspace(
+        app,
+        find_program("ssh-keygen").context("OpenSSH ssh-keygen is required for Pinggy")?,
+    )?;
+    let public = app.home.join(format!("{QUICK_SSH_KEY}.pub"));
+    if let Ok(meta) = fs::symlink_metadata(&public) {
+        ensure!(
+            !meta.file_type().is_symlink() && meta.is_file(),
+            "{} must be a regular file",
+            public.display()
+        );
+        let _ = fs::remove_file(&public);
+    }
+    let status = Command::new(&keygen)
+        .args([
+            "-q",
+            "-t",
+            "ed25519",
+            "-N",
+            "",
+            "-C",
+            "anywheremcp-quick-tunnel",
+            "-f",
+        ])
+        .arg(&key)
+        .current_dir(&app.home)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .await
+        .context("Generate Pinggy SSH key")?;
+    ensure!(
+        status.success() || is_regular_file(&key)?,
+        "Generate Pinggy SSH key"
+    );
+    let meta = fs::symlink_metadata(&key)?;
+    ensure!(
+        !meta.file_type().is_symlink() && meta.is_file(),
+        "{} must be a regular file",
+        key.display()
+    );
+    restrict_private_file(&key, 0o600)?;
+    Ok(())
+}
+
+fn remove_quick_ssh_state(app: &App) {
+    let public = format!("{QUICK_SSH_KEY}.pub");
+    for name in [QUICK_SSH_KEY, public.as_str(), QUICK_KNOWN_HOSTS] {
+        let path = app.home.join(name);
+        if let Ok(meta) = fs::symlink_metadata(&path)
+            && !meta.file_type().is_symlink()
+            && meta.is_file()
+        {
+            let _ = fs::remove_file(&path);
+        }
+    }
+}
+
+struct Launch {
+    program: PathBuf,
+    args: Vec<String>,
+}
+
+async fn build_launch(app: &App, provider: Provider) -> Result<Launch> {
+    let port = app.config.mcp_port;
+    match provider {
+        Provider::Cloudflare => {
+            let binary = ensure_cloudflared(app).await?;
+            let local = format!("http://127.0.0.1:{port}/");
+            Ok(Launch {
+                program: binary,
+                args: vec![
+                    "tunnel".into(),
+                    "--no-autoupdate".into(),
+                    "--url".into(),
+                    local,
+                ],
+            })
+        }
+        Provider::LocalhostRun => {
+            let program = outside_workspace(
+                app,
+                find_program("ssh").context("OpenSSH ssh is required for localhost.run")?,
+            )?;
+            ensure_known_hosts(app)?;
+            let mut args: Vec<String> = [
+                "-T",
+                "-o",
+                "BatchMode=yes",
+                "-o",
+                "StrictHostKeyChecking=accept-new",
+                "-o",
+                "UserKnownHostsFile=quick_known_hosts",
+                "-o",
+                "ExitOnForwardFailure=yes",
+                "-o",
+                "ConnectTimeout=15",
+                "-o",
+                "ServerAliveInterval=30",
+                "-o",
+                "ServerAliveCountMax=3",
+            ]
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+            args.push("-R".into());
+            args.push(format!("80:127.0.0.1:{port}"));
+            args.push("nokey@localhost.run".into());
+            Ok(Launch { program, args })
+        }
+        Provider::Pinggy => {
+            let program = outside_workspace(
+                app,
+                find_program("ssh").context("OpenSSH ssh is required for Pinggy")?,
+            )?;
+            ensure_ssh_key(app).await?;
+            ensure_known_hosts(app)?;
+            let key = app.home.join(QUICK_SSH_KEY);
+            let mut args: Vec<String> = [
+                "-T",
+                "-o",
+                "BatchMode=yes",
+                "-o",
+                "StrictHostKeyChecking=accept-new",
+                "-o",
+                "UserKnownHostsFile=quick_known_hosts",
+                "-o",
+                "ExitOnForwardFailure=yes",
+                "-o",
+                "ConnectTimeout=15",
+                "-o",
+                "ServerAliveInterval=30",
+                "-o",
+                "ServerAliveCountMax=3",
+                "-o",
+                "IdentitiesOnly=yes",
+                "-i",
+            ]
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+            args.push(key.display().to_string());
+            args.extend(["-p".into(), "443".into()]);
+            args.push(format!("-R0:127.0.0.1:{port}"));
+            args.push("free.pinggy.io".into());
+            Ok(Launch { program, args })
+        }
+    }
 }
 
 fn cloudflared_asset() -> Result<(&'static str, &'static str, bool)> {
@@ -492,14 +788,16 @@ async fn run_inner(
     cancel: &mut watch::Receiver<bool>,
     generation: u64,
 ) -> Result<()> {
-    let binary = ensure_cloudflared(app).await?;
+    let provider =
+        Provider::parse(&config.provider).context("Unsupported Quick Tunnel provider")?;
+    let launch = build_launch(app, provider).await?;
     if *cancel.borrow() {
         return Ok(());
     }
-    let local = format!("http://127.0.0.1:{}/", app.config.mcp_port);
-    let mut command = Command::new(&binary);
+    let mut command = Command::new(&launch.program);
     command
-        .args(["tunnel", "--no-autoupdate", "--url", &local])
+        .args(&launch.args)
+        .current_dir(&app.home)
         .env("NO_COLOR", "1")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -520,7 +818,7 @@ async fn run_inner(
     command.creation_flags(crate::harness::win_job::CREATE_SUSPENDED | 0x0800_0000);
     let mut child = command
         .spawn()
-        .with_context(|| format!("Start Quick Tunnel helper {}", binary.display()))?;
+        .with_context(|| format!("Start Quick Tunnel helper {}", launch.program.display()))?;
     #[cfg(windows)]
     let _process_job = {
         let raw = child
@@ -553,7 +851,7 @@ async fn run_inner(
             line = out.next_line(), if !out_done => {
                 match line {
                     Ok(Some(text)) => {
-                        if let Some(found) = parse_quick_url(&text) {
+                        if let Some(found) = parse_quick_url(provider, &text) {
                             host = Some(found);
                         } else {
                             push_tail(&mut tail, &text);
@@ -566,7 +864,7 @@ async fn run_inner(
             line = err.next_line(), if !err_done => {
                 match line {
                     Ok(Some(text)) => {
-                        if let Some(found) = parse_quick_url(&text) {
+                        if let Some(found) = parse_quick_url(provider, &text) {
                             host = Some(found);
                         } else {
                             push_tail(&mut tail, &text);
@@ -651,30 +949,57 @@ async fn run_inner(
 
 pub async fn control(app: &App, args: Value) -> Result<Value> {
     let object = args.as_object().context("Expected a Quick Tunnel action")?;
-    ensure!(object.len() == 1, "Use one Quick Tunnel action");
+    ensure!(
+        object
+            .keys()
+            .all(|key| matches!(key.as_str(), "action" | "provider")),
+        "Unknown Quick Tunnel setting"
+    );
     let action = object
         .get("action")
         .and_then(Value::as_str)
         .context("Choose start, stop, cleanup or status")?;
+    if action != "start" {
+        ensure!(
+            !object.contains_key("provider"),
+            "Provider only applies to start"
+        );
+    }
     match action {
         "start" => {
             ensure!(
                 !app.db.lock().await.locked()?,
                 "Emergency lock active. Review and unlock before making changes."
             );
-            let config = app.quick.config().unwrap_or(QuickConfig {
-                provider: default_provider(),
-                enabled: false,
-                host: None,
-            });
-            ensure!(
-                config.provider == PROVIDER,
-                "Unsupported Quick Tunnel provider"
-            );
+            let requested = match object.get("provider") {
+                None | Some(Value::Null) => None,
+                Some(Value::String(value)) => {
+                    Some(Provider::parse(value).context("Unsupported Quick Tunnel provider")?)
+                }
+                Some(_) => bail!("Provider must be a string"),
+            };
+            let config = app.quick.config();
+            let current_provider = config
+                .as_ref()
+                .and_then(|item| Provider::parse(&item.provider))
+                .unwrap_or(Provider::Cloudflare);
+            let provider = requested.unwrap_or(current_provider);
+            if let Some(reason) = provider_unavailable_reason(provider) {
+                bail!("{reason}");
+            }
+            if provider != current_provider {
+                let live = app.quick.stop_active("off", None);
+                remove_registered_hosts(app, &config, live).await?;
+            }
+            let host = if provider == current_provider {
+                config.as_ref().and_then(|item| item.host.clone())
+            } else {
+                None
+            };
             let updated = QuickConfig {
-                provider: config.provider,
+                provider: provider.id().to_owned(),
                 enabled: true,
-                host: config.host,
+                host,
             };
             save_config(&app.home, &updated)?;
             app.quick.set_config(updated.clone());
@@ -692,18 +1017,7 @@ pub async fn control(app: &App, args: Value) -> Result<Value> {
         "stop" => {
             let config = app.quick.config();
             let live = app.quick.stop_active("off", None);
-            let mut hosts = Vec::new();
-            if let Some(host) = config.as_ref().and_then(|item| item.host.clone()) {
-                hosts.push(host);
-            }
-            if let Some(host) = live
-                && !hosts.contains(&host)
-            {
-                hosts.push(host);
-            }
-            for host in hosts {
-                remove_host(app, &host).await?;
-            }
+            remove_registered_hosts(app, &config, live).await?;
             if let Some(config) = config {
                 let updated = QuickConfig {
                     provider: config.provider,
@@ -722,19 +1036,9 @@ pub async fn control(app: &App, args: Value) -> Result<Value> {
         "cleanup" => {
             let config = app.quick.config();
             let live = app.quick.stop_active("off", None);
-            let mut hosts = Vec::new();
-            if let Some(host) = config.as_ref().and_then(|item| item.host.clone()) {
-                hosts.push(host);
-            }
-            if let Some(host) = live
-                && !hosts.contains(&host)
-            {
-                hosts.push(host);
-            }
-            for host in hosts {
-                remove_host(app, &host).await?;
-            }
+            remove_registered_hosts(app, &config, live).await?;
             config::remove_private_file(&app.home, FILE)?;
+            remove_quick_ssh_state(app);
             app.quick.clear_config();
             app.db
                 .lock()
@@ -772,18 +1076,8 @@ pub async fn emergency_stop(app: &App) {
     let live = app
         .quick
         .stop_active("stopped", Some("Emergency lock active".into()));
-    let mut hosts = Vec::new();
-    if let Some(host) = config.as_ref().and_then(|item| item.host.clone()) {
-        hosts.push(host);
-    }
-    if let Some(host) = live
-        && !hosts.contains(&host)
-    {
-        hosts.push(host);
-    }
-    for host in hosts {
-        let _ = remove_host(app, &host).await;
-    }
+    let _ = remove_registered_hosts(app, &config, live).await;
+    remove_quick_ssh_state(app);
     if let Some(config) = config {
         let updated = QuickConfig {
             provider: config.provider,
@@ -800,14 +1094,30 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parses_cloudflare_quick_urls_only() {
+    fn parses_quick_urls_per_provider() {
         assert_eq!(
-            parse_quick_url("INF |  https://blue-cat.trycloudflare.com  |").as_deref(),
+            parse_quick_url(
+                Provider::Cloudflare,
+                "INF |  https://blue-cat.trycloudflare.com  |"
+            )
+            .as_deref(),
             Some("blue-cat.trycloudflare.com")
         );
         assert_eq!(
-            parse_quick_url("INF https://a-b.trycloudflare.com/").as_deref(),
+            parse_quick_url(Provider::Cloudflare, "INF https://a-b.trycloudflare.com/").as_deref(),
             Some("a-b.trycloudflare.com")
+        );
+        assert_eq!(
+            parse_quick_url(
+                Provider::LocalhostRun,
+                "tunneled with tls termination, https://5eda5bba193d6e.app.lhr.life"
+            )
+            .as_deref(),
+            Some("5eda5bba193d6e.app.lhr.life")
+        );
+        assert_eq!(
+            parse_quick_url(Provider::Pinggy, "https://bkare-2402.run.pinggy-free.link").as_deref(),
+            Some("bkare-2402.run.pinggy-free.link")
         );
         for bad in [
             "https://evil.example/mcp",
@@ -820,7 +1130,19 @@ mod tests {
             "https://blue-cat.trycloudflare.com.evil.example",
             "no url here",
         ] {
-            assert_eq!(parse_quick_url(bad), None, "{bad}");
+            assert_eq!(parse_quick_url(Provider::Cloudflare, bad), None, "{bad}");
         }
+        assert_eq!(
+            parse_quick_url(Provider::LocalhostRun, "https://blue-cat.trycloudflare.com"),
+            None
+        );
+        assert_eq!(
+            parse_quick_url(Provider::Pinggy, "https://evil.example"),
+            None
+        );
+        assert_eq!(
+            parse_quick_url(Provider::Cloudflare, "https://5eda5bba193d6e.app.lhr.life"),
+            None
+        );
     }
 }

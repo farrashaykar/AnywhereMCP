@@ -912,8 +912,19 @@ const en = {
   'qa.on': 'Active',
   'qa.error': 'Error',
   'qa.stopped': 'Stopped',
+  'qa.provider': 'Tunnel provider',
+  'qa.providerLocked': 'Turn public access off to change the provider.',
+  'qa.providerUnavailable':
+    'This provider needs OpenSSH (ssh and ssh-keygen) installed on this computer.',
+  'qa.providerCloudflare': 'Cloudflare Quick Tunnel',
+  'qa.providerLocalhostRun': 'localhost.run (SSH)',
+  'qa.providerPinggy': 'Pinggy (SSH)',
   'qa.autoNote':
     'Uses Cloudflare Quick Tunnel: no account or domain is required. The public URL is temporary and changes when the tunnel restarts. The token does not change until you revoke it.',
+  'qa.noteLocalhostRun':
+    'Uses localhost.run over OpenSSH: no account or download is required. Free addresses rotate and share bandwidth; the public URL changes when the tunnel restarts. The token does not change until you revoke it.',
+  'qa.notePinggy':
+    'Uses Pinggy over OpenSSH with an automatically generated local key: no account is required. Free tunnels expire after 60 minutes and get a new public URL when restarted. The token does not change until you revoke it.',
   'qa.activate': 'Activate AI web access',
   'qa.deactivate': 'Turn public access off',
   'qa.activated': 'AI web access is active. Copy the URL and header to the AI web app.',
@@ -1849,8 +1860,19 @@ const id: Record<MessageKey, string> = {
   'qa.on': 'Aktif',
   'qa.error': 'Error',
   'qa.stopped': 'Dihentikan',
+  'qa.provider': 'Provider tunnel',
+  'qa.providerLocked': 'Matikan akses publik untuk mengganti provider.',
+  'qa.providerUnavailable':
+    'Provider ini butuh OpenSSH (ssh dan ssh-keygen) terpasang di komputer ini.',
+  'qa.providerCloudflare': 'Cloudflare Quick Tunnel',
+  'qa.providerLocalhostRun': 'localhost.run (SSH)',
+  'qa.providerPinggy': 'Pinggy (SSH)',
   'qa.autoNote':
     'Memakai Cloudflare Quick Tunnel: tidak butuh akun atau domain. URL publik bersifat sementara dan berubah saat tunnel dimulai ulang. Token tidak berubah sampai Anda mencabutnya.',
+  'qa.noteLocalhostRun':
+    'Memakai localhost.run lewat OpenSSH: tidak butuh akun atau unduhan. Alamat gratis berganti dan berbagi bandwidth; URL publik berubah saat tunnel dimulai ulang. Token tidak berubah sampai Anda mencabutnya.',
+  'qa.notePinggy':
+    'Memakai Pinggy lewat OpenSSH dengan kunci lokal yang dibuat otomatis: tidak butuh akun. Tunnel gratis kedaluwarsa setelah 60 menit dan mendapat URL publik baru saat dimulai ulang. Token tidak berubah sampai Anda mencabutnya.',
   'qa.activate': 'Aktifkan akses AI web',
   'qa.deactivate': 'Matikan akses publik',
   'qa.activated': 'Akses AI web aktif. Salin URL dan header ke aplikasi AI web.',

@@ -8,31 +8,43 @@ connections directly.
 
 Open **Connections** in the desktop console and use the **Connect AI web**
 panel. The default path is one click: it creates a persistent read-only token
-and starts a temporary public Quick Tunnel automatically. No Cloudflare account
-and no domain are required.
+and starts a temporary public Quick Tunnel automatically. Choose one of three
+providers in **Tunnel provider**: Cloudflare Quick Tunnel (default),
+localhost.run over OpenSSH, or Pinggy over OpenSSH. No account and no domain
+are required for any of them.
 
 ## Default: automatic Quick Tunnel
 
-1. Click **Activate AI web access**.
-2. The panel creates a read-only token named `AI web` with access to
+1. Pick a **Tunnel provider** if you do not want Cloudflare.
+2. Click **Activate AI web access**.
+3. The panel creates a read-only token named `AI web` with access to
    `list_files` and `read_file` only. The token has no expiry and stays the same
    across restarts until you revoke or rotate it.
-3. The gateway downloads a pinned, checksum-verified `cloudflared` helper into
-   its private state directory on first use and starts a Cloudflare Quick
-   Tunnel to `127.0.0.1:8931`.
-4. The panel shows the public URL, for example
+4. The gateway starts the selected provider helper and exposes
+   `127.0.0.1:8931`: Cloudflare downloads a pinned, checksum-verified
+   `cloudflared` helper into its private state directory, while localhost.run
+   and Pinggy use the computer's OpenSSH client (`ssh`). Pinggy generates a
+   dedicated private key under the state directory and adds it to a private
+   `quick_known_hosts` file; localhost.run connects with `nokey@localhost.run`.
+5. The panel shows the public URL, for example
    `https://random-words.trycloudflare.com/mcp`, and the
    `Authorization: Bearer <token>` header. Copy both into the AI web app and
    optionally choose **Test public endpoint**.
-5. Use **Turn public access off** to stop the tunnel without revoking the token.
+6. Use **Turn public access off** to stop the tunnel without revoking the token.
    Use **Revoke access** to stop the tunnel, remove its hostname, clear OAuth and
    revoke the `AI web` token.
 
 Quick Tunnel properties:
 
-- It uses Cloudflare's network. No account or user domain is needed, but the
-  public URL is temporary and changes when the tunnel is turned back on or the
-  gateway restarts. The token stays the same until revoked.
+- All three providers use a third-party network. No account or user domain is
+  needed, but the public URL is temporary and changes when the tunnel is turned
+  back on or the gateway restarts. The token stays the same until revoked.
+- **Cloudflare Quick Tunnel** uses Cloudflare's network and downloads its own
+  helper. **localhost.run** uses OpenSSH and free addresses rotate and share
+  bandwidth. **Pinggy** uses OpenSSH with an automatically generated local key;
+  free Pinggy tunnels expire after 60 minutes. The panel disables a provider
+  when OpenSSH (`ssh`, and `ssh-keygen` for Pinggy) is missing on the computer.
+  Turn public access off before changing provider.
 - After a restart the panel shows the active token status but does not reveal
   the token again for security. If you need a fresh copy, choose **Rotate
   token**; the public URL stays the same during rotation.
@@ -134,8 +146,11 @@ configuration is documented in [Connect a client](access.md).
 | The AI web app rejected the token after restart | The token stays valid after restart; confirm the URL was updated to the new Quick Tunnel URL |
 | I lost the token after restart | Choose **Rotate token** to issue a new copy; the public URL stays the same |
 | OAuth metadata fails | OAuth needs a stable hostname; use the own relay path or update the OAuth hostname after a Quick Tunnel restart |
-| The public URL changed | Cloudflare Quick Tunnel is temporary by design; turn it off and on, then update the URL in the AI web app |
+| The public URL changed | Quick Tunnel is temporary by design; turn it off and on, then update the URL in the AI web app |
+| A provider is disabled in the list | Install OpenSSH so `ssh` (and `ssh-keygen` for Pinggy) is in PATH, then refresh the panel |
+| Pinggy stopped after an hour | Free Pinggy tunnels expire after 60 minutes; activate again or choose another provider |
 
 Choose **Revoke access** when finished. It stops the tunnel, removes public
-URLs, clears OAuth for the managed access, and revokes the `AI web` token. The
-red **Kill switch** also cuts the Quick Tunnel and revokes every token.
+URLs, clears OAuth for the managed access, removes the dedicated SSH key and
+known-hosts files, and revokes the `AI web` token. The red **Kill switch** also
+cuts the Quick Tunnel and revokes every token.

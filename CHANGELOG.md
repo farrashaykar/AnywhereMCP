@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Add **Tunnel provider** choices for the automatic Quick Tunnel: Cloudflare
+  Quick Tunnel (default), localhost.run over OpenSSH (`nokey@localhost.run`), and
+  Pinggy over OpenSSH (`free.pinggy.io`, 60 minute free limit) with an
+  automatically generated dedicated SSH key. Snapshot `quick_tunnel.providers`
+  reports availability (`ssh` and `ssh-keygen`); `quick_tunnel {action, provider}`
+  accepts the selected provider, validates provider-specific hostname suffixes,
+  replaces the old hostname when switching, and revoke cleanup removes the
+  dedicated SSH key and known-hosts files.
 - Resolve Cloudflare Quick Tunnel hostnames through Cloudflare DNS over HTTPS
   during **Test public endpoint** so local resolvers that block or lag behind
   `trycloudflare.com` no longer cause false failures, and include the root error

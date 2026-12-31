@@ -177,6 +177,7 @@ export type Snapshot = {
     configured: boolean
     enabled: boolean
     provider: string
+    providers: { id: string; available: boolean; reason: string | null }[]
     state: string
     endpoint: string | null
     host: string | null
