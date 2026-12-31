@@ -42,6 +42,14 @@ jobs:
           sudo systemctl is-active --quiet anywheremcp-tunnel.service
           sudo test -f /etc/systemd/system/anywheremcp-tunnel.service
           sudo grep -q 'ExecStart=/usr/local/bin/anywheremcp --home /var/lib/anywheremcp-tunnel-test tunnel serve --host relay.test' /etc/systemd/system/anywheremcp-tunnel.service
+      - name: Diagnose relay
+        if: failure()
+        run: |
+          sudo systemctl status anywheremcp-tunnel.service --no-pager || true
+          sudo systemctl cat anywheremcp-tunnel.service --no-pager || true
+          sudo ls -la /run/anywheremcp-tunnel || true
+          sudo cat /run/anywheremcp-tunnel/relay.log || true
+          sudo journalctl -u anywheremcp-tunnel.service -n 40 --no-pager || true
       - name: Remove relay service
         if: always()
         run: |
