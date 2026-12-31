@@ -26,6 +26,8 @@ with tempfile.TemporaryDirectory() as tmp:
     )
     (state / "admin.key").write_text("a" * 64)
     if os.name != "nt":
+        os.chmod(state, 0o700)
+        os.chmod(state / "config.toml", 0o600)
         os.chmod(state / "admin.key", 0o600)
     env = {**os.environ, "AMCP_HOME": str(state)}
 
@@ -55,6 +57,14 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "admin.key" in (report.get("error") or ""), report
 
     if os.name != "nt":
+        (state / "config.toml").chmod(0o644)
+        loose_config = check()
+        assert loose_config.returncode != 0, loose_config.stdout
+        report = json.loads(loose_config.stdout)
+        assert report["ready"] is False, report
+        assert "permissions" in (report.get("error") or ""), report
+        (state / "config.toml").chmod(0o600)
+
         (state / "admin.key").write_text("a" * 64)
         os.chmod(state / "admin.key", 0o644)
         loose = check()

@@ -89,6 +89,7 @@ fn allowed_operation(op: &str) -> bool {
 enum InstanceLock {
     Held(#[allow(dead_code)] fs::File),
     AlreadyRunning,
+    Unavailable,
     Skipped,
 }
 
@@ -103,7 +104,7 @@ fn acquire_instance_lock(home: &Path) -> InstanceLock {
         .truncate(false)
         .open(home.join("desktop.lock"))
     else {
-        return InstanceLock::Skipped;
+        return InstanceLock::Unavailable;
     };
     match file.try_lock() {
         Ok(()) => InstanceLock::Held(file),
@@ -123,6 +124,9 @@ fn navigation_allowed(url: &Url) -> bool {
 }
 
 fn trusted_binary(binary: &Path, workspace: &Path) -> bool {
+    if !binary.is_absolute() {
+        return false;
+    }
     let expected = if cfg!(windows) {
         "anywheremcp.exe"
     } else {
@@ -135,6 +139,65 @@ fn trusted_binary(binary: &Path, workspace: &Path) -> bool {
         return false;
     };
     binary.is_file() && !binary.starts_with(workspace)
+}
+
+fn missing_state(home: &Path) -> String {
+    format!(
+        "No state in {}. Run anywheremcp init <workspace>, or anywheremcp start --init.",
+        home.display()
+    )
+}
+
+fn read_config(home: &Path) -> Result<RawConfig, String> {
+    if !home.is_absolute() {
+        return Err(format!(
+            "State directory must be an absolute path: {}",
+            home.display()
+        ));
+    }
+    let home_meta = fs::symlink_metadata(home).map_err(|_| missing_state(home))?;
+    if home_meta.file_type().is_symlink() || !home_meta.is_dir() {
+        return Err(format!(
+            "State directory {} must be a regular directory (mode 0700 on Unix).",
+            home.display()
+        ));
+    }
+    let path = home.join("config.toml");
+    let meta = fs::symlink_metadata(&path).map_err(|_| missing_state(home))?;
+    if meta.file_type().is_symlink() || !meta.is_file() {
+        return Err(format!(
+            "Config at {} must be a regular file.",
+            path.display()
+        ));
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if home_meta.permissions().mode() & 0o077 != 0 {
+            return Err(format!(
+                "Unsafe permissions on {}. Set mode 0700 or run anywheremcp start.",
+                home.display()
+            ));
+        }
+        if meta.permissions().mode() & 0o077 != 0 {
+            return Err(format!(
+                "Unsafe permissions on {}. Set mode 0600 or run anywheremcp start.",
+                path.display()
+            ));
+        }
+    }
+    let text = fs::read_to_string(&path).map_err(|_| missing_state(home))?;
+    let raw: RawConfig = toml::from_str(&text)
+        .map_err(|err| format!("Invalid config in {}: {err}", path.display()))?;
+    if raw.admin_port == 0
+        || raw.mcp_port == 0
+        || raw.admin_port == raw.mcp_port
+        || !raw.workspace.is_absolute()
+        || !raw.workspace.is_dir()
+    {
+        return Err(format!("Invalid ports or workspace in {}", path.display()));
+    }
+    Ok(raw)
 }
 
 fn read_owner_key(path: &Path) -> Result<String, String> {
@@ -179,7 +242,7 @@ struct GatewayConfig {
     mcp_port: u16,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Debug)]
 struct RawConfig {
     workspace: PathBuf,
     admin_port: u16,
@@ -246,41 +309,15 @@ impl DesktopState {
         let home = default_home();
         let mut error = None;
         let mut config = None;
-        let config_path = home.join("config.toml");
-        match fs::read_to_string(&config_path) {
-            Ok(text) => match toml::from_str::<RawConfig>(&text) {
-                Ok(raw)
-                    if raw.admin_port != 0
-                        && raw.mcp_port != 0
-                        && raw.admin_port != raw.mcp_port
-                        && raw.workspace.is_absolute()
-                        && raw.workspace.is_dir() =>
-                {
-                    config = Some(GatewayConfig {
-                        workspace: raw.workspace,
-                        admin_port: raw.admin_port,
-                        mcp_port: raw.mcp_port,
-                    });
-                }
-                Ok(_) => {
-                    error = Some(format!(
-                        "Invalid ports or workspace in {}",
-                        config_path.display()
-                    ));
-                }
-                Err(err) => {
-                    error = Some(format!(
-                        "Invalid config in {}: {err}",
-                        config_path.display()
-                    ));
-                }
-            },
-            Err(_) => {
-                error = Some(format!(
-                    "No state in {}. Run anywheremcp init <workspace>, or anywheremcp start --init.",
-                    home.display()
-                ));
+        match read_config(&home) {
+            Ok(raw) => {
+                config = Some(GatewayConfig {
+                    workspace: raw.workspace,
+                    admin_port: raw.admin_port,
+                    mcp_port: raw.mcp_port,
+                });
             }
+            Err(message) => error = Some(message),
         }
         let key_path = home.join("admin.key");
         let admin_key = match read_owner_key(&key_path) {
@@ -493,6 +530,10 @@ fn main() {
     let _instance_lock = match acquire_instance_lock(&default_home()) {
         InstanceLock::AlreadyRunning => {
             eprintln!("AnywhereMCP is already running.");
+            return;
+        }
+        InstanceLock::Unavailable => {
+            eprintln!("Cannot open the desktop lock file in the state directory.");
             return;
         }
         lock => lock,
@@ -708,6 +749,49 @@ mod tests {
         assert!(!trusted_binary(&inside, &workspace));
         assert!(!trusted_binary(&wrong, &workspace));
         assert!(!trusted_binary(&outside.join("missing"), &workspace));
+        assert!(!trusted_binary(Path::new(name), &workspace));
+        assert!(!trusted_binary(&Path::new("nested").join(name), &workspace));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn config_rejects_relative_state_directory() {
+        let error = read_config(Path::new("relative-state")).unwrap_err();
+        assert!(error.contains("absolute"), "{error}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn config_requires_private_state_directory_and_file() {
+        use std::os::unix::fs::{PermissionsExt, symlink};
+        let root = temp_dir("config");
+        let home = root.join("state");
+        let workspace = root.join("workspace");
+        fs::create_dir_all(&home).unwrap();
+        fs::create_dir_all(&workspace).unwrap();
+        fs::set_permissions(&home, fs::Permissions::from_mode(0o700)).unwrap();
+        let path = home.join("config.toml");
+        fs::write(
+            &path,
+            format!(
+                "workspace = \"{}\"\nadmin_port = 18932\nmcp_port = 18931\n",
+                workspace.display()
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        assert_eq!(read_config(&home).unwrap().admin_port, 18932);
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(read_config(&home).unwrap_err().contains("permissions"));
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        fs::set_permissions(&home, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(read_config(&home).unwrap_err().contains("permissions"));
+        fs::set_permissions(&home, fs::Permissions::from_mode(0o700)).unwrap();
+        let outside = root.join("outside.toml");
+        fs::write(&outside, "not used").unwrap();
+        fs::remove_file(&path).unwrap();
+        symlink(&outside, &path).unwrap();
+        assert!(read_config(&home).unwrap_err().contains("regular file"));
         let _ = fs::remove_dir_all(&root);
     }
 

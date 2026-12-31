@@ -39,9 +39,15 @@ jobs:
       - run: cargo build --release --locked --target aarch64-apple-darwin
 
       - name: Package
+        env:
+          VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          version="${{ inputs.version }}"
+          version="$VERSION"
+          if ! [[ "$version" =~ ^[0-9A-Za-z][0-9A-Za-z._-]*$ ]]; then
+            echo "version must use letters, digits, dots, underscores or hyphens" >&2
+            exit 1
+          fi
           mkdir -p dist
           cp target/aarch64-apple-darwin/release/anywheremcp "dist/AnywhereMCP-${version}-macos-arm64"
           file "dist/AnywhereMCP-${version}-macos-arm64"

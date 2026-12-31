@@ -96,6 +96,8 @@ def run_trial(binary, idle_seconds):
             f'workspace = "{workspace.as_posix()}"\nadmin_port = 18932\nmcp_port = 18931\n'
         )
         (state / "admin.key").write_text("a" * 64)
+        os.chmod(state, 0o700)
+        os.chmod(state / "config.toml", 0o600)
         os.chmod(state / "admin.key", 0o600)
         env = {
             **os.environ,

@@ -31,6 +31,7 @@ pub struct Job {
 pub type Jobs = BTreeMap<String, Job>;
 
 const MAX_JOBS_FILE_BYTES: usize = 256 * 1024;
+static SAVE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn validate_job(name: &str, job: &Job) -> Result<()> {
     if let Some(container) = &job.container {
@@ -136,10 +137,11 @@ pub fn save(home: &Path, workspace: &Path, args: &Value) -> Result<Value> {
         );
         arguments.push(argument.to_owned());
     }
-    let tool = object
-        .get("tool")
-        .and_then(Value::as_str)
-        .unwrap_or("run_task");
+    let tool = match object.get("tool") {
+        None | Some(Value::Null) => "run_task",
+        Some(Value::String(value)) => value.as_str(),
+        Some(_) => bail!("Choose a fixed-command or browser job"),
+    };
     ensure!(
         matches!(tool, "run_task" | "browser_snapshot"),
         "Choose a fixed-command or browser job"
@@ -167,6 +169,7 @@ pub fn save(home: &Path, workspace: &Path, args: &Value) -> Result<Value> {
         container: None,
     };
     validate_job(id, &job)?;
+    let _save = SAVE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let raw =
         crate::config::read_optional_private_file(home, "jobs.toml", false)?.unwrap_or_default();
     let existing: Jobs = if raw.trim().is_empty() {
@@ -560,6 +563,7 @@ mod tests {
             json!({"id":"inside","program":inside,"tool":"run_task","seconds":5}),
             json!({"id":"timeout","program":program(),"tool":"run_task","seconds":0}),
             json!({"id":"tool","program":program(),"tool":"read_file","seconds":5}),
+            json!({"id":"toolnum","program":program(),"tool":7,"seconds":5}),
             json!({"id":"args","program":program(),"args":["ok", 2],"tool":"run_task","seconds":5}),
             json!({"id":"extra","program":program(),"tool":"run_task","seconds":5,"unknown":true}),
         ];
@@ -580,5 +584,31 @@ mod tests {
             std::fs::read_to_string(home.join("jobs.toml")).unwrap(),
             "not toml ="
         );
+    }
+
+    #[test]
+    fn concurrent_saves_keep_both_jobs() {
+        let (_root, home, workspace) = temp_state();
+        let handles: Vec<_> = ["one", "two"]
+            .into_iter()
+            .map(|id| {
+                let home = home.clone();
+                let workspace = workspace.clone();
+                std::thread::spawn(move || {
+                    save(
+                        &home,
+                        &workspace,
+                        &json!({"id":id,"program":program(),"tool":"run_task","seconds":5}),
+                    )
+                    .unwrap();
+                })
+            })
+            .collect();
+        for handle in handles {
+            handle.join().unwrap();
+        }
+        let jobs = load(&home).unwrap();
+        assert_eq!(jobs.len(), 2);
+        assert!(jobs.contains_key("one") && jobs.contains_key("two"));
     }
 }

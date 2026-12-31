@@ -98,6 +98,8 @@ with tempfile.TemporaryDirectory() as tmp:
     )
     (state / "admin.key").write_text("a" * 64)
     if os.name != "nt":
+        os.chmod(state, 0o700)
+        os.chmod(state / "config.toml", 0o600)
         os.chmod(state / "admin.key", 0o600)
     env = {
         **os.environ,
