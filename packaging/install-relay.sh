@@ -8,7 +8,9 @@ set -eu
 repo="farrashaykar/AnywhereMCP"
 service="anywheremcp-tunnel"
 unit="/etc/systemd/system/${service}.service"
-log="/run/${service}/relay.log"
+runtime="/run/${service}"
+log="${runtime}/relay.log"
+tmpfiles="/etc/tmpfiles.d/${service}.conf"
 bin="/usr/local/bin/anywheremcp"
 home="/var/lib/anywheremcp-tunnel"
 host=""
@@ -81,7 +83,8 @@ if [ "$mode" = "remove" ]; then
   if command -v systemctl >/dev/null 2>&1; then
     systemctl disable --now "${service}.service" >/dev/null 2>&1 || true
   fi
-  rm -f "$unit" /etc/letsencrypt/renewal-hooks/deploy/anywheremcp-tunnel.sh "$log" 2>/dev/null || true
+  rm -f "$unit" /etc/letsencrypt/renewal-hooks/deploy/anywheremcp-tunnel.sh "$tmpfiles" "$log" 2>/dev/null || true
+  rmdir "$runtime" 2>/dev/null || true
   if command -v systemctl >/dev/null 2>&1; then
     systemctl daemon-reload
   fi
@@ -253,8 +256,6 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-RuntimeDirectory=${service}
-RuntimeDirectoryMode=0700
 ExecStart=${bin} --home ${home} tunnel serve --host ${host} --bind ${bind} --cert ${cert} --key ${key}
 Restart=on-failure
 RestartSec=3
@@ -281,22 +282,27 @@ EOF
   chmod 0755 /etc/letsencrypt/renewal-hooks/deploy/anywheremcp-tunnel.sh
 fi
 
+install -d -m 0700 "$runtime"
+printf 'd %s 0700 root root -\n' "$runtime" > "$tmpfiles"
+if command -v systemd-tmpfiles >/dev/null 2>&1; then
+  systemd-tmpfiles --create "$tmpfiles" >/dev/null 2>&1 || true
+fi
 systemctl daemon-reload
 systemctl enable "${service}.service" >/dev/null
 rm -f "$log" 2>/dev/null || true
 systemctl restart "${service}.service"
 
-active=""
+state=""
 i=0
 while [ "$i" -lt 30 ]; do
-  if systemctl is-active --quiet "${service}.service"; then
-    active=1
+  state=$(systemctl show -p ActiveState --value "${service}.service" 2>/dev/null || true)
+  if [ "$state" = "active" ] || [ "$state" = "failed" ]; then
     break
   fi
   sleep 0.5
   i=$((i + 1))
 done
-if [ -z "$active" ]; then
+if [ "$state" != "active" ]; then
   echo "Relay failed to start. Check: systemctl status ${service}" >&2
   if [ -f "$log" ]; then
     tail -n 20 "$log" >&2 || true
