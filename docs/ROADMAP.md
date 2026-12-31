@@ -117,7 +117,9 @@ P0.1 to P0.6 are done. P0.5 (workflow registry index panic) and P0.6 (dead admin
 - **P0.3, Audit blind spots and unbounded stores (done in `baa1061`).** Failed auth, forbidden hosts, rate-limit refusals and bad webhook signatures are recorded. `activity` keeps a 1000-event ring and shared memory stops at 10000 notes with a clear save error.
 - **P0.4, Ordered migrations and busy_timeout (done in `364a98a`, format in `fdd010e`).** `PRAGMA user_version` drives ordered migrations; the old channel DDL check is migration 0 to 1, the connection waits 5 seconds on a busy database, and a newer schema fails with an explicit unsupported-downgrade error.
 
-Backlog under P0: full OS sandbox for non-container jobs, OS-level workspace locking, Windows Docker named-pipe support, Windows NTFS ACL hardening helper.
+Windows Docker named-pipe support landed in `src/container.rs`: `socket` defaults to `//./pipe/docker_engine` on Windows and accepts validated named-pipe paths, passed to Docker as `--host=npipe:////./pipe/NAME`; Unix keeps `/var/run/docker.sock` and absolute `unix://` paths. Cross-platform Rust unit tests cover default, valid and invalid socket formatting. Runtime Windows container execution is not yet exercised by CI; the opt-in `tests/container_job.py` smoke test now uses the platform default socket.
+
+Backlog under P0: full OS sandbox for non-container jobs, OS-level workspace locking, Windows NTFS ACL hardening helper.
 
 ## Backlog
 

@@ -94,6 +94,19 @@ memory_mib = 128
 socket = "/var/run/docker.sock"
 ```
 
+`socket` defaults to `/var/run/docker.sock` on Unix and to the Docker named
+pipe `//./pipe/docker_engine` on Windows. Unix accepts absolute socket paths
+and passes `--host=unix://PATH` to Docker. Windows accepts `//./pipe/NAME`,
+`\\.\pipe\NAME` and `npipe:////./pipe/NAME`, where NAME is a non-empty pipe
+name of at most 256 ASCII letters, digits, `.`, `_` or `-`, and passes
+`--host=npipe:////./pipe/NAME`. Other schemes, relative socket paths and
+malformed pipe names are rejected. The forward-slash forms need no escaping
+in TOML; backslash paths need doubled backslashes in basic strings or single
+quotes. On Windows set `program` to `docker.exe`
+and use a daemon running Linux containers, such as Docker Desktop in Linux
+container mode, because the job flags and `/bin/sh` entrypoint are Linux
+features.
+
 This profile uses the image's own files. It mounts neither the workspace
 nor the Docker socket. It disables networking, drops capabilities, uses
 UID 65534, mounts a small temporary filesystem and makes the root filesystem

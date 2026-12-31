@@ -71,7 +71,7 @@ were re-measured here. AnywhereMCP cells are grounded in this repository only.
 | Tokens/scopes/OAuth | I [O4] | P [D3] | I [C1] | I [B5] | I [S4] | **I** leased scoped tokens + OAuth resource route |
 | Multi-tenant | I [O2] | M† [D1] | I [C2] | I [B5] | I [S4] | **M† by design** |
 | Human approval | P [O3] | P [D4] | M† [C4] | P [B3] | P experimental [S3] | **I** console/CLI/Telegram/WhatsApp/webhook/ntfy, first decision wins |
-| Process/tool isolation | I [O2] | I [D3] | P [C1] | P [B3] | P [S2] | **P** service-account jobs; Docker jobs Unix; Xvfb ≠ privileges |
+| Process/tool isolation | I [O2] | I [D3] | P [C1] | P [B3] | P [S2] | **P** service-account jobs; Docker jobs Unix and Windows named pipes; Xvfb ≠ privileges |
 | Persistent cross-session memory | M† [O9] | M† [D1] | M† [C4] | M† stateless [B3] | M† [S1] | **I** notes/handoffs + keyword/semantic/hybrid |
 | Workflows / scheduling | P [O1] | P [D1] | P [C1] | P [B3] | P [S5] | **I** jobs, ordered workflows, intervals |
 | Observability | I [O6] | P [D1] | I OTel [C1] | I [B1] | I [S5] | **P** Activity/approvals; no metrics/tracing |

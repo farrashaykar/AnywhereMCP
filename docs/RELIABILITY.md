@@ -58,7 +58,9 @@ result states its duration, host and commit.
 - `write_file` re-checks the expected revision immediately before rename, but
   an external writer that bypasses the gateway can still race that final check.
   OS-level workspace locking is a separate backlog item.
-- Docker jobs require a unix socket; Windows named pipes are unsupported.
+- Docker jobs use a unix socket on Unix and a Docker named pipe on Windows;
+  other Docker host schemes such as TCP and SSH are rejected. Runtime Windows
+  Docker execution is not yet covered by the opt-in smoke test in CI.
 - A stale approval card can be delivered after its decision; buttons fail
   closed (cosmetic, not a bypass).
 - An emergency stop cannot undo completed writes, recall sent messages or

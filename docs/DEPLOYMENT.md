@@ -25,8 +25,9 @@ Source-build compatibility vs binary packaging are kept separate
 ## Not a deployment path
 
 - **Docker**: there is no deployment image. Docker is used only for optional
-  job isolation (`src/container.rs`, unix socket; Linux/macOS with Docker).
-  Do not advertise a Docker deployment.
+  job isolation (`src/container.rs`, unix socket on Unix and Docker named pipe
+  on Windows, targeting Linux containers). Do not advertise a Docker
+  deployment.
 
 ## Release assets and npm (v1.0.2+)
 

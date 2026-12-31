@@ -37,9 +37,13 @@ runner because GitHub-hosted arm64 runners can queue for a long time.
 
 ## Known platform limits
 
-- **Docker jobs**: the connector dials a unix socket path only
-  (`src/container.rs`); Windows named pipes are not supported yet. Container
-  isolation is therefore a Linux/macOS-with-Docker feature today.
+- **Docker jobs**: `src/container.rs` dials an absolute unix socket path on
+  Unix and the Docker named pipe on Windows (`npipe:////./pipe/NAME`, default
+  `//./pipe/docker_engine`). The job flags and `/bin/sh` entrypoint target
+  Linux containers, so Windows needs a Docker daemon running Linux containers
+  such as Docker Desktop in Linux container mode. The opt-in
+  `tests/container_job.py` smoke test has not yet run against a Windows daemon
+  in CI.
 - **Process-tree termination**: Unix kills the job's process group; Windows
   spawns suspended, assigns the child to a Job Object, then resumes it, so
   timeout and emergency stop terminate the tree. A process that deliberately

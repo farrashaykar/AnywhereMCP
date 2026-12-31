@@ -267,7 +267,7 @@ pub(super) async fn run_process(
                 bail!("Job not registered")
             };
             if let Some(container) = &job.container {
-                let (process, guard) = container.start(&job.program, &job.args, job.seconds);
+                let (process, guard) = container.start(&job.program, &job.args, job.seconds)?;
                 command = process;
                 cleanup = Some(guard);
             } else {

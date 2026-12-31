@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Support Docker jobs on Windows through Docker's named pipe: `socket` now
+  defaults to `//./pipe/docker_engine` on Windows, accepts named-pipe paths
+  and `npipe://` hosts, and passes `--host=npipe:////./pipe/NAME` to the Docker
+  CLI. Unix keeps `/var/run/docker.sock` and absolute `unix://` paths;
+  relative Unix paths and malformed or non-pipe Windows values are rejected.
 - Add the strict `anywheremcp://tunnel?server=...&host=...&code=...` pairing
   invite for the built-in reverse tunnel: `tunnel serve` prints a one-time
   invite beside the pairing code and `tunnel connect --invite <uri>` validates
