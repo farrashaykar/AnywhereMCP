@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 jobs:
   npm-publish:
@@ -46,11 +47,4 @@ jobs:
 
       - name: Publish wrapper
         working-directory: npm
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          if [ -z "$NODE_AUTH_TOKEN" ]; then
-            echo "NPM_TOKEN secret not configured." >&2
-            exit 1
-          fi
-          npm publish --access public
+        run: npm publish --access public
