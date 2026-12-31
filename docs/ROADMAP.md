@@ -56,9 +56,9 @@ Status on 2026-12-29: landed in main. `src/server.rs` serves only `/api/{op}` on
 
 ### D5: npm installer wrapper, issue #5
 
-A small package in `npm/` so `npm i -g anywheremcp` works and the npm badges are real. `postinstall.js` downloads the release asset for the current OS and arch and verifies it against `SHA256SUMS.txt`; `bin.js` runs the binary. Node 18 or newer. Leave out telemetry and runtime dependencies. The publish job runs on tags and needs the `NPM_TOKEN` secret. Tests: CI smoke on Ubuntu, macOS and Windows.
+A small package in `npm/` so `npm i -g anywheremcp` works and the npm badges are real. `postinstall.js` downloads the release asset for the current OS and arch and verifies it against `SHA256SUMS.txt`; `bin.js` runs the binary. Node 18 or newer. Leave out telemetry and runtime dependencies. The publish job runs on tags and uses npm Trusted Publishing (OIDC via `id-token: write`) with no repository token secret. Tests: CI smoke on Ubuntu, macOS and Windows.
 
-Status on 2026-12-28: published. `anywheremcp@1.0.1` is live on npm (staged publishing briefly created the `0.0.0-stage` placeholder before the version was released) and the npm badges point at it. The `NPM_TOKEN` repository secret is configured with a granular token that has 2FA bypass and read/write access; rotate it before it expires. Manual republishing uses `.github/workflows/publish-npm.yml`; the tag job in `release.yml` publishes on future tags. Release `v1.0.1` carries the matching assets for all five platforms.
+Status on 2027-01-01: published. `anywheremcp@1.0.2` is live on npm and the npm badges point at it. Publishing uses npm Trusted Publishing from `.github/workflows/release.yml` (tag job) and `.github/workflows/publish-npm.yml` (manual fallback); the legacy `NPM_TOKEN` secret and bypass-2FA token were removed, and package publishing access requires 2FA and disallows bypass-2FA tokens. Release `v1.0.2` carries the matching assets for all five platforms.
 
 ### D6: README rewrite in English and Indonesian, issue #6
 
