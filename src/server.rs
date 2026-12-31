@@ -442,9 +442,10 @@ mod tests {
             identity_proof(&admin, &challenge),
             identity_proof(&"b".repeat(64), &challenge)
         );
-        for bad in ["", "short", &"z".repeat(64), &"a".repeat(129)] {
-            assert!(!valid_challenge(bad));
-        }
+        assert!(!valid_challenge(""));
+        assert!(!valid_challenge("short"));
+        assert!(!valid_challenge(&"z".repeat(64)));
+        assert!(!valid_challenge(&"a".repeat(129)));
     }
 
     #[test]

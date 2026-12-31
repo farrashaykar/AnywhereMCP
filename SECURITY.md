@@ -141,11 +141,12 @@ still open. Sign-off is recorded here before the beta.
   `.github/workflows/desktop.yml` runs on Linux, Windows and macOS alongside
   fmt, clippy and release build. `desktop/smoke.py` checks valid and invalid
   keys, loose Unix key modes, symlinked keys, and that the status JSON never
-  contains the owner key. On Linux and Windows the workflow also runs
-  `desktop/launch_smoke.py`: on Linux under Xvfb it opens the real window,
-  checks the window title, and reports startup time and idle RSS (0.81 s and
-  134,528 to 142,640 KiB across runs `52422258993` and `52449401512`); on
-  Windows it finds the visible `AnywhereMCP` window through `EnumWindows`.
+  contains the owner key. The workflow also runs `desktop/launch_smoke.py` on
+  all three OSes (passed in run `52963871582`): on Linux under Xvfb it opens
+  the real window, checks the window title, and reports startup time and idle
+  RSS (0.81 s and 134,528 to 142,640 KiB across runs `52422258993` and
+  `52449401512`); on Windows it finds the visible `AnywhereMCP` window through
+  `EnumWindows`; on macOS it uses a CoreGraphics window probe.
   Gateway-side parts already tested: state directory and file modes in
   `src/config.rs` unit tests, owner key rejection in `tests/integration.py`,
   and owner API Host and Origin rejection plus CSP, nosniff and no-store
@@ -158,10 +159,10 @@ still open. Sign-off is recorded here before the beta.
   process-tree idle RSS p50 443,380 KiB). Merged PR #14 (`db38843`) adds
   capability-based private state files, duplicate-header rejection and
   pre-body MCP/owner API boundary guards; PR #15 adds strict single-entry
-  checksum verification across all installers. Still open before sign-off:
-  open-window launch smoke on macOS, a real desktop tray test replacing the
-  Python tray test, signed installers/bundles and the final signed review note
-  with commit and date. Until all six areas pass, v2.0.0-beta.1 does not ship.
+  checksum verification across all installers. Still open before sign-off: a
+  real desktop tray test replacing the Python tray test, signed
+  installers/bundles and the final signed review note with commit and date.
+  Until all six areas pass, v2.0.0-beta.1 does not ship.
 
 ## Incident response
 

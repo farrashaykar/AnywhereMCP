@@ -52,12 +52,13 @@ the operation allowlist, tray action allowlist, navigation guard, CSP and
 window configuration, trusted gateway binary resolution, single-instance lock
 and Unix owner key permissions. `desktop/smoke.py` checks valid and invalid
 keys, loose key modes and symlinked keys on Unix, and asserts that the status
-JSON never contains the key. On Linux the workflow runs
-`desktop/launch_smoke.py` under Xvfb to open the real window and report
-startup time and idle RSS; on Windows the same script finds the visible
-`AnywhereMCP` window through `EnumWindows`. The `desktop-evaluation` job in
-`evaluation.yml` runs `desktop/evaluate.py` for three trials and publishes raw
-startup/process-tree RSS JSON.
+JSON never contains the key. The workflow runs `desktop/launch_smoke.py` on
+all three OSes: on Linux under Xvfb it opens the real window and reports
+startup time and idle RSS; on Windows it finds the visible `AnywhereMCP` window
+through `EnumWindows`; on macOS it uses a CoreGraphics window probe (passed in
+run `52963871582`). The `desktop-evaluation` job in `evaluation.yml` runs
+`desktop/evaluate.py` for three trials and publishes raw startup/process-tree
+RSS JSON.
 
 ## Build
 
@@ -81,4 +82,4 @@ missing key.
 
 - Owner walkthrough of the final Figma Screens page (D8).
 - Signed installers and bundles for Windows, macOS and Linux.
-- Open-window launch smoke on macOS, a real tray test and D10 sign-off.
+- A real tray test and D10 sign-off.
