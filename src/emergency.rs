@@ -50,6 +50,7 @@ pub async fn activate(app: &App) -> Result<Value> {
     };
     app.reverse
         .mark_stopped(Some("Emergency lock active".into()));
+    crate::quick::emergency_stop(app).await;
     app.desktop.handle(&json!({"action":"stop"}), true).await?;
     Ok(json!({"locked":true,"revoked":revoked}))
 }

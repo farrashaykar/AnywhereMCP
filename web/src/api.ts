@@ -173,6 +173,15 @@ export type Snapshot = {
     subject?: string
     client_id?: string
   }
+  quick_tunnel: {
+    configured: boolean
+    enabled: boolean
+    provider: string
+    state: string
+    endpoint: string | null
+    host: string | null
+    error: string | null
+  }
   concurrency: {
     limits: { agents: number; calls: number; idle_seconds: number; tunnels: number }
     active: { id: number; running: number; remaining: number | null }[]

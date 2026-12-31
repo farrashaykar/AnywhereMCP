@@ -13,6 +13,7 @@ mod limits;
 mod mcp;
 mod oauth;
 mod policy;
+mod quick;
 mod remote;
 mod secret;
 mod server;
@@ -49,6 +50,7 @@ struct Gateway {
     ai: ai::Ai,
     channels: channels::Channels,
     reverse: tunnel::Tunnel,
+    quick: quick::QuickTunnel,
     hardware: Value,
 }
 type App = Arc<Gateway>;

@@ -327,7 +327,7 @@ const en = {
   'help.openApprovals': 'Open Approvals',
   'help.webTitle': 'Connect a hosted AI web app',
   'help.webBody':
-    'Open Connections and use the three-step Connect AI web panel. It creates a short-lived read-only token, helps you publish one HTTPS public door to this computer, and tests that the endpoint is safe before you paste it into the AI web app.',
+    'Open Connections and use the one-click Connect AI web panel. It creates a persistent read-only token, starts a temporary Quick Tunnel automatically, and lets you test the public endpoint. You can turn public access off or revoke everything from the same panel.',
   'help.openConnections': 'Open Connections',
   'help.wordsTitle': 'Words you may see',
   'help.questionsTitle': 'Common questions',
@@ -901,6 +901,65 @@ const en = {
     'Disconnect the tunnel, remove all public URLs, clear OAuth and revoke the AI web token?',
   'cw.disconnected': 'Public access stopped and the AI web token was revoked.',
   'cw.copyFailed': 'Copy the value manually.',
+  'qa.kicker': 'Connect AI web',
+  'qa.title': 'Connect an AI web app automatically',
+  'qa.intro':
+    'One click creates a safe read-only token and a temporary public HTTPS address for this computer. The token stays the same after restart until you revoke it.',
+  'qa.autoTitle': 'Automatic Quick Tunnel',
+  'qa.autoBadge': 'No account, no domain',
+  'qa.off': 'Off',
+  'qa.starting': 'Starting',
+  'qa.on': 'Active',
+  'qa.error': 'Error',
+  'qa.stopped': 'Stopped',
+  'qa.autoNote':
+    'Uses Cloudflare Quick Tunnel: no account or domain is required. The public URL is temporary and changes when the tunnel restarts. The token does not change until you revoke it.',
+  'qa.activate': 'Activate AI web access',
+  'qa.deactivate': 'Turn public access off',
+  'qa.activated': 'AI web access is active. Copy the URL and header to the AI web app.',
+  'qa.deactivated': 'Public access is off. The token is still active until revoked.',
+  'qa.startingInfo': 'Preparing the tunnel helper and public URL...',
+  'qa.startFailed': 'Quick Tunnel could not start.',
+  'qa.startTimeout': 'Quick Tunnel is still starting. Check the status again in a moment.',
+  'qa.publicUrl': 'Public MCP URL',
+  'qa.copyUrl': 'Copy URL',
+  'qa.copyHeader': 'Copy header',
+  'qa.urlCopied': 'Public URL copied.',
+  'qa.headerCopied': 'Authorization header copied.',
+  'qa.copyFailed': 'Copy the value manually.',
+  'qa.token': 'Connection token',
+  'qa.tokenReady':
+    'Safe access ready. This token stays valid after restart until you revoke it. Copy the header now.',
+  'qa.tokenPersisted':
+    'The AI web token is active and stays the same after restart. For security it is not shown again; rotate the token if you need a fresh copy.',
+  'qa.tokenNone':
+    'A persistent read-only token will be created automatically when you activate.',
+  'qa.rotate': 'Rotate token',
+  'qa.rotateForTest': 'Rotate token to test',
+  'qa.rotateConfirm':
+    'Revoke the current AI web token and create a new one? The public URL stays the same, but you must update the token in the AI web app.',
+  'qa.rotated':
+    'New token created. Update the token in the AI web app; the public URL did not change.',
+  'qa.revoke': 'Revoke access',
+  'qa.revokeConfirm':
+    'Turn off the tunnel, remove public URLs, clear OAuth and revoke the AI web token?',
+  'qa.revoked': 'Public access stopped and the AI web token was revoked.',
+  'qa.single': 'Only one active AI connection at a time',
+  'qa.singleHelp':
+    'Keeps one active agent and one call at a time. The token stays the same.',
+  'qa.singleOn': 'Single-connection limit enabled.',
+  'qa.singleOff': 'Single-connection limit disabled; defaults restored.',
+  'qa.test': 'Test public endpoint',
+  'qa.needToken': 'Rotate the token first so the test can use a fresh token.',
+  'qa.needUrl': 'Activate AI web access first.',
+  'qa.busy': 'Working...',
+  'qa.advanced': 'Advanced options',
+  'qa.advancedHelp':
+    'Manual VPS relay, OAuth settings and existing HTTPS routes. The automatic Quick Tunnel above is the recommended path.',
+  'qa.vpsTitle': 'My own relay (VPS or public PC)',
+  'qa.oauthTitle': 'OAuth settings',
+  'qa.oauthNeedsToken':
+    'Activate access or rotate the token first so OAuth can map to a local agent token.',
 } as const
 
 export type MessageKey = keyof typeof en
@@ -1207,7 +1266,7 @@ const id: Record<MessageKey, string> = {
   'help.openApprovals': 'Buka Persetujuan',
   'help.webTitle': 'Hubungkan aplikasi AI web',
   'help.webBody':
-    'Buka Koneksi lalu pakai panel tiga langkah Hubungkan AI web. Panel ini membuat token read-only berumur pendek, membantu mempublikasikan satu pintu HTTPS ke komputer ini, dan menguji endpoint sebelum Anda menempelkannya ke aplikasi AI web.',
+    'Buka Koneksi lalu pakai panel satu klik Hubungkan AI web. Panel ini membuat token read-only permanen, menjalankan Quick Tunnel otomatis, dan bisa menguji endpoint publik. Anda bisa mematikan akses publik atau mencabut semuanya dari panel yang sama.',
   'help.openConnections': 'Buka Koneksi',
   'help.wordsTitle': 'Istilah yang mungkin Anda lihat',
   'help.questionsTitle': 'Pertanyaan umum',
@@ -1779,6 +1838,64 @@ const id: Record<MessageKey, string> = {
     'Putuskan tunnel, hapus semua URL publik, hapus OAuth, dan cabut token AI web?',
   'cw.disconnected': 'Akses publik dihentikan dan token AI web dicabut.',
   'cw.copyFailed': 'Salin nilai secara manual.',
+  'qa.kicker': 'Hubungkan AI web',
+  'qa.title': 'Hubungkan aplikasi AI web secara otomatis',
+  'qa.intro':
+    'Satu klik membuat token read-only yang aman dan alamat HTTPS publik sementara untuk komputer ini. Token tetap sama setelah restart sampai Anda mencabutnya.',
+  'qa.autoTitle': 'Quick Tunnel otomatis',
+  'qa.autoBadge': 'Tanpa akun, tanpa domain',
+  'qa.off': 'Mati',
+  'qa.starting': 'Menyiapkan',
+  'qa.on': 'Aktif',
+  'qa.error': 'Error',
+  'qa.stopped': 'Dihentikan',
+  'qa.autoNote':
+    'Memakai Cloudflare Quick Tunnel: tidak butuh akun atau domain. URL publik bersifat sementara dan berubah saat tunnel dimulai ulang. Token tidak berubah sampai Anda mencabutnya.',
+  'qa.activate': 'Aktifkan akses AI web',
+  'qa.deactivate': 'Matikan akses publik',
+  'qa.activated': 'Akses AI web aktif. Salin URL dan header ke aplikasi AI web.',
+  'qa.deactivated': 'Akses publik mati. Token tetap aktif sampai dicabut.',
+  'qa.startingInfo': 'Menyiapkan helper tunnel dan URL publik...',
+  'qa.startFailed': 'Quick Tunnel gagal dimulai.',
+  'qa.startTimeout': 'Quick Tunnel masih menyiapkan. Cek status lagi sebentar.',
+  'qa.publicUrl': 'URL MCP publik',
+  'qa.copyUrl': 'Salin URL',
+  'qa.copyHeader': 'Salin header',
+  'qa.urlCopied': 'URL publik disalin.',
+  'qa.headerCopied': 'Header Authorization disalin.',
+  'qa.copyFailed': 'Salin nilai secara manual.',
+  'qa.token': 'Token koneksi',
+  'qa.tokenReady':
+    'Akses aman siap. Token ini tetap valid setelah restart sampai Anda mencabutnya. Salin header sekarang.',
+  'qa.tokenPersisted':
+    'Token AI web aktif dan tetap sama setelah restart. Demi keamanan token tidak ditampilkan ulang; rotasi token jika perlu salinan baru.',
+  'qa.tokenNone': 'Token read-only permanen akan dibuat otomatis saat Anda mengaktifkan.',
+  'qa.rotate': 'Rotasi token',
+  'qa.rotateForTest': 'Rotasi token untuk tes',
+  'qa.rotateConfirm':
+    'Cabut token AI web saat ini dan buat yang baru? URL publik tetap sama, tetapi Anda harus memperbarui token di aplikasi AI web.',
+  'qa.rotated':
+    'Token baru dibuat. Perbarui token di aplikasi AI web; URL publik tidak berubah.',
+  'qa.revoke': 'Cabut akses',
+  'qa.revokeConfirm':
+    'Matikan tunnel, hapus URL publik, hapus OAuth, dan cabut token AI web?',
+  'qa.revoked': 'Akses publik dihentikan dan token AI web dicabut.',
+  'qa.single': 'Hanya satu koneksi AI aktif bersamaan',
+  'qa.singleHelp':
+    'Membatasi satu agen aktif dan satu panggilan sekaligus. Token tetap sama.',
+  'qa.singleOn': 'Batas satu koneksi diaktifkan.',
+  'qa.singleOff': 'Batas satu koneksi dimatikan; bawaan dipulihkan.',
+  'qa.test': 'Tes endpoint publik',
+  'qa.needToken': 'Rotasi token dulu agar tes memakai token baru.',
+  'qa.needUrl': 'Aktifkan akses AI web dulu.',
+  'qa.busy': 'Memproses...',
+  'qa.advanced': 'Opsi lanjutan',
+  'qa.advancedHelp':
+    'Relay VPS manual, pengaturan OAuth, dan rute HTTPS yang sudah ada. Quick Tunnel otomatis di atas adalah jalur yang disarankan.',
+  'qa.vpsTitle': 'Relay sendiri (VPS atau PC IP publik)',
+  'qa.oauthTitle': 'Pengaturan OAuth',
+  'qa.oauthNeedsToken':
+    'Aktifkan akses atau rotasi token dulu agar OAuth bisa dipetakan ke token agen lokal.',
 }
 
 export function t(

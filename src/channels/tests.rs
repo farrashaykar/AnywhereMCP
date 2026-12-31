@@ -59,6 +59,7 @@ fn fixture(root: &Path, url: &str) -> Result<App> {
         slots: Semaphore::new(2),
         ai: crate::ai::Ai::load()?,
         reverse: crate::tunnel::Tunnel::load(root)?,
+        quick: crate::quick::QuickTunnel::load(root)?,
         hardware: crate::hardware::info(),
     }))
 }

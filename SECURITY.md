@@ -144,6 +144,17 @@ still open. Sign-off is recorded here before the beta.
   the eight `AMCP_OAUTH_*` values to private `service.env`, applies the
   resource server in memory without restart, returns no secrets, and is cleared
   by Disconnect access or `{clear:true}`.
+- **Automatic Quick Tunnel.** `quick_tunnel` runs a Cloudflare Quick Tunnel
+  helper only for validated `*.trycloudflare.com` hostnames. The helper is
+  downloaded from the pinned `cloudflared` release with a per-platform SHA-256
+  check into a private tools directory, or supplied through
+  `AMCP_CLOUDFLARED_BIN` outside the workspace; it is spawned without a shell,
+  killed on stop, cleanup, kill switch or process exit, and its hostname is
+  removed from the allowlist when stopped. The token remains in the hashed
+  agent database across restarts and turns off/on; `Revoke access` clears the
+  helper, hostname, OAuth mapping and `AI web` tokens. Cloudflare terminates
+  TLS for this provider, so the traffic is visible to Cloudflare as documented
+  in the panel; the owner API is never forwarded.
 - **Updates (if added later).** Update packages are downloaded over HTTPS,
   verified against signed release metadata and SHA-256 checksums, refuse
   downgrade, and stage atomically before launch. No silent update, telemetry or

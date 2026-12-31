@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Simplify **Connect AI web** to one-click automatic Quick Tunnel: the panel
+  creates a persistent read-only `AI web` token (no lease until revoked),
+  downloads a pinned checksum-verified `cloudflared` helper on first use,
+  starts the tunnel, registers only validated `*.trycloudflare.com` hosts and
+  shows the URL plus Authorization header. Add **Turn public access off** to
+  stop the helper while keeping the token, **Rotate token** to issue a fresh
+  copy without changing the URL, **Revoke access** to clean the helper, host,
+  OAuth and token, and an **Only one active AI connection at a time** switch
+  backed by the existing concurrency limits. Add the additive `quick_tunnel`
+  owner operation and snapshot state with a persisted provider field for a
+  future managed AnywhereMCP relay. Manual VPS relay and OAuth stay under
+  Advanced options. Tests cover parser safety, fake-helper lifecycle,
+  restart auto-start, hostname replacement, kill switch and Playwright wizard.
 - Align the root crate version with the desktop preview at `2.0.0-beta.1`.
   The release tag stays gated on signed desktop artifacts, D10 sign-off and
   the T1 independent review; `v1.0.2` remains the live maintenance release.

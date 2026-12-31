@@ -292,6 +292,7 @@ async fn operation(app: &App, op: &str, args: Value) -> Result<Value> {
         "tunnel_connect" => crate::tunnel::connect(app, args).await,
         "tunnel_disconnect" => crate::tunnel::disconnect(app, args).await,
         "endpoint_check" => crate::tunnel::endpoint_check(app, args).await,
+        "quick_tunnel" => crate::quick::control(app, args).await,
         "limits" => {
             let db = app.db.lock().await;
             if args
@@ -335,6 +336,7 @@ async fn operation(app: &App, op: &str, args: Value) -> Result<Value> {
                 v["jobs"] = json!(app.jobs);
                 v["ai"] = app.ai.status(&db)?;
                 v["reverse_tunnel"] = app.reverse.status();
+                v["quick_tunnel"] = app.quick.status();
                 v["oauth"] = app
                     .oauth
                     .read()
@@ -390,6 +392,7 @@ pub async fn serve(cfg: Config, home: &FsPath, admin_key: String) -> Result<()> 
         slots: tokio::sync::Semaphore::new(8),
         ai: crate::ai::Ai::load()?,
         reverse: crate::tunnel::Tunnel::load(home)?,
+        quick: crate::quick::QuickTunnel::load(home)?,
         hardware: crate::hardware::info(),
     });
     app.ai.prune(&*app.db.lock().await)?;
@@ -408,6 +411,7 @@ pub async fn serve(cfg: Config, home: &FsPath, admin_key: String) -> Result<()> 
     app.channels.start(&app).await?;
     crate::workflows::start(&app);
     crate::tunnel::start(&app).await;
+    crate::quick::start(&app).await;
     let control = Router::new().route("/api/identity", get(identity)).merge(
         Router::new()
             .route("/api/{op}", post(admin))

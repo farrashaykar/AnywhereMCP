@@ -19,6 +19,17 @@ class Console(unittest.TestCase):
         env.setUp()
         self.host = env.h
         self.cfg = env.cfg
+        if os.name == "posix":
+            fake = self.host.root / "fake-cloudflared"
+            fake.write_text(
+                "#!/bin/sh\n"
+                'echo "INF |  https://console-test.trycloudflare.com  |" >&2\n'
+                "trap 'exit 0' TERM INT\n"
+                "while true; do sleep 1; done\n"
+            )
+            fake.chmod(fake.stat().st_mode | 0o111)
+            self.host.stop()
+            self.host.start({**env.env, "AMCP_CLOUDFLARED_BIN": str(fake)})
         self.ui = UiHost(self.host)
         self.addCleanup(self.ui.close)
         pw = self.enterContext(sync_playwright())
@@ -106,40 +117,79 @@ class Console(unittest.TestCase):
         self.assertEqual(h.owner()["tunnels"], ["https://node2.example.org/mcp"])
 
     def test_connect_ai_web_wizard(self):
+        if os.name != "posix":
+            self.skipTest("Quick Tunnel fake helper uses a POSIX script")
         p = self.page
         h = self.host
         self.click("Connections")
         expect(
-            p.get_by_role("heading", name="Connect an AI web app in three steps")
+            p.get_by_role("heading", name="Connect an AI web app automatically")
         ).to_be_visible()
-        self.click("Create safe access")
-        expect(p.get_by_role("status")).to_contain_text("Safe access created")
+        self.click("Activate AI web access")
+        expect(p.get_by_role("status")).to_contain_text(
+            "AI web access is active", timeout=15000
+        )
+        snapshot = h.owner()
+        self.assertEqual(snapshot["quick_tunnel"]["state"], "on")
+        self.assertEqual(
+            snapshot["quick_tunnel"]["endpoint"],
+            "https://console-test.trycloudflare.com/mcp",
+        )
+        self.assertEqual(
+            snapshot["tunnels"], ["https://console-test.trycloudflare.com/mcp"]
+        )
+        self.assertEqual(len(snapshot["agents"]), 1)
+        self.assertEqual(snapshot["agents"][0]["name"], "AI web")
+        self.assertIsNone(snapshot["agents"][0]["expires"])
+        self.assertEqual(
+            snapshot["agents"][0]["scope"]["tools"], ["list_files", "read_file"]
+        )
         expect(p.locator(".cw-copyrow code.cw-secret")).to_contain_text(
             "Authorization: Bearer "
         )
-        agents = h.owner()["agents"]
-        self.assertEqual(agents[-1]["name"], "AI web")
+        header = p.locator(".cw-copyrow code.cw-secret").inner_text()
+        expect(p.locator(".cw-copyrow code").first).to_have_text(
+            "https://console-test.trycloudflare.com/mcp"
+        )
+
+        p.get_by_label("Only one active AI connection at a time").check()
+        expect(p.get_by_role("status")).to_contain_text(
+            "Single-connection limit enabled"
+        )
         self.assertEqual(
-            agents[-1]["scope"]["tools"], ["list_files", "read_file"]
+            h.owner()["concurrency"]["limits"],
+            {"calls": 1, "agents": 1, "tunnels": 1, "idle_seconds": 60},
         )
-        p.get_by_label("Public relay hostname").fill("mcp.example.org")
-        p.get_by_label("Email for the TLS certificate").fill("owner@example.org")
-        expect(p.locator(".cw-cmd pre")).to_contain_text(
-            "install-relay.sh | sudo sh -s -- --host mcp.example.org"
+        p.get_by_label("Only one active AI connection at a time").uncheck()
+        expect(p.get_by_role("status")).to_contain_text(
+            "Single-connection limit disabled"
         )
-        expect(p.locator(".cw-cmd pre")).to_contain_text(
-            "--email owner@example.org"
+        self.assertEqual(
+            h.owner()["concurrency"]["limits"],
+            {"calls": 8, "agents": 8, "tunnels": 1, "idle_seconds": 0},
         )
-        self.click("Cloudflare Quick Tunnel (temporary)")
-        expect(p.get_by_text("Temporary and third-party", exact=False)).to_be_visible()
-        p.get_by_label("Public HTTPS address").fill("https://trial.trycloudflare.com")
-        self.click("Save public URL")
-        expect(p.get_by_role("status")).to_contain_text("Public URL registered")
-        self.assertEqual(h.owner()["tunnels"], ["https://trial.trycloudflare.com/mcp"])
-        expect(p.locator(".cw-copyrow code").last).to_have_text(
-            "https://trial.trycloudflare.com/mcp"
+
+        self.click("Turn public access off")
+        expect(p.get_by_role("status")).to_contain_text(
+            "Public access is off. The token is still active"
         )
-        p.get_by_label("This AI web app uses OAuth").check()
+        self.assertEqual(h.owner()["quick_tunnel"]["state"], "off")
+        self.assertEqual(h.owner()["tunnels"], [])
+        self.assertEqual(len(h.owner()["agents"]), 1)
+        expect(p.locator(".cw-copyrow code.cw-secret")).to_have_text(header)
+
+        self.click("Activate AI web access")
+        expect(p.get_by_role("status")).to_contain_text(
+            "AI web access is active", timeout=15000
+        )
+        self.assertEqual(len(h.owner()["agents"]), 1)
+        self.assertEqual(
+            h.owner()["tunnels"], ["https://console-test.trycloudflare.com/mcp"]
+        )
+        expect(p.locator(".cw-copyrow code.cw-secret")).to_have_text(header)
+
+        p.get_by_text("Advanced options", exact=True).click()
+        p.get_by_text("OAuth settings", exact=True).click()
         p.get_by_label("OAuth issuer URL").fill("https://id.example.org/realms/team")
         p.get_by_label("OAuth introspection URL").fill(
             "https://id.example.org/realms/team/protocol/openid-connect/token/introspect"
@@ -152,20 +202,34 @@ class Console(unittest.TestCase):
         expect(p.get_by_role("status")).to_contain_text("OAuth settings saved and applied")
         oauth = h.owner()["oauth"]
         self.assertTrue(oauth["configured"])
-        self.assertEqual(oauth["host"], "trial.trycloudflare.com")
+        self.assertEqual(oauth["host"], "console-test.trycloudflare.com")
         self.assertNotIn("fixture-secret", json.dumps(h.owner()))
-        # The panel unmounts when navigating away; cleanup must still work
-        # from persisted owner state after returning.
+
+        # The panel unmounts when navigating away; the token remains active
+        # and cleanup must still work from persisted owner state.
         self.click("Activity")
         self.click("Connections")
         expect(
-            p.get_by_role("heading", name="Connect an AI web app in three steps")
+            p.get_by_role("heading", name="Connect an AI web app automatically")
         ).to_be_visible()
-        self.click("Disconnect access")
-        expect(p.get_by_role("status")).to_contain_text("Public access stopped")
-        self.assertEqual(h.owner()["agents"], [])
-        self.assertEqual(h.owner()["tunnels"], [])
-        self.assertFalse(h.owner()["oauth"]["configured"])
+        expect(
+            p.get_by_text("token is active and stays the same after restart", exact=False)
+        ).to_be_visible()
+        self.assertEqual(len(h.owner()["agents"]), 1)
+        self.assertEqual(
+            h.owner()["tunnels"], ["https://console-test.trycloudflare.com/mcp"]
+        )
+        self.click("Revoke access")
+        expect(p.get_by_role("status")).to_contain_text(
+            "Public access stopped and the AI web token was revoked"
+        )
+        snapshot = h.owner()
+        self.assertEqual(snapshot["agents"], [])
+        self.assertEqual(snapshot["tunnels"], [])
+        self.assertFalse(snapshot["oauth"]["configured"])
+        self.assertEqual(snapshot["quick_tunnel"]["state"], "off")
+        self.assertFalse(snapshot["quick_tunnel"]["configured"])
+        self.assertFalse((h.home / "quick.toml").exists())
 
     def test_job_save_helper(self):
         p = self.page

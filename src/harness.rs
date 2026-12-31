@@ -363,15 +363,17 @@ impl Drop for ProcessGroup {
 // spawned by the registered command, when the job is dropped on timeout or
 // emergency stop. Successful runs close the handle without terminating.
 #[cfg(windows)]
-mod win_job {
+pub(crate) mod win_job {
     use std::{ffi::c_void, io, mem::size_of, ptr};
 
     type Handle = *mut c_void;
 
-    pub(super) const CREATE_SUSPENDED: u32 = 0x0000_0004;
+    pub(crate) const CREATE_SUSPENDED: u32 = 0x0000_0004;
     const TH32CS_SNAPTHREAD: u32 = 0x0000_0004;
     const THREAD_SUSPEND_RESUME: u32 = 0x0002;
     const SNAPSHOT_ERROR: isize = -1;
+    const JOB_OBJECT_EXTENDED_LIMIT_INFORMATION: i32 = 9;
+    const JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: u32 = 0x0000_2000;
 
     #[repr(C)]
     #[allow(dead_code)]
@@ -385,11 +387,48 @@ mod win_job {
         flags: u32,
     }
 
+    #[repr(C)]
+    #[derive(Default)]
+    struct BasicLimitInformation {
+        per_process_user_time_limit: i64,
+        per_job_user_time_limit: i64,
+        limit_flags: u32,
+        minimum_working_set_size: usize,
+        maximum_working_set_size: usize,
+        active_process_limit: u32,
+        affinity: usize,
+        priority_class: u32,
+        scheduling_class: u32,
+    }
+
+    #[repr(C)]
+    #[derive(Default)]
+    struct IoCounters {
+        read_operation_count: u64,
+        write_operation_count: u64,
+        other_operation_count: u64,
+        read_transfer_count: u64,
+        write_transfer_count: u64,
+        other_transfer_count: u64,
+    }
+
+    #[repr(C)]
+    #[derive(Default)]
+    struct ExtendedLimitInformation {
+        basic: BasicLimitInformation,
+        io: IoCounters,
+        process_memory_limit: usize,
+        job_memory_limit: usize,
+        peak_process_memory_used: usize,
+        peak_job_memory_used: usize,
+    }
+
     #[link(name = "kernel32")]
     #[allow(non_snake_case)]
     unsafe extern "system" {
         fn CreateJobObjectW(attributes: *mut c_void, name: *const u16) -> Handle;
         fn AssignProcessToJobObject(job: Handle, process: Handle) -> i32;
+        fn SetInformationJobObject(job: Handle, class: i32, info: *mut c_void, length: u32) -> i32;
         fn TerminateJobObject(job: Handle, exit_code: u32) -> i32;
         fn CloseHandle(object: Handle) -> i32;
         fn CreateToolhelp32Snapshot(flags: u32, process_id: u32) -> Handle;
@@ -399,10 +438,10 @@ mod win_job {
         fn ResumeThread(thread: Handle) -> u32;
     }
 
-    pub(super) struct Job(Option<isize>);
+    pub(crate) struct Job(Option<isize>);
 
     impl Job {
-        pub(super) fn attach(process: *mut c_void) -> io::Result<Self> {
+        pub(crate) fn attach(process: *mut c_void) -> io::Result<Self> {
             // SAFETY: null attributes and name are accepted by CreateJobObjectW.
             let handle = unsafe { CreateJobObjectW(ptr::null_mut(), ptr::null()) };
             if handle.is_null() {
@@ -418,10 +457,32 @@ mod win_job {
             Ok(Self(Some(handle as isize)))
         }
 
-        pub(super) fn disarm(&mut self) {
+        pub(crate) fn disarm(&mut self) {
             if let Some(handle) = self.0.take() {
                 // SAFETY: handle came from CreateJobObjectW and is closed once.
                 unsafe { CloseHandle(handle as Handle) };
+            }
+        }
+
+        pub(crate) fn set_kill_on_close(&self) -> io::Result<()> {
+            let Some(handle) = self.0 else {
+                return Err(io::Error::other("Job handle is closed"));
+            };
+            let mut info = ExtendedLimitInformation::default();
+            info.basic.limit_flags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            // SAFETY: handle is a live job object and info is a sized local struct.
+            let ok = unsafe {
+                SetInformationJobObject(
+                    handle as Handle,
+                    JOB_OBJECT_EXTENDED_LIMIT_INFORMATION,
+                    (&mut info as *mut ExtendedLimitInformation).cast::<c_void>(),
+                    size_of::<ExtendedLimitInformation>() as u32,
+                )
+            };
+            if ok == 0 {
+                Err(io::Error::last_os_error())
+            } else {
+                Ok(())
             }
         }
     }
@@ -442,7 +503,7 @@ mod win_job {
     // Spawned with CREATE_SUSPENDED so no user code can create descendants
     // before assignment to the job object. Resume the (single) initial thread
     // once the job owns the process.
-    pub(super) fn resume(pid: u32) -> io::Result<()> {
+    pub(crate) fn resume(pid: u32) -> io::Result<()> {
         // SAFETY: snapshot handle is checked and closed below.
         let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0) };
         if snapshot as isize == SNAPSHOT_ERROR {

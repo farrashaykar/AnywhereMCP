@@ -27,7 +27,7 @@ change. **This is not a sign-off.** The final review and approval remain open.
 In scope:
 
 - `src/tunnel/mod.rs`, `src/tunnel/server.rs`, `src/tunnel/client.rs`,
-  `src/tunnel/ws.rs`, `src/tunnel/check.rs`, `src/oauth.rs` (`oauth_config`)
+  `src/tunnel/ws.rs`, `src/tunnel/check.rs`, `src/quick.rs`, `src/oauth.rs` (`oauth_config`)
 - `packaging/install-relay.sh` and the Connect AI web panel in
   `web/src/ConnectWeb.svelte`
 - Tunnel CLI wiring in `src/main.rs` (`tunnel serve`, `tunnel connect`,
@@ -106,6 +106,7 @@ Out of scope:
 | Public endpoint check | `endpoint_check` accepts only registered public HTTPS hostnames from the allowlist, disables redirects, sends no secrets to other hosts, checks unauthenticated 401, token `tools/list` when OAuth is off, `/api/state` 404 and optional OAuth metadata, and audits the outcome | Rust unit tests and HTTP fixture in `src/tunnel/check.rs`; invalid-shape tests in `tests/integration.py` |
 | OAuth configuration | `oauth_config` validates registered hostname, same-origin HTTPS or loopback issuer/introspection URLs and an active local agent token, writes eight `AMCP_OAUTH_*` entries to private `service.env`, hot-applies the resource server without returning secrets, and clears on `{clear:true}` or Disconnect access | `test_oauth_config_applies_without_restart` in `tests/integration.py`; OAuth panel checks in `tests/console.py`; existing `tests/oauth.py` |
 | Relay installer | `packaging/install-relay.sh` installs a hardened systemd unit, keeps the one-time invite in `/run` memory until printed then truncates the log, and removes the unit and renewal hook cleanly | Shell syntax/help checks in Checks; `.github/workflows/relay-smoke.yml` installs and removes a real service on Ubuntu CI |
+| Automatic Quick Tunnel | `quick_tunnel` downloads pinned `cloudflared` with per-platform SHA-256 into private tools, accepts only `*.trycloudflare.com` output, registers/unregisters the host allowlist, supports stop/cleanup/restart/kill switch, and keeps the hashed token unchanged across restarts and off/on toggles | `src/quick.rs` parser tests; `tests/quick_tunnel.py` fake-helper lifecycle, host replacement and kill switch; Playwright wizard test |
 
 ## Assumptions and known limits
 
@@ -155,6 +156,10 @@ Out of scope:
    events, owner snapshots or `service.env` modes on both Unix and Windows?
 8. Can the relay installer leave an invite, credential or world-readable state
    behind on a failed Certbot run, failed systemd start or interrupted removal?
+9. Can the Quick Tunnel helper download, extraction, process shutdown or
+   hostname replacement be abused to execute an unintended binary or leave a
+   stale allowlisted hostname? Is the third-party Cloudflare trust disclosure
+   clear enough for users?
 
 ## Verification available to the reviewer
 

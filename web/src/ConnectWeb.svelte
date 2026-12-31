@@ -13,7 +13,6 @@
     refresh: () => Promise<void>
   } = $props()
 
-  type Mode = 'vps' | 'quick' | 'url'
   type Agent = { id: number; token: string; name: string }
   type EndpointCheck = {
     ok: boolean
@@ -27,24 +26,45 @@
     oauth_metadata: 'cw.checkOauth',
   }
 
-  let mode = $state<Mode>('vps')
-  let host = $state('')
-  let email = $state('')
-  let invite = $state('')
-  let publicUrl = $state('')
-  let oauth = $state(untrack(() => snapshot.oauth?.configured ?? false))
-  let oauthIssuer = $state(untrack(() => snapshot.oauth?.issuer ?? ''))
-  let oauthIntrospection = $state('')
-  let oauthUser = $state('')
-  let oauthPassword = $state('')
-  let oauthSubject = $state(untrack(() => snapshot.oauth?.subject ?? ''))
-  let oauthClientId = $state(untrack(() => snapshot.oauth?.client_id ?? ''))
   let agent = $state<Agent | null>(null)
   let busy = $state(false)
   let error = $state('')
   let info = $state('')
   let copied = $state('')
   let result = $state<EndpointCheck | null>(null)
+
+  let host = $state('')
+  let email = $state('')
+  let invite = $state('')
+  let oauthIssuer = $state(untrack(() => snapshot.oauth?.issuer ?? ''))
+  let oauthIntrospection = $state('')
+  let oauthUser = $state('')
+  let oauthPassword = $state('')
+  let oauthSubject = $state(untrack(() => snapshot.oauth?.subject ?? ''))
+  let oauthClientId = $state(untrack(() => snapshot.oauth?.client_id ?? ''))
+
+  let quick = $derived(snapshot.quick_tunnel)
+  let quickStarting = $derived(quick.state === 'starting')
+  let quickOn = $derived(quick.state === 'on' || quick.state === 'starting')
+  let aiWebAgents = $derived(snapshot.agents.filter((item) => item.name === 'AI web'))
+  let hasAiAgent = $derived(aiWebAgents.length > 0)
+  let hasManagedAccess = $derived(
+    quick.configured ||
+      quickOn ||
+      hasAiAgent ||
+      snapshot.reverse_tunnel.configured ||
+      snapshot.tunnels.length > 0 ||
+      !!snapshot.oauth?.configured,
+  )
+  let singleConnection = $derived(
+    snapshot.concurrency.limits.agents === 1 && snapshot.concurrency.limits.calls === 1,
+  )
+  let activeEndpoint = $derived(quick.endpoint || '')
+  let authHeader = $derived(agent ? `Authorization: Bearer ${agent.token}` : '')
+  let quickHost = $derived(quick.host || '')
+  let oauthHost = $derived(
+    quickHost || snapshot.reverse_tunnel.host || snapshot.oauth?.host || '',
+  )
 
   let hostValid = $derived(
     /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(
@@ -57,51 +77,20 @@
       ? `curl -fsSL https://raw.githubusercontent.com/farrashaykar/AnywhereMCP/main/packaging/install-relay.sh | sudo sh -s -- --host ${host.trim().toLowerCase()} --email ${email.trim()}`
       : '',
   )
-  let quickCommand = $derived(`cloudflared tunnel --url ${snapshot.local_endpoint.replace(/\/mcp$/, '')}`)
 
-  function normalizeUrl(value: string) {
-    const raw = value.trim()
-    if (!raw) return ''
-    if (!raw.startsWith('https://')) return raw
-    try {
-      const parsed = new URL(raw)
-      if (parsed.pathname === '/' || parsed.pathname === '') {
-        return raw.replace(/\/+$/, '') + '/mcp'
-      }
-    } catch {
-      return raw
-    }
-    return raw
+  function quickStateLabel(state: string) {
+    if (state === 'on') return t($locale, 'qa.on')
+    if (state === 'starting') return t($locale, 'qa.starting')
+    if (state === 'error') return t($locale, 'qa.error')
+    if (state === 'stopped') return t($locale, 'qa.stopped')
+    return t($locale, 'qa.off')
   }
 
-  let activeUrl = $derived.by(() => {
-    if (mode === 'vps') {
-      if (snapshot.reverse_tunnel.endpoint) return snapshot.reverse_tunnel.endpoint
-      if (hostValid) return `https://${host.trim().toLowerCase()}/mcp`
-      return ''
-    }
-    const typed = normalizeUrl(publicUrl)
-    if (typed) return typed
-    return snapshot.tunnels[0] || ''
-  })
-
-  let authHeader = $derived(agent ? `Authorization: Bearer ${agent.token}` : '')
-  let oauthHost = $derived.by(() => {
-    const raw = normalizeUrl(activeUrl)
-    if (!raw) return ''
-    try {
-      return new URL(raw).hostname
-    } catch {
-      return ''
-    }
-  })
-  let hasManagedAccess = $derived(
-    !!agent ||
-      snapshot.reverse_tunnel.configured ||
-      snapshot.tunnels.length > 0 ||
-      !!snapshot.oauth?.configured ||
-      snapshot.agents.some((item) => item.name === 'AI web'),
-  )
+  function quickStateClass(state: string) {
+    if (state === 'on') return 'approved'
+    if (state === 'error') return 'denied'
+    return 'pending'
+  }
 
   async function copyText(text: string, message: MessageKey) {
     if (!text) return
@@ -109,85 +98,178 @@
       await navigator.clipboard.writeText(text)
       copied = t($locale, message)
     } catch {
-      copied = t($locale, 'cw.copyFailed')
+      copied = t($locale, 'qa.copyFailed')
     }
   }
 
-  async function createToken() {
+  async function createPersistentAgent() {
+    const created = await request<{ id: number; token: string }>(owner, 'issue', {
+      name: 'AI web',
+      minutes: null,
+      no_lease: true,
+      readonly: true,
+      scope: { tools: ['list_files', 'read_file'], jobs: [] },
+    })
+    agent = { id: created.id, token: created.token, name: 'AI web' }
+    return agent
+  }
+
+  async function activate() {
+    if (busy) return
+    busy = true
+    error = ''
+    info = t($locale, 'qa.startingInfo')
+    result = null
+    try {
+      if (!hasAiAgent && !agent) {
+        await createPersistentAgent()
+        await refresh()
+      }
+      await request(owner, 'quick_tunnel', { action: 'start' })
+      let latest: Snapshot | null = null
+      for (let i = 0; i < 240; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 500))
+        latest = await request<Snapshot>(owner, 'state')
+        if (['on', 'error', 'stopped'].includes(latest.quick_tunnel.state)) break
+      }
+      await refresh()
+      if (latest?.quick_tunnel.state === 'on') {
+        info = t($locale, 'qa.activated')
+      } else if (['error', 'stopped'].includes(latest?.quick_tunnel.state || '')) {
+        error = latest?.quick_tunnel.error || t($locale, 'qa.startFailed')
+        info = ''
+      } else {
+        error = t($locale, 'qa.startTimeout')
+        info = ''
+      }
+    } catch (e) {
+      error = (e as Error).message
+      info = ''
+    } finally {
+      busy = false
+    }
+  }
+
+  async function deactivate() {
     if (busy) return
     busy = true
     error = ''
     info = ''
+    result = null
     try {
-      const created = await request<{ id: number; token: string }>(owner, 'issue', {
-        name: 'AI web',
-        minutes: 60,
-        readonly: true,
-        no_lease: false,
-        scope: { tools: ['list_files', 'read_file'], jobs: [] },
+      await request(owner, 'quick_tunnel', { action: 'stop' })
+      info = t($locale, 'qa.deactivated')
+      await refresh()
+    } catch (e) {
+      error = (e as Error).message
+    } finally {
+      busy = false
+    }
+  }
+
+  async function rotateToken() {
+    if (busy) return
+    if (!confirm(t($locale, 'qa.rotateConfirm'))) return
+    busy = true
+    error = ''
+    info = ''
+    result = null
+    const failures: string[] = []
+    const ids = new Set<number>()
+    for (const item of snapshot.agents) {
+      if (item.name === 'AI web') ids.add(item.id)
+    }
+    if (agent) ids.add(agent.id)
+    for (const id of ids) {
+      try {
+        await request(owner, 'revoke', { id })
+      } catch (e) {
+        failures.push((e as Error).message)
+      }
+    }
+    try {
+      await createPersistentAgent()
+      info = t($locale, 'qa.rotated')
+    } catch (e) {
+      failures.push((e as Error).message)
+    }
+    await refresh()
+    if (failures.length) error = failures.join(' ')
+    busy = false
+  }
+
+  async function revokeAccess() {
+    if (busy) return
+    if (!confirm(t($locale, 'qa.revokeConfirm'))) return
+    busy = true
+    error = ''
+    info = ''
+    result = null
+    const failures: string[] = []
+    const attempt = async (work: () => Promise<unknown>) => {
+      try {
+        await work()
+      } catch (e) {
+        failures.push((e as Error).message)
+      }
+    }
+    await attempt(() => request(owner, 'quick_tunnel', { action: 'cleanup' }))
+    if (snapshot.oauth?.configured) {
+      await attempt(() => request(owner, 'oauth_config', { clear: true }))
+    }
+    const reverse = snapshot.reverse_tunnel
+    if (reverse.configured) {
+      await attempt(() => request(owner, 'tunnel_disconnect', { forget: true }))
+    }
+    for (const url of snapshot.tunnels) {
+      try {
+        const savedHost = new URL(url).hostname
+        if (quickHost && savedHost === quickHost) continue
+        if (reverse.configured && reverse.host && savedHost === reverse.host) continue
+      } catch {
+        // Remove malformed saved URLs through the owner operation below.
+      }
+      await attempt(() => request(owner, 'tunnel', { url, mode: 'remove' }))
+    }
+    const ids = new Set<number>()
+    if (agent) ids.add(agent.id)
+    for (const item of snapshot.agents) {
+      if (item.name === 'AI web') ids.add(item.id)
+    }
+    for (const id of ids) {
+      await attempt(() => request(owner, 'revoke', { id }))
+    }
+    await refresh()
+    if (failures.length) {
+      error = failures.join(' ')
+    } else {
+      agent = null
+      info = t($locale, 'qa.revoked')
+    }
+    busy = false
+  }
+
+  async function toggleSingle(event: Event) {
+    if (busy) return
+    const target = event.currentTarget as HTMLInputElement
+    const next = target.checked
+    busy = true
+    error = ''
+    info = ''
+    try {
+      const limits = snapshot.concurrency.limits
+      await request(owner, 'limits', {
+        agents: next ? 1 : 8,
+        calls: next ? 1 : 8,
+        idle_seconds: next ? 60 : 0,
+        tunnels: limits.tunnels,
       })
-      agent = { id: created.id, token: created.token, name: 'AI web' }
-      info = t($locale, 'cw.tokenReady')
+      info = t($locale, next ? 'qa.singleOn' : 'qa.singleOff')
       await refresh()
     } catch (e) {
       error = (e as Error).message
-    } finally {
-      busy = false
-    }
-  }
-
-  async function saveUrl() {
-    if (busy) return
-    const url = normalizeUrl(publicUrl)
-    if (!url.startsWith('https://') || !url.endsWith('/mcp')) {
-      error = t($locale, 'cw.invalidUrl')
-      return
-    }
-    busy = true
-    error = ''
-    info = ''
-    result = null
-    try {
-      await request(owner, 'tunnel', { url, mode: 'add' })
-      publicUrl = url
-      info = t($locale, 'cw.urlSaved')
+      target.checked = singleConnection
       await refresh()
-    } catch (e) {
-      error = (e as Error).message
-    } finally {
-      busy = false
-    }
-  }
-
-  async function connectInvite() {
-    if (busy || !invite.trim()) return
-    busy = true
-    error = ''
-    info = ''
-    result = null
-    try {
-      await request(owner, 'tunnel_connect', { invite: invite.trim() })
-      invite = ''
-      info = t($locale, 'cw.tunnelConnected')
-      await refresh()
-    } catch (e) {
-      error = (e as Error).message
-    } finally {
-      busy = false
-    }
-  }
-
-  async function reconnect() {
-    if (busy) return
-    busy = true
-    error = ''
-    info = ''
-    try {
-      await request(owner, 'tunnel_connect', {})
-      info = t($locale, 'cw.tunnelReconnected')
-      await refresh()
-    } catch (e) {
-      error = (e as Error).message
     } finally {
       busy = false
     }
@@ -196,12 +278,11 @@
   async function testEndpoint() {
     if (busy) return
     if (!agent) {
-      error = t($locale, 'cw.needToken')
+      error = t($locale, 'qa.needToken')
       return
     }
-    const url = normalizeUrl(activeUrl)
-    if (!url.startsWith('https://') || !url.endsWith('/mcp')) {
-      error = t($locale, 'cw.needUrl')
+    if (!activeEndpoint) {
+      error = t($locale, 'qa.needUrl')
       return
     }
     busy = true
@@ -209,8 +290,11 @@
     info = ''
     result = null
     try {
+      const oauth = !!(
+        snapshot.oauth?.configured && snapshot.oauth.host === quickHost
+      )
       result = await request<EndpointCheck>(owner, 'endpoint_check', {
-        url,
+        url: activeEndpoint,
         token: agent.token,
         oauth,
       })
@@ -224,11 +308,11 @@
   async function saveOAuth() {
     if (busy) return
     if (!agent) {
-      error = t($locale, 'cw.needToken')
+      error = t($locale, 'qa.oauthNeedsToken')
       return
     }
     if (!oauthHost) {
-      error = t($locale, 'cw.needUrl')
+      error = t($locale, 'qa.needUrl')
       return
     }
     if (
@@ -282,56 +366,37 @@
     }
   }
 
-  async function disconnectAccess() {
-    if (busy) return
-    if (!confirm(t($locale, 'cw.disconnectConfirm'))) return
+  async function connectInvite() {
+    if (busy || !invite.trim()) return
     busy = true
     error = ''
     info = ''
-    result = null
-    const failures: string[] = []
-    const attempt = async (work: () => Promise<unknown>) => {
-      try {
-        await work()
-      } catch (e) {
-        failures.push((e as Error).message)
-      }
-    }
-    if (snapshot.oauth?.configured) {
-      await attempt(() => request(owner, 'oauth_config', { clear: true }))
-    }
-    const reverse = snapshot.reverse_tunnel
-    if (reverse.configured) {
-      await attempt(() => request(owner, 'tunnel_disconnect', { forget: true }))
-    }
-    for (const url of snapshot.tunnels) {
-      if (reverse.configured && reverse.host) {
-        try {
-          if (new URL(url).hostname === reverse.host) continue
-        } catch {
-          // Remove malformed saved URLs through the owner operation below.
-        }
-      }
-      await attempt(() => request(owner, 'tunnel', { url, mode: 'remove' }))
-    }
-    const ids = new Set<number>()
-    if (agent) ids.add(agent.id)
-    for (const item of snapshot.agents) {
-      if (item.name === 'AI web') ids.add(item.id)
-    }
-    for (const id of ids) {
-      await attempt(() => request(owner, 'revoke', { id }))
-    }
-    await refresh()
-    if (failures.length) {
-      error = failures.join(' ')
-    } else {
-      agent = null
-      publicUrl = ''
+    try {
+      await request(owner, 'tunnel_connect', { invite: invite.trim() })
       invite = ''
-      info = t($locale, 'cw.disconnected')
+      info = t($locale, 'cw.tunnelConnected')
+      await refresh()
+    } catch (e) {
+      error = (e as Error).message
+    } finally {
+      busy = false
     }
-    busy = false
+  }
+
+  async function reconnect() {
+    if (busy) return
+    busy = true
+    error = ''
+    info = ''
+    try {
+      await request(owner, 'tunnel_connect', {})
+      info = t($locale, 'cw.tunnelReconnected')
+      await refresh()
+    } catch (e) {
+      error = (e as Error).message
+    } finally {
+      busy = false
+    }
   }
 
   function checkName(name: string) {
@@ -339,301 +404,264 @@
   }
 </script>
 
-<section class="connect-web" aria-labelledby="cw-title">
+<section class="connect-web" aria-labelledby="qw-title">
   <div class="cw-head">
-    <div>
-      <small class="cw-kicker">{t($locale, 'cw.kicker')}</small>
-      <h2 id="cw-title">{t($locale, 'cw.title')}</h2>
-      <p class="section-help">{t($locale, 'cw.intro')}</p>
-    </div>
+    <small class="cw-kicker">{t($locale, 'qa.kicker')}</small>
+    <h2 id="qw-title">{t($locale, 'qa.title')}</h2>
+    <p class="section-help">{t($locale, 'qa.intro')}</p>
   </div>
 
-  <ol class="cw-steps">
-    <li class="cw-step">
-      <div class="cw-step-head">
-        <span class="cw-num">1</span>
-        <strong>{t($locale, 'cw.step1Title')}</strong>
+  <div class="quick-panel">
+    <div class="quick-head">
+      <div>
+        <strong>{t($locale, 'qa.autoTitle')}</strong>
+        <small>{t($locale, 'qa.autoBadge')}</small>
       </div>
-      <p>{t($locale, 'cw.step1Help')}</p>
-      {#if !agent}
-        <button type="button" class="primary" disabled={busy} onclick={createToken}>
-          {t($locale, 'cw.createToken')}
+      <span class={['tag', quickStateClass(quick.state)]}>{quickStateLabel(quick.state)}</span>
+    </div>
+    <p class="quick-note">{t($locale, 'qa.autoNote')}</p>
+    {#if quick.error}
+      <p class="cw-error" role="alert">{quick.error}</p>
+    {/if}
+
+    {#if quick.state === 'on' && activeEndpoint}
+      <div class="cw-copyrow">
+        <span class="cw-copy-label">{t($locale, 'qa.publicUrl')}</span>
+        <code>{activeEndpoint}</code>
+        <button type="button" onclick={() => copyText(activeEndpoint, 'qa.urlCopied')}>
+          {t($locale, 'qa.copyUrl')}
+        </button>
+      </div>
+    {/if}
+
+    {#if agent}
+      <div class="cw-copyrow">
+        <span class="cw-copy-label">{t($locale, 'qa.token')}</span>
+        <code class="cw-secret">{authHeader}</code>
+        <button type="button" onclick={() => copyText(authHeader, 'qa.headerCopied')}>
+          {t($locale, 'qa.copyHeader')}
+        </button>
+      </div>
+      <small>{t($locale, 'qa.tokenReady')}</small>
+    {:else if hasAiAgent}
+      <div class="cw-note">
+        <span>{t($locale, 'qa.tokenPersisted')}</span>
+        <button type="button" disabled={busy} onclick={rotateToken}>{t($locale, 'qa.rotate')}</button>
+      </div>
+    {:else}
+      <small>{t($locale, 'qa.tokenNone')}</small>
+    {/if}
+
+    <div class="quick-actions">
+      {#if quickOn}
+        <button type="button" class="primary" disabled={busy} onclick={deactivate}>
+          {busy ? t($locale, 'qa.busy') : t($locale, 'qa.deactivate')}
         </button>
       {:else}
-        <div class="cw-copyrow">
-          <code class="cw-secret">{authHeader}</code>
-          <button
-            type="button"
-            onclick={() => copyText(authHeader, 'cw.headerCopied')}
-          >
-            {t($locale, 'cw.copyHeader')}
-          </button>
-        </div>
-        <small>{t($locale, 'cw.tokenNote')}</small>
+        <button type="button" class="primary" disabled={busy} onclick={activate}>
+          {busy ? t($locale, 'qa.starting') : t($locale, 'qa.activate')}
+        </button>
       {/if}
-    </li>
-
-    <li class="cw-step">
-      <div class="cw-step-head">
-        <span class="cw-num">2</span>
-        <strong>{t($locale, 'cw.step2Title')}</strong>
-      </div>
-      <div class="cw-modes" role="group" aria-label={t($locale, 'cw.modeLabel')}>
+      {#if quick.state === 'on' && agent}
+        <button type="button" disabled={busy} onclick={testEndpoint}>
+          {t($locale, 'qa.test')}
+        </button>
+      {:else if quick.state === 'on' && hasAiAgent && !agent}
+        <button type="button" disabled={busy} onclick={rotateToken}>
+          {t($locale, 'qa.rotateForTest')}
+        </button>
+      {/if}
+      {#if hasManagedAccess}
         <button
           type="button"
-          aria-pressed={mode === 'vps'}
-          class={{ active: mode === 'vps' }}
-          onclick={() => (mode = 'vps')}
+          class="link danger"
+          disabled={busy}
+          onclick={revokeAccess}
         >
-          {t($locale, 'cw.modeVps')}
+          {t($locale, 'qa.revoke')}
         </button>
-        <button
-          type="button"
-          aria-pressed={mode === 'quick'}
-          class={{ active: mode === 'quick' }}
-          onclick={() => (mode = 'quick')}
-        >
-          {t($locale, 'cw.modeQuick')}
-        </button>
-        <button
-          type="button"
-          aria-pressed={mode === 'url'}
-          class={{ active: mode === 'url' }}
-          onclick={() => (mode = 'url')}
-        >
-          {t($locale, 'cw.modeUrl')}
-        </button>
-      </div>
+      {/if}
+    </div>
 
-      {#if mode === 'vps'}
-        <p>{t($locale, 'cw.vpsHelp')}</p>
-        <div class="fields two">
-          <label>
-            {t($locale, 'cw.publicHost')}
-            <input
-              type="text"
-              placeholder="mcp.example.org"
-              autocomplete="off"
-              bind:value={host}
-            />
-          </label>
-          <label>
-            {t($locale, 'cw.email')}
-            <input
-              type="email"
-              placeholder="you@example.org"
-              autocomplete="email"
-              bind:value={email}
-            />
-          </label>
-        </div>
-        {#if relayCommand}
-          <div class="cw-cmd">
-            <pre>{relayCommand}</pre>
-            <button type="button" onclick={() => copyText(relayCommand, 'cw.commandCopied')}>
-              {t($locale, 'cw.copyCommand')}
-            </button>
-          </div>
-        {:else}
-          <small>{t($locale, 'cw.commandHelp')}</small>
-        {/if}
-        {#if snapshot.reverse_tunnel.configured}
-          <div class="cw-state">
-            <div>
-              <small>{t($locale, 'cw.publicEndpoint')}</small>
-              <code>{snapshot.reverse_tunnel.endpoint || t($locale, 'cw.pending')}</code>
-            </div>
-            <span class="tag approved">{t($locale, 'cw.configured')}</span>
-          </div>
-          {#if snapshot.reverse_tunnel.state !== 'connected'}
-            <button type="button" disabled={busy} onclick={reconnect}>
-              {t($locale, 'cw.reconnect')}
-            </button>
-          {/if}
-        {:else}
-          <label>
-            {t($locale, 'cw.invite')}
-            <textarea
-              rows="2"
-              placeholder="anywheremcp://tunnel?..."
-              autocomplete="off"
-              bind:value={invite}
-            ></textarea>
-            <small>{t($locale, 'cw.inviteHelp')}</small>
-          </label>
-          <button
-            type="button"
-            class="primary"
-            disabled={busy || !invite.trim()}
-            onclick={connectInvite}
-          >
-            {t($locale, 'cw.connect')}
-          </button>
-        {/if}
-      {:else if mode === 'quick'}
-        <p>{t($locale, 'cw.quickHelp')}</p>
-        <div class="cw-warning">{t($locale, 'cw.quickWarning')}</div>
-        <div class="cw-cmd">
-          <pre>{quickCommand}</pre>
-          <button type="button" onclick={() => copyText(quickCommand, 'cw.commandCopied')}>
-            {t($locale, 'cw.copyCommand')}
-          </button>
-        </div>
-        <label>
-          {t($locale, 'cw.publicMcpUrl')}
-          <input
-            type="url"
-            placeholder="https://example.trycloudflare.com/mcp"
-            bind:value={publicUrl}
-          />
-        </label>
-        <button type="button" disabled={busy || !publicUrl.trim()} onclick={saveUrl}>
-          {t($locale, 'cw.saveUrl')}
-        </button>
-      {:else}
-        <p>{t($locale, 'cw.urlHelp')}</p>
-        <label>
-          {t($locale, 'cw.publicMcpUrl')}
-          <input
-            type="url"
-            placeholder="https://gateway.example.org/mcp"
-            bind:value={publicUrl}
-          />
-        </label>
-        <button type="button" disabled={busy || !publicUrl.trim()} onclick={saveUrl}>
-          {t($locale, 'cw.saveUrl')}
-        </button>
-      {/if}
-    </li>
+    {#if quickStarting}
+      <small class="quick-progress">{t($locale, 'qa.startingInfo')}</small>
+    {/if}
 
-    <li class="cw-step">
-      <div class="cw-step-head">
-        <span class="cw-num">3</span>
-        <strong>{t($locale, 'cw.step3Title')}</strong>
+    {#if result}
+      <div class={['cw-checks', { ok: result.ok, failed: !result.ok }]}>
+        <strong>{result.ok ? t($locale, 'cw.testPassed') : t($locale, 'cw.testFailed')}</strong>
+        <ul>
+          {#each result.checks as item}
+            <li class={{ ok: item.ok, failed: !item.ok }}>
+              <span>{item.ok ? 'OK' : 'FAIL'}</span>
+              <strong>{checkName(item.name)}</strong>
+              <small>{item.message}</small>
+            </li>
+          {/each}
+        </ul>
       </div>
-      <p>{t($locale, 'cw.step3Help')}</p>
-      {#if activeUrl}
-        <div class="cw-copyrow">
-          <code>{activeUrl}</code>
-          <button type="button" onclick={() => copyText(activeUrl, 'cw.urlCopied')}>
-            {t($locale, 'cw.copyUrl')}
-          </button>
-        </div>
-      {:else}
-        <small>{t($locale, 'cw.noUrl')}</small>
-      {/if}
-      {#if agent}
-        <div class="cw-test">
-          <label class="check-line">
-            <input type="checkbox" bind:checked={oauth} />
-            <span>{t($locale, 'cw.oauth')}</span>
-          </label>
-          <button
-            type="button"
-            class="primary"
-            disabled={busy || !activeUrl}
-            onclick={testEndpoint}
-          >
-            {t($locale, 'cw.test')}
-          </button>
-        </div>
-        {#if oauth}
-          <div class="cw-oauth">
-            {#if snapshot.oauth?.configured}
-              <p class="cw-oauth-active">
-                {t($locale, 'cw.oauthActive', {
-                  host: snapshot.oauth.host ?? '',
-                  issuer: snapshot.oauth.issuer ?? '',
-                })}
-              </p>
-            {/if}
-            <p class="section-help">{t($locale, 'cw.oauthHelp')}</p>
-            <div class="fields two">
-              <label>
-                {t($locale, 'cw.oauthIssuer')}
-                <input
-                  type="url"
-                  placeholder="https://id.example.org/realms/team"
-                  bind:value={oauthIssuer}
-                />
-              </label>
-              <label>
-                {t($locale, 'cw.oauthIntrospection')}
-                <input
-                  type="url"
-                  placeholder="https://id.example.org/realms/team/protocol/openid-connect/token/introspect"
-                  bind:value={oauthIntrospection}
-                />
-              </label>
-              <label>
-                {t($locale, 'cw.oauthClientId')}
-                <input type="text" bind:value={oauthClientId} />
-              </label>
-              <label>
-                {t($locale, 'cw.oauthClientSecret')}
-                <input type="password" autocomplete="new-password" bind:value={oauthPassword} />
-              </label>
-              <label>
-                {t($locale, 'cw.oauthUser')}
-                <input type="text" autocomplete="off" bind:value={oauthUser} />
-              </label>
-              <label>
-                {t($locale, 'cw.oauthSubject')}
-                <input type="text" autocomplete="off" bind:value={oauthSubject} />
-              </label>
-            </div>
-            <small>{t($locale, 'cw.oauthTokenNote')}</small>
-            <div class="cw-actions">
-              <button
-                type="button"
-                disabled={busy || !agent || !oauthHost}
-                onclick={saveOAuth}
-              >
-                {t($locale, 'cw.oauthSave')}
-              </button>
-              {#if snapshot.oauth?.configured}
-                <button
-                  type="button"
-                  class="link danger"
-                  disabled={busy}
-                  onclick={clearOAuth}
-                >
-                  {t($locale, 'cw.oauthClear')}
-                </button>
-              {/if}
-            </div>
-          </div>
-        {/if}
-        {#if result}
-          <div class={['cw-checks', { ok: result.ok, failed: !result.ok }]}>
-            <strong>{result.ok ? t($locale, 'cw.testPassed') : t($locale, 'cw.testFailed')}</strong>
-            <ul>
-              {#each result.checks as item}
-                <li class={{ ok: item.ok, failed: !item.ok }}>
-                  <span>{item.ok ? 'OK' : 'FAIL'}</span>
-                  <strong>{checkName(item.name)}</strong>
-                  <small>{item.message}</small>
-                </li>
-              {/each}
-            </ul>
-          </div>
-        {/if}
-      {:else}
-        <small>{t($locale, 'cw.needToken')}</small>
-      {/if}
-    </li>
-  </ol>
+    {/if}
+
+    <label class="quick-limit">
+      <input
+        type="checkbox"
+        checked={singleConnection}
+        disabled={busy}
+        onchange={toggleSingle}
+      />
+      <span>
+        <strong>{t($locale, 'qa.single')}</strong>
+        <small>{t($locale, 'qa.singleHelp')}</small>
+      </span>
+    </label>
+  </div>
 
   {#if error}<p class="cw-error" role="alert">{error}</p>{/if}
   {#if info}<p class="cw-ok" role="status">{info}</p>{/if}
   {#if copied}<p class="cw-copied" aria-live="polite">{copied}</p>{/if}
-  {#if hasManagedAccess}
-    <div class="cw-footer">
-      <button type="button" class="link danger" disabled={busy} onclick={disconnectAccess}>
-        {t($locale, 'cw.disconnect')}
-      </button>
-    </div>
-  {/if}
+
+  <details class="cw-advanced">
+    <summary>{t($locale, 'qa.advanced')}</summary>
+    <p class="section-help">{t($locale, 'qa.advancedHelp')}</p>
+
+    <details class="cw-sub">
+      <summary>{t($locale, 'qa.vpsTitle')}</summary>
+      <p>{t($locale, 'cw.vpsHelp')}</p>
+      <div class="fields two">
+        <label>
+          {t($locale, 'cw.publicHost')}
+          <input
+            type="text"
+            placeholder="mcp.example.org"
+            autocomplete="off"
+            bind:value={host}
+          />
+        </label>
+        <label>
+          {t($locale, 'cw.email')}
+          <input
+            type="email"
+            placeholder="you@example.org"
+            autocomplete="email"
+            bind:value={email}
+          />
+        </label>
+      </div>
+      {#if relayCommand}
+        <div class="cw-cmd">
+          <pre>{relayCommand}</pre>
+          <button type="button" onclick={() => copyText(relayCommand, 'cw.commandCopied')}>
+            {t($locale, 'cw.copyCommand')}
+          </button>
+        </div>
+      {:else}
+        <small>{t($locale, 'cw.commandHelp')}</small>
+      {/if}
+      {#if snapshot.reverse_tunnel.configured}
+        <div class="cw-state">
+          <div>
+            <small>{t($locale, 'cw.publicEndpoint')}</small>
+            <code>{snapshot.reverse_tunnel.endpoint || t($locale, 'cw.pending')}</code>
+          </div>
+          <span class="tag approved">{t($locale, 'cw.configured')}</span>
+        </div>
+        {#if snapshot.reverse_tunnel.state !== 'connected'}
+          <button type="button" disabled={busy} onclick={reconnect}>
+            {t($locale, 'cw.reconnect')}
+          </button>
+        {/if}
+      {:else}
+        <label>
+          {t($locale, 'cw.invite')}
+          <textarea
+            rows="2"
+            placeholder="anywheremcp://tunnel?..."
+            autocomplete="off"
+            bind:value={invite}
+          ></textarea>
+          <small>{t($locale, 'cw.inviteHelp')}</small>
+        </label>
+        <button
+          type="button"
+          class="primary"
+          disabled={busy || !invite.trim()}
+          onclick={connectInvite}
+        >
+          {t($locale, 'cw.connect')}
+        </button>
+      {/if}
+    </details>
+
+    <details class="cw-sub">
+      <summary>{t($locale, 'qa.oauthTitle')}</summary>
+      <p class="section-help">{t($locale, 'cw.oauthHelp')}</p>
+      {#if snapshot.oauth?.configured}
+        <p class="cw-oauth-active">
+          {t($locale, 'cw.oauthActive', {
+            host: snapshot.oauth.host ?? '',
+            issuer: snapshot.oauth.issuer ?? '',
+          })}
+        </p>
+      {/if}
+      <div class="fields two">
+        <label>
+          {t($locale, 'cw.oauthIssuer')}
+          <input
+            type="url"
+            placeholder="https://id.example.org/realms/team"
+            bind:value={oauthIssuer}
+          />
+        </label>
+        <label>
+          {t($locale, 'cw.oauthIntrospection')}
+          <input
+            type="url"
+            placeholder="https://id.example.org/realms/team/protocol/openid-connect/token/introspect"
+            bind:value={oauthIntrospection}
+          />
+        </label>
+        <label>
+          {t($locale, 'cw.oauthClientId')}
+          <input type="text" bind:value={oauthClientId} />
+        </label>
+        <label>
+          {t($locale, 'cw.oauthClientSecret')}
+          <input type="password" autocomplete="new-password" bind:value={oauthPassword} />
+        </label>
+        <label>
+          {t($locale, 'cw.oauthUser')}
+          <input type="text" autocomplete="off" bind:value={oauthUser} />
+        </label>
+        <label>
+          {t($locale, 'cw.oauthSubject')}
+          <input type="text" autocomplete="off" bind:value={oauthSubject} />
+        </label>
+      </div>
+      <small>{t($locale, 'cw.oauthTokenNote')}</small>
+      {#if !agent && !oauthHost}
+        <small>{t($locale, 'qa.oauthNeedsToken')}</small>
+      {/if}
+      <div class="cw-actions">
+        <button
+          type="button"
+          disabled={busy || !agent || !oauthHost}
+          onclick={saveOAuth}
+        >
+          {t($locale, 'cw.oauthSave')}
+        </button>
+        {#if snapshot.oauth?.configured}
+          <button
+            type="button"
+            class="link danger"
+            disabled={busy}
+            onclick={clearOAuth}
+          >
+            {t($locale, 'cw.oauthClear')}
+          </button>
+        {/if}
+      </div>
+    </details>
+  </details>
 </section>
 
 <style>
@@ -657,63 +685,49 @@
   .cw-head .section-help {
     margin-bottom: 0;
   }
-  .cw-steps {
-    list-style: none;
-    margin: 16px 0 0;
-    padding: 0;
-    display: grid;
-    gap: 16px;
+  .quick-panel {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 15px;
+    margin-top: 16px;
+    background: var(--bg);
   }
-  .cw-step {
-    border-top: 1px solid var(--line);
-    padding-top: 14px;
-  }
-  .cw-step-head {
+  .quick-head {
     display: flex;
-    align-items: center;
-    gap: 9px;
-    margin-bottom: 6px;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
   }
-  .cw-num {
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--accent);
-    color: #fff;
-    font-size: 12px;
-    font-weight: 650;
+  .quick-head strong {
+    display: block;
+    font-size: 14px;
   }
-  .cw-step p {
-    margin: 0 0 10px;
-    font-size: 13px;
+  .quick-head small {
+    margin-top: 2px;
+  }
+  .quick-note {
+    margin: 10px 0 12px;
+    font-size: 12.5px;
     line-height: 1.55;
   }
-  .cw-modes {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin: 0 0 12px;
-  }
-  .cw-modes button.active {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #fff;
-  }
-  .cw-cmd,
   .cw-copyrow {
     display: flex;
     align-items: center;
     gap: 8px;
     margin: 10px 0;
     padding: 9px 10px;
-    background: var(--bg);
+    background: var(--surface);
     border: 1px solid var(--line);
     border-radius: 8px;
   }
-  .cw-cmd pre,
+  .cw-copy-label {
+    flex: none;
+    color: var(--sub);
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
   .cw-copyrow code {
     flex: 1;
     margin: 0;
@@ -726,20 +740,98 @@
     max-height: 72px;
     overflow: auto;
   }
-  .cw-cmd button,
-  .cw-copyrow button {
+  .cw-copyrow button,
+  .cw-cmd button {
     flex: none;
     padding: 6px 9px;
     font-size: 12px;
   }
-  .cw-warning {
-    border-left: 3px solid var(--pending, #b7791f);
-    background: var(--bg);
-    border-radius: 6px;
-    padding: 9px 11px;
-    margin: 8px 0;
+  .cw-note {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 10px 0;
+    padding: 9px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
     font-size: 12.5px;
     line-height: 1.5;
+  }
+  .quick-actions,
+  .cw-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .quick-progress {
+    margin-top: 8px;
+  }
+  .quick-limit {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    cursor: pointer;
+  }
+  .quick-limit input {
+    margin-top: 2px;
+    width: auto;
+  }
+  .quick-limit strong {
+    display: block;
+    font-size: 12.5px;
+  }
+  .quick-limit small {
+    margin-top: 2px;
+  }
+  .cw-advanced {
+    border-top: 1px solid var(--line);
+    margin-top: 16px;
+    padding-top: 12px;
+  }
+  .cw-advanced > summary {
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .cw-sub {
+    border-top: 1px solid var(--line);
+    margin-top: 12px;
+    padding-top: 10px;
+  }
+  .cw-sub > summary {
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .cw-sub p {
+    margin: 8px 0 10px;
+    font-size: 12.5px;
+  }
+  .cw-cmd {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 10px 0;
+    padding: 9px 10px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .cw-cmd pre {
+    flex: 1;
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+    color: var(--text);
   }
   .cw-state {
     display: flex;
@@ -758,25 +850,18 @@
   .cw-state span.tag {
     flex: none;
   }
-  .cw-test {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-top: 12px;
-  }
-  .cw-test .check-line {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0;
+  .cw-oauth-active {
+    margin: 0 0 8px;
+    color: var(--accent);
+    font-size: 12.5px;
+    font-weight: 600;
   }
   .cw-checks {
     margin-top: 12px;
     border: 1px solid var(--line);
     border-radius: 8px;
     padding: 10px 12px;
+    background: var(--surface);
   }
   .cw-checks.ok {
     border-color: var(--mint-ink, #2f7d5b);
@@ -821,32 +906,5 @@
   .cw-ok,
   .cw-copied {
     color: var(--mint-ink, #2f7d5b);
-  }
-  .cw-oauth {
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 12px;
-    margin-top: 12px;
-    background: var(--bg);
-  }
-  .cw-oauth .section-help {
-    margin: 0 0 10px;
-  }
-  .cw-oauth-active {
-    margin: 0 0 8px;
-    color: var(--accent);
-    font-size: 12.5px;
-    font-weight: 600;
-  }
-  .cw-actions {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-top: 10px;
-  }
-  .cw-footer {
-    border-top: 1px solid var(--line);
-    margin-top: 14px;
-    padding-top: 10px;
   }
 </style>
