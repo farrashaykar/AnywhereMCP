@@ -69,7 +69,7 @@ impl Provider {
     fn host_allowed(self, host: &str) -> bool {
         let suffixes: &[&str] = match self {
             Provider::Cloudflare => &[".trycloudflare.com"],
-            Provider::LocalhostRun => &[".lhr.life", ".lhr.rocks", ".localhost.run"],
+            Provider::LocalhostRun => &[".lhr.life", ".lhr.rocks"],
             Provider::Pinggy => &[".pinggy-free.link", ".free.pinggy.net"],
         };
         suffixes.iter().any(|suffix| host.ends_with(suffix))
@@ -1138,6 +1138,10 @@ mod tests {
         );
         assert_eq!(
             parse_quick_url(Provider::Pinggy, "https://evil.example"),
+            None
+        );
+        assert_eq!(
+            parse_quick_url(Provider::LocalhostRun, "https://admin.localhost.run/"),
             None
         );
         assert_eq!(

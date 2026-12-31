@@ -149,8 +149,8 @@ still open. Sign-off is recorded here before the beta.
   downloads are pinned by release and SHA-256 into a private tools directory,
   or supplied through `AMCP_CLOUDFLARED_BIN` outside the workspace, and only
   validated `*.trycloudflare.com` hostnames are accepted. localhost.run uses
-  `ssh` with `nokey@localhost.run` and accepts only `*.lhr.life`,
-  `*.lhr.rocks` and `*.localhost.run`; Pinggy uses `ssh` with a dedicated
+  `ssh` with `nokey@localhost.run` and accepts only `*.lhr.life` and
+  `*.lhr.rocks`; Pinggy uses `ssh` with a dedicated
   generated key in the private state directory, `BatchMode=yes`,
   `StrictHostKeyChecking=accept-new` against a private `quick_known_hosts`
   file, `free.pinggy.io` and accepts only `*.pinggy-free.link` and
