@@ -31,6 +31,9 @@ fn latest_notes(changelog: &str) -> Vec<String> {
         }
     }
     notes
+        .into_iter()
+        .map(|note| note.replace("**", "").replace('`', ""))
+        .collect()
 }
 
 pub fn info() -> Value {
