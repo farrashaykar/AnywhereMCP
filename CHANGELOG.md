@@ -2,11 +2,12 @@
 
 ## Unreleased
 
-- Add an on-demand **Check for updates** owner operation and Settings button
+- Add the additive **Check for updates** owner operation and Settings button
   that compares semantic versions against public GitHub releases, shows whether
   a newer release exists with a copyable release link, and displays a small
-  update banner on other console pages when one is found. Nothing is downloaded
-  or installed automatically.
+  update banner on other console pages when one is found. The console also
+  checks silently on open at most once per day and caches the result locally;
+  nothing is downloaded or installed automatically.
 - Simplify Connections with two tabs: **Connect AI web** for the main setup and
   active connections, and **Advanced network** for the local endpoint,
   Built-in reverse tunnel and manual tunnel setup. Shorten provider copy, add

@@ -66,6 +66,34 @@
     type Policy,
     type UpdateCheck,
   } from './api'
+  const UPDATE_CACHE_KEY = 'anywheremcp.updateCheck'
+  const UPDATE_INTERVAL_MS = 24 * 60 * 60 * 1000
+  function readUpdateCache(): { at: number; result: UpdateCheck } | null {
+    try {
+      const raw = localStorage.getItem(UPDATE_CACHE_KEY)
+      if (!raw) return null
+      const parsed = JSON.parse(raw)
+      if (
+        !parsed ||
+        typeof parsed.at !== 'number' ||
+        typeof parsed.result?.current !== 'string' ||
+        typeof parsed.result?.latest !== 'string' ||
+        typeof parsed.result?.update_available !== 'boolean'
+      ) {
+        return null
+      }
+      return parsed
+    } catch {
+      return null
+    }
+  }
+  function storeUpdateCache(result: UpdateCheck) {
+    try {
+      localStorage.setItem(UPDATE_CACHE_KEY, JSON.stringify({ at: Date.now(), result }))
+    } catch {
+      // Storage is optional; the check still works for this session.
+    }
+  }
   const pages = [
     { label: 'Overview', icon: LayoutDashboard },
     { label: 'Connections', icon: Monitor },
@@ -377,13 +405,31 @@
     updateError = ''
     try {
       updateResult = await request<UpdateCheck>(key, 'update_check')
+      storeUpdateCache(updateResult)
     } catch (e) {
-      updateResult = null
       updateError = (e as Error).message
     } finally {
       updateBusy = false
     }
   }
+  let autoUpdateKey = ''
+  async function automaticUpdateCheck() {
+    const cached = readUpdateCache()
+    if (cached) updateResult = cached.result
+    if (cached && Date.now() - cached.at < UPDATE_INTERVAL_MS) return
+    try {
+      const result = await request<UpdateCheck>(key, 'update_check')
+      updateResult = result
+      storeUpdateCache(result)
+    } catch {
+      // Manual checks show errors; opening the console stays quiet offline.
+    }
+  }
+  $effect(() => {
+    if (!key || !snapshot || autoUpdateKey === key) return
+    autoUpdateKey = key
+    void automaticUpdateCheck()
+  })
   async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text)

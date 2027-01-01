@@ -42,6 +42,24 @@ class Console(unittest.TestCase):
         p.on("pageerror", lambda e: self.errors.append(str(e)))
         p.on("dialog", lambda dialog: dialog.accept())
         p.set_default_timeout(6000)
+        p.route(
+            "**/api/update_check",
+            lambda route: route.fulfill(
+                status=200,
+                content_type="application/json",
+                body=json.dumps(
+                    {
+                        "current": "2.0.0-beta.1",
+                        "latest": "v1.0.2",
+                        "update_available": False,
+                        "release_url": "https://github.com/farrashaykar/AnywhereMCP/releases/tag/v1.0.2",
+                        "release_name": "v1.0.2",
+                        "prerelease": False,
+                        "checked_at": 1,
+                    }
+                ),
+            ),
+        )
         p.goto(self.ui.base)
         p.evaluate("document.fonts.ready")
         self.shot("signin")
@@ -352,7 +370,7 @@ class Console(unittest.TestCase):
         expect(p.get_by_text("What's new", exact=True)).to_be_visible()
         expect(p.locator(".release-notes li").first).to_be_visible()
         expect(
-            p.get_by_text("Automatic update checks are not active yet", exact=False)
+            p.get_by_text("The console checks for updates on open", exact=False)
         ).to_be_visible()
 
     def test_update_check_banner(self):

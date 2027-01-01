@@ -495,7 +495,7 @@ class Gateway(unittest.TestCase):
         self.assertTrue(release["commit"])
         self.assertIsInstance(release["notes"], list)
         self.assertTrue(release["notes"])
-        self.assertEqual(release["update_check"]["status"], "manual")
+        self.assertEqual(release["update_check"]["status"], "on_open")
         with self.assertRaises(httpx.HTTPStatusError):
             self.owner("update_check", extra=True)
 

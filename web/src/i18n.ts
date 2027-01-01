@@ -177,7 +177,7 @@ const en = {
   'settings.whatsNew': "What's new",
   'settings.noReleaseNotes': 'No release notes are compiled into this build.',
   'settings.updateCheckUnavailable':
-    'Automatic update checks are not active yet. Use Check for updates; signed desktop installers and a release feed are still pending.',
+    'The console checks for updates on open, at most once a day. Signed desktop installers and automatic installation are still pending.',
   'settings.releaseCheck': 'Release check',
   'settings.checkUpdates': 'Check for updates',
   'settings.checkingUpdates': 'Checking...',
@@ -1170,7 +1170,7 @@ const id: Record<MessageKey, string> = {
   'settings.whatsNew': 'Yang baru',
   'settings.noReleaseNotes': 'Tidak ada catatan rilis di build ini.',
   'settings.updateCheckUnavailable':
-    'Pemeriksaan update otomatis belum aktif. Pakai Periksa update; installer desktop bertanda tangan dan kanal rilis masih tertunda.',
+    'Console memeriksa update saat dibuka, maksimal sekali sehari. Installer desktop bertanda tangan dan instalasi otomatis masih tertunda.',
   'settings.releaseCheck': 'Pemeriksaan rilis',
   'settings.checkUpdates': 'Periksa update',
   'settings.checkingUpdates': 'Memeriksa...',
