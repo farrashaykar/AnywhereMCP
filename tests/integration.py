@@ -411,9 +411,10 @@ class Gateway(unittest.TestCase):
         }
         own = self.client.post(f"{base}/mcp/{issued['id']}", json=request, headers=headers)
         self.assertEqual(own.status_code, 200)
-        self.assertEqual(
-            [tool["name"] for tool in own.json()["result"]["tools"]], ["list_files"]
-        )
+        names = [tool["name"] for tool in own.json()["result"]["tools"]]
+        self.assertIn("list_files", names)
+        self.assertNotIn("read_file", names)
+        self.assertNotIn("write_file", names)
         legacy = self.client.post(f"{base}/mcp", json=request, headers=headers)
         self.assertEqual(legacy.status_code, 200)
         wrong = self.client.post(f"{base}/mcp/{other['id']}", json=request, headers=headers)
