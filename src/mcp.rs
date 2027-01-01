@@ -209,7 +209,17 @@ pub(crate) fn validate(app: &App, tool: &str, args: &Value) -> Result<()> {
     Ok(())
 }
 
-pub(crate) async fn call(
+pub(crate) async fn call(app: &App, token: &str, name: &str, args: Value) -> Result<Value> {
+    let agent = {
+        let db = app.db.lock().await;
+        db.authenticate(token).inspect_err(|_| {
+            let _ = db.audit("Unknown", name, "unauthorized");
+        })?
+    };
+    call_agent(app, token, &agent, name, args).await
+}
+
+pub(crate) async fn call_agent(
     app: &App,
     token: &str,
     agent: &Agent,
@@ -327,7 +337,7 @@ pub async fn rpc(app: &App, token: &str, agent: &Agent, req: Value) -> Option<Va
                 return error(-32602, "Missing tool name");
             };
             let args = params.get("arguments").cloned().unwrap_or(json!({}));
-            match call(app, token, agent, tool, args).await {
+            match call_agent(app, token, agent, tool, args).await {
                 Ok(value) => {
                     json!({"content":[{"type":"text","text":value.to_string()}],"structuredContent":value,"isError":false})
                 }
