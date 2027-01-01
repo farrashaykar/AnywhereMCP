@@ -132,7 +132,11 @@ async fn guard_mcp(State(app): State<App>, mut req: Request, next: Next) -> Resp
     } else {
         bearer(headers).to_owned()
     };
-    let agent = match app.db.lock().await.authenticate(&token) {
+    let authenticated = {
+        let db = app.db.lock().await;
+        db.authenticate(&token)
+    };
+    let agent = match authenticated {
         Ok(agent) => agent,
         Err(_) => {
             let _ = app
