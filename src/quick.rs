@@ -14,7 +14,7 @@ use std::{
     path::{Path, PathBuf},
     process::Stdio,
     sync::{Mutex, MutexGuard},
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tokio::{
     io::{AsyncBufReadExt, BufReader},
@@ -102,6 +102,7 @@ struct State {
 
 pub struct QuickTunnel {
     state: Mutex<State>,
+    provider_cache: Mutex<Option<(Instant, Vec<Value>)>>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -147,12 +148,19 @@ impl QuickTunnel {
                 cancel: None,
                 generation: 0,
             }),
+            provider_cache: Mutex::new(None),
         })
     }
 
-    pub fn status(&self) -> Value {
-        let state = lock(&self.state);
-        let enabled = state.config.as_ref().is_some_and(|item| item.enabled);
+    fn providers(&self) -> Vec<Value> {
+        const CACHE_TTL: Duration = Duration::from_secs(30);
+        let now = Instant::now();
+        let mut cache = lock(&self.provider_cache);
+        if let Some((at, providers)) = cache.as_ref()
+            && now.duration_since(*at) < CACHE_TTL
+        {
+            return providers.clone();
+        }
         let providers: Vec<Value> = Provider::ALL
             .iter()
             .map(|provider| {
@@ -164,6 +172,14 @@ impl QuickTunnel {
                 })
             })
             .collect();
+        *cache = Some((now, providers.clone()));
+        providers
+    }
+
+    pub fn status(&self) -> Value {
+        let state = lock(&self.state);
+        let enabled = state.config.as_ref().is_some_and(|item| item.enabled);
+        let providers = self.providers();
         json!({
             "configured": state.config.is_some(),
             "enabled": enabled,

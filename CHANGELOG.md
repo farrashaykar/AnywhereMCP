@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Cache Quick Tunnel provider availability for 30 seconds instead of scanning
+  `PATH` on every state poll.
 - Make OAuth metadata and challenges path-aware for unique `/mcp/{id}`
   endpoints: expose `/.well-known/oauth-protected-resource/mcp/{id}`, accept
   the matching resource audience, and allow the metadata path through Quick

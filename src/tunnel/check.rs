@@ -447,6 +447,7 @@ mod tests {
         let token = "a".repeat(64);
         let app = Router::new()
             .route("/mcp", post(mcp))
+            .route("/mcp/12", post(mcp))
             .route(
                 "/.well-known/oauth-protected-resource/mcp",
                 get(|| async { Json(json!({"resource":"https://mcp.example.org/mcp"})) }),
