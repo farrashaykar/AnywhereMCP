@@ -31,7 +31,10 @@ three Quick Tunnel providers.
    example `https://random-words.trycloudflare.com/mcp/13`, and the
    `Authorization: Bearer <token>` header. The legacy `/mcp` path still accepts
    any valid token, while `/mcp/{id}` requires that connection's own token.
-   Copy both into the AI web app and optionally choose **Test public endpoint**.
+   OAuth clients should keep using `/mcp`. For the built-in reverse tunnel,
+   update the relay binary to this version so it forwards `/mcp/{id}`; older
+   relays still work with `/mcp`. Copy both into the AI web app and optionally
+   choose **Test public endpoint**.
 6. Use **Turn public access off** to stop the tunnel without revoking the token.
    Use **Revoke access** to stop the tunnel, remove its hostname, clear OAuth and
    revoke the `AI web` token.

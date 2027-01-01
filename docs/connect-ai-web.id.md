@@ -29,8 +29,11 @@ Tunnel.
 5. Panel menampilkan URL publik dengan path unik untuk koneksi itu, misalnya
    `https://random-words.trycloudflare.com/mcp/13`, dan header
    `Authorization: Bearer <token>`. Path lama `/mcp` tetap menerima token yang
-   valid, sedangkan `/mcp/{id}` hanya menerima token koneksi itu sendiri. Salin
-   keduanya ke aplikasi AI web dan opsional jalankan **Tes endpoint publik**.
+   valid, sedangkan `/mcp/{id}` hanya menerima token koneksi itu sendiri. Klien
+   OAuth sebaiknya tetap memakai `/mcp`. Untuk reverse tunnel bawaan, perbarui
+   binary relay ke versi ini agar meneruskan `/mcp/{id}`; relay lama tetap
+   bekerja dengan `/mcp`. Salin keduanya ke aplikasi AI web dan opsional
+   jalankan **Tes endpoint publik**.
 6. Pakai **Matikan akses publik** untuk menghentikan tunnel tanpa mencabut token.
    Pakai **Cabut akses** untuk mematikan tunnel, menghapus hostname, menghapus
    OAuth, dan mencabut token `AI web`.

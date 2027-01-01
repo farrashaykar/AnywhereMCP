@@ -296,12 +296,28 @@ class ReverseTunnel(unittest.TestCase):
         self.assertEqual(owner.status_code, 404)
         self.assertEqual(self.public_post("/mcp", None, {}).status_code, 401)
 
-        readonly = h.issue("--tool", "list_files")["token"]
+        readonly_issue = h.issue("--tool", "list_files")
+        readonly = readonly_issue["token"]
         result = self.public_call(readonly, "list_files").raise_for_status().json()[
             "result"
         ]
         self.assertFalse(result["isError"])
         self.assertIn("readme.md", result["structuredContent"]["entries"])
+        own_path = self.public_post(
+            f"/mcp/{readonly_issue['id']}",
+            readonly,
+            {"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+        )
+        self.assertEqual(own_path.status_code, 200)
+        self.assertIn(
+            "list_files", [tool["name"] for tool in own_path.json()["result"]["tools"]]
+        )
+        wrong_path = self.public_post(
+            f"/mcp/{readonly_issue['id'] + 1000}",
+            readonly,
+            {"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+        )
+        self.assertEqual(wrong_path.status_code, 404)
 
         reader = h.issue("--write", "--tool", "read_file")["token"]
         ask = self.public_call(reader, "read_file", path="readme.md")
