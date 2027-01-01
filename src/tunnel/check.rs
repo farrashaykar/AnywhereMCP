@@ -334,14 +334,29 @@ pub async fn endpoint_check(app: &App, args: Value) -> Result<Value> {
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(15))
         .build()?;
-    let checks = if host.ends_with(".trycloudflare.com")
+    let quick_host = host.ends_with(".trycloudflare.com");
+    let client = if quick_host
         && let Ok(addrs) = resolve_quick_host(host).await
         && let Ok(quick) = quick_client(host, &addrs)
     {
-        run_checks(&quick, &url, token, oauth).await
+        quick
     } else {
-        run_checks(&client, &url, token, oauth).await
+        client
     };
+    let mut checks = run_checks(&client, &url, token, oauth).await;
+    if quick_host {
+        for _ in 0..6 {
+            let transient = checks.first().is_none_or(|item| item["ok"] != true)
+                || checks
+                    .iter()
+                    .any(|item| item["status"].as_u64().is_some_and(|status| status >= 500));
+            if !transient {
+                break;
+            }
+            tokio::time::sleep(Duration::from_secs(2)).await;
+            checks = run_checks(&client, &url, token, oauth).await;
+        }
+    }
     let ok = checks.iter().all(|item| item["ok"] == true);
     app.db
         .lock()
