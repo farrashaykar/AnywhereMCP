@@ -27,7 +27,7 @@ change. **This is not a sign-off.** The final review and approval remain open.
 In scope:
 
 - `src/tunnel/mod.rs`, `src/tunnel/server.rs`, `src/tunnel/client.rs`,
-  `src/tunnel/ws.rs`, `src/tunnel/check.rs`, `src/quick.rs`, `src/oauth.rs` (`oauth_config`)
+  `src/tunnel/ws.rs`, `src/tunnel/check.rs`, `src/quick.rs`, `src/update.rs`, `src/oauth.rs` (`oauth_config`)
 - `packaging/install-relay.sh` and the Connect AI web panel in
   `web/src/ConnectWeb.svelte`
 - Tunnel CLI wiring in `src/main.rs` (`tunnel serve`, `tunnel connect`,

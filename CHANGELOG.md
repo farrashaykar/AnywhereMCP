@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Clean stale Quick Tunnel hostnames and persisted host state when the helper
+  exits with an error, and pass the already verified MCP agent through the
+  request extension so tools/list and tools/call avoid hashing and querying the
+  token again at dispatch.
 - Add the additive **Check for updates** owner operation and Settings button
   that compares semantic versions against public GitHub releases, shows whether
   a newer release exists with a copyable release link, and displays a small

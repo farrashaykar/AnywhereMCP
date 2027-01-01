@@ -1,4 +1,8 @@
-use crate::{App, harness, store::Access, workspace};
+use crate::{
+    App, harness,
+    store::{Access, Agent},
+    workspace,
+};
 use anyhow::{Result, ensure};
 use serde_json::{Value, json};
 
@@ -205,26 +209,29 @@ pub(crate) fn validate(app: &App, tool: &str, args: &Value) -> Result<()> {
     Ok(())
 }
 
-pub(crate) async fn call(app: &App, token: &str, name: &str, args: Value) -> Result<Value> {
+pub(crate) async fn call(
+    app: &App,
+    token: &str,
+    agent: &Agent,
+    name: &str,
+    args: Value,
+) -> Result<Value> {
     let mut stop = app.stop.subscribe();
     tokio::select! {
         biased;
         _=stop.changed()=>Err(anyhow::anyhow!("Emergency stop")),
-        reply=dispatch(app,token,name,args)=>reply,
+        reply=dispatch(app,token,agent,name,args)=>reply,
     }
 }
-async fn dispatch(app: &App, token: &str, name: &str, args: Value) -> Result<Value> {
+async fn dispatch(app: &App, token: &str, agent: &Agent, name: &str, args: Value) -> Result<Value> {
     validate(app, name, &args)?;
     let (actor, tool, params, run, _permit) = {
         let db = app.db.lock().await;
-        let agent = db.authenticate(token).inspect_err(|_| {
-            let _ = db.audit("Unknown", name, "unauthorized");
-        })?;
         let actor = format!("{} #{}", agent.name, agent.id);
         let mut permit = app.sessions.reserve(&db, agent.id).inspect_err(|_| {
             let _ = db.audit(&actor, name, "busy");
         })?;
-        match db.check(&agent, name, &args) {
+        match db.check(agent, name, &args) {
             Ok(Access::Reply(v)) => {
                 db.audit(&actor, name, v["status"].as_str().unwrap_or("pending"))?;
                 if v["status"] == "approval_required" {
@@ -284,7 +291,7 @@ async fn dispatch(app: &App, token: &str, name: &str, args: Value) -> Result<Val
     outcome
 }
 
-pub async fn rpc(app: &App, token: &str, req: Value) -> Option<Value> {
+pub async fn rpc(app: &App, token: &str, agent: &Agent, req: Value) -> Option<Value> {
     let id = &req["id"];
     let error = |code: i32, message: &str| {
         Some(json!({"jsonrpc":"2.0","id":id,"error":{"code":code,"message":message}}))
@@ -307,7 +314,7 @@ pub async fn rpc(app: &App, token: &str, req: Value) -> Option<Value> {
         "ping" => json!({}),
         "tools/list" => {
             let db = app.db.lock().await;
-            let Ok(scope) = db.authenticate(token).and_then(|agent| db.scope(agent.id)) else {
+            let Ok(scope) = db.scope(agent.id) else {
                 return error(-32603, "Access expired");
             };
             match scope {
@@ -320,7 +327,7 @@ pub async fn rpc(app: &App, token: &str, req: Value) -> Option<Value> {
                 return error(-32602, "Missing tool name");
             };
             let args = params.get("arguments").cloned().unwrap_or(json!({}));
-            match call(app, token, tool, args).await {
+            match call(app, token, agent, tool, args).await {
                 Ok(value) => {
                     json!({"content":[{"type":"text","text":value.to_string()}],"structuredContent":value,"isError":false})
                 }

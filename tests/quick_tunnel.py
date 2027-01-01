@@ -210,6 +210,29 @@ class QuickTunnel(unittest.TestCase):
             with self.assertRaises(httpx.HTTPStatusError):
                 h.owner("quick_tunnel", **bad)
 
+    def test_helper_exit_clears_stale_host(self):
+        h = self.h
+        token = h.issue("--read-only")["token"]
+        exiting = h.root / "exiting-cloudflared"
+        exiting.write_text(
+            "#!/bin/sh\n"
+            'echo "INF |  https://exiting-test.trycloudflare.com  |" >&2\n'
+            "sleep 1\n"
+            "exit 1\n"
+        )
+        exiting.chmod(exiting.stat().st_mode | stat.S_IXUSR)
+        h.stop()
+        h.start({**self.env, "AMCP_CLOUDFLARED_BIN": str(exiting)})
+        h.owner("quick_tunnel", action="start")
+        snapshot = self.wait_state("error")
+        self.assertTrue(snapshot["quick_tunnel"]["enabled"])
+        self.assertIsNone(snapshot["quick_tunnel"]["host"])
+        self.assertTrue(snapshot["quick_tunnel"]["error"])
+        self.assertEqual(snapshot["tunnels"], [])
+        self.assertFalse(h.call(token, "list_files")["isError"])
+        h.owner("quick_tunnel", action="cleanup")
+        self.assertFalse((h.home / "quick.toml").exists())
+
     def test_kill_switch_stops_and_disables_quick_tunnel(self):
         h = self.h
         token = h.issue("--read-only")["token"]

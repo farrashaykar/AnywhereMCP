@@ -16,6 +16,9 @@ use tokio::net::TcpListener;
 #[derive(Clone)]
 struct VerifiedToken(String);
 
+#[derive(Clone)]
+struct VerifiedAgent(crate::store::Agent);
+
 pub(crate) fn single_header(
     headers: &HeaderMap,
     name: impl header::AsHeaderName,
@@ -176,15 +179,17 @@ async fn guard_mcp(State(app): State<App>, mut req: Request, next: Next) -> Resp
         return closing(StatusCode::TOO_MANY_REQUESTS.into_response());
     };
     req.extensions_mut().insert(VerifiedToken(token));
+    req.extensions_mut().insert(VerifiedAgent(agent));
     next.run(req).await
 }
 
 async fn endpoint(
     State(app): State<App>,
     Extension(VerifiedToken(token)): Extension<VerifiedToken>,
+    Extension(VerifiedAgent(agent)): Extension<VerifiedAgent>,
     Json(request): Json<Value>,
 ) -> Response {
-    match mcp::rpc(&app, &token, request).await {
+    match mcp::rpc(&app, &token, &agent, request).await {
         Some(v) => Json(v).into_response(),
         None => StatusCode::ACCEPTED.into_response(),
     }
