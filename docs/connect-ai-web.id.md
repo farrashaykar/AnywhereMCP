@@ -7,10 +7,11 @@ rumah di belakang NAT tidak bisa menerima koneksi masuk secara langsung.
 
 Buka **Koneksi** di konsol desktop lalu pakai panel **Hubungkan AI web**. Jalur
 bawaannya satu klik: panel membuat token read-only permanen dan menjalankan
-Quick Tunnel publik sementara secara otomatis. Pilih salah satu dari tiga
-provider di **Provider tunnel**: Cloudflare Quick Tunnel (bawaan), localhost.run
-lewat OpenSSH, atau Pinggy lewat OpenSSH. Tidak perlu akun dan tidak perlu domain
-untuk ketiganya.
+Quick Tunnel publik sementara secara otomatis. Pilih provider di **Provider
+tunnel**: Cloudflare Quick Tunnel (bawaan), localhost.run lewat OpenSSH, Pinggy
+lewat OpenSSH, atau **Reverse tunnel bawaan (relay sendiri)** setelah dikonfigurasi
+di bawah. Tidak perlu akun dan tidak perlu domain untuk tiga provider Quick
+Tunnel.
 
 ## Bawaan: Quick Tunnel otomatis
 
@@ -25,10 +26,11 @@ untuk ketiganya.
    Pinggy memakai klien OpenSSH (`ssh`) di komputer. Pinggy membuat kunci privat
    khusus di direktori state dan menambahkannya ke `quick_known_hosts` privat;
    localhost.run terhubung dengan `nokey@localhost.run`.
-5. Panel menampilkan URL publik, misalnya
-   `https://random-words.trycloudflare.com/mcp`, dan header
-   `Authorization: Bearer <token>`. Salin keduanya ke aplikasi AI web dan
-   opsional jalankan **Tes endpoint publik**.
+5. Panel menampilkan URL publik dengan path unik untuk koneksi itu, misalnya
+   `https://random-words.trycloudflare.com/mcp/13`, dan header
+   `Authorization: Bearer <token>`. Path lama `/mcp` tetap menerima token yang
+   valid, sedangkan `/mcp/{id}` hanya menerima token koneksi itu sendiri. Salin
+   keduanya ke aplikasi AI web dan opsional jalankan **Tes endpoint publik**.
 6. Pakai **Matikan akses publik** untuk menghentikan tunnel tanpa mencabut token.
    Pakai **Cabut akses** untuk mematikan tunnel, menghapus hostname, menghapus
    OAuth, dan mencabut token `AI web`.

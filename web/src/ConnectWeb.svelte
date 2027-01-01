@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { request, type Snapshot } from './api'
+  import { connectionEndpoint } from './endpoints'
   import { locale, t, type MessageKey } from './i18n'
 
   let {
@@ -25,6 +26,24 @@
     owner_api: 'cw.checkOwner',
     oauth_metadata: 'cw.checkOauth',
   }
+  const MANAGED_KEY = 'anywheremcp.managedAgents'
+  function readManagedIds(): number[] {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(MANAGED_KEY) || '[]')
+      return Array.isArray(parsed)
+        ? parsed.filter((item): item is number => typeof item === 'number')
+        : []
+    } catch {
+      return []
+    }
+  }
+  function storeManagedIds(ids: number[]) {
+    try {
+      localStorage.setItem(MANAGED_KEY, JSON.stringify(ids))
+    } catch {
+      // Storage is optional; the current panel still keeps the ids in memory.
+    }
+  }
 
   let agent = $state<Agent | null>(null)
   let busy = $state(false)
@@ -44,29 +63,80 @@
   let oauthClientId = $state(untrack(() => snapshot.oauth?.client_id ?? ''))
 
   let quick = $derived(snapshot.quick_tunnel)
-  let providerChoice = $state(untrack(() => snapshot.quick_tunnel.provider || 'cloudflare'))
+  let relay = $derived(snapshot.reverse_tunnel)
+  let providerChoice = $state(
+    untrack(() =>
+      snapshot.reverse_tunnel.configured && !snapshot.quick_tunnel.configured
+        ? 'relay'
+        : snapshot.quick_tunnel.provider || 'cloudflare',
+    ),
+  )
   const providerLabels: Record<string, MessageKey> = {
     cloudflare: 'qa.providerCloudflare',
     localhostrun: 'qa.providerLocalhostRun',
     pinggy: 'qa.providerPinggy',
+    relay: 'qa.providerRelay',
   }
   const providerNotes: Record<string, MessageKey> = {
     cloudflare: 'qa.autoNote',
     localhostrun: 'qa.noteLocalhostRun',
     pinggy: 'qa.notePinggy',
+    relay: 'qa.noteRelay',
   }
-  let providers = $derived(
-    snapshot.quick_tunnel.providers?.length
+  let providers = $derived([
+    ...(snapshot.quick_tunnel.providers?.length
       ? snapshot.quick_tunnel.providers
-      : [{ id: 'cloudflare', available: true, reason: null }],
-  )
+      : [{ id: 'cloudflare', available: true, reason: null }]),
+    {
+      id: 'relay',
+      available: snapshot.reverse_tunnel.configured,
+      reason: snapshot.reverse_tunnel.configured ? null : 'relay setup required',
+    },
+  ])
   let providerInfo = $derived(providers.find((item) => item.id === providerChoice))
   let providerAvailable = $derived(providerInfo?.available ?? true)
   let providerNote = $derived(t($locale, providerNotes[providerChoice] ?? 'qa.autoNote'))
+  let usingRelay = $derived(providerChoice === 'relay')
   let quickStarting = $derived(quick.state === 'starting')
   let quickOn = $derived(quick.state === 'on' || quick.state === 'starting')
-  let aiWebAgents = $derived(snapshot.agents.filter((item) => item.name === 'AI web'))
+  let relayStarting = $derived(relay.state === 'connecting' || relay.state === 'reconnecting')
+  let relayOn = $derived(relay.state === 'connected' || relayStarting)
+  let managedIds = $state<number[]>(untrack(readManagedIds))
+  let aiWebAgents = $derived(
+    snapshot.agents.filter((item) => item.name === 'AI web' || managedIds.includes(item.id)),
+  )
   let hasAiAgent = $derived(aiWebAgents.length > 0)
+  $effect(() => {
+    const agents = snapshot.agents
+    const active = new Set(agents.map((item) => item.id))
+    const current = untrack(() => managedIds)
+    const next = [
+      ...new Set([
+        ...current.filter((id) => active.has(id)),
+        ...agents.filter((item) => item.name === 'AI web').map((item) => item.id),
+      ]),
+    ]
+    if (next.length !== current.length || next.some((id, index) => id !== current[index])) {
+      managedIds = next
+      storeManagedIds(next)
+    }
+  })
+  let accessOn = $derived(usingRelay ? relayOn && hasAiAgent : quickOn)
+  let accessStarting = $derived(usingRelay ? relayStarting : quickStarting)
+  let providerState = $derived(
+    usingRelay
+      ? relay.state === 'connected'
+        ? 'on'
+        : relayStarting
+          ? 'starting'
+          : relay.state === 'stopped'
+            ? 'stopped'
+            : relay.state === 'error'
+              ? 'error'
+              : 'off'
+      : quick.state,
+  )
+  let providerError = $derived(usingRelay ? relay.error : quick.error)
   let hasManagedAccess = $derived(
     quick.configured ||
       quickOn ||
@@ -78,11 +148,24 @@
   let singleConnection = $derived(
     snapshot.concurrency.limits.agents === 1 && snapshot.concurrency.limits.calls === 1,
   )
-  let activeEndpoint = $derived(quick.endpoint || '')
+  let activeEndpoint = $derived(
+    usingRelay
+      ? relay.state === 'connected'
+        ? relay.endpoint || ''
+        : ''
+      : quick.endpoint || '',
+  )
+  let currentAgentId = $derived(agent?.id ?? aiWebAgents[0]?.id ?? null)
+  let publicEndpoint = $derived(
+    activeEndpoint && currentAgentId
+      ? connectionEndpoint(activeEndpoint, currentAgentId)
+      : activeEndpoint,
+  )
   let authHeader = $derived(agent ? `Authorization: Bearer ${agent.token}` : '')
   let quickHost = $derived(quick.host || '')
+  let activeHost = $derived(usingRelay ? relay.host || '' : quickHost)
   let oauthHost = $derived(
-    quickHost || snapshot.reverse_tunnel.host || snapshot.oauth?.host || '',
+    activeHost || snapshot.reverse_tunnel.host || snapshot.oauth?.host || '',
   )
 
   let hostValid = $derived(
@@ -134,6 +217,10 @@
       scope: { tools: ['list_files', 'read_file'], jobs: [] },
     })
     agent = { id: created.id, token: created.token, name: 'AI web' }
+    if (!managedIds.includes(created.id)) {
+      managedIds = [...managedIds, created.id]
+      storeManagedIds(managedIds)
+    }
     return agent
   }
 
@@ -148,25 +235,48 @@
         await createPersistentAgent()
         await refresh()
       }
-      await request(owner, 'quick_tunnel', {
-        action: 'start',
-        provider: providerChoice,
-      })
-      let latest: Snapshot | null = null
-      for (let i = 0; i < 240; i++) {
-        await new Promise((resolve) => setTimeout(resolve, 500))
-        latest = await request<Snapshot>(owner, 'state')
-        if (['on', 'error', 'stopped'].includes(latest.quick_tunnel.state)) break
-      }
-      await refresh()
-      if (latest?.quick_tunnel.state === 'on') {
-        info = t($locale, 'qa.activated')
-      } else if (['error', 'stopped'].includes(latest?.quick_tunnel.state || '')) {
-        error = latest?.quick_tunnel.error || t($locale, 'qa.startFailed')
-        info = ''
+      if (providerChoice === 'relay') {
+        const current = await request<Snapshot>(owner, 'state')
+        if (!current.reverse_tunnel.configured) {
+          throw new Error(t($locale, 'qa.relayNeedsSetup'))
+        }
+        if (
+          current.quick_tunnel.configured ||
+          current.quick_tunnel.state === 'on' ||
+          current.quick_tunnel.state === 'starting'
+        ) {
+          await request(owner, 'quick_tunnel', { action: 'stop' })
+        }
+        await request(owner, 'tunnel_connect', {})
+        await refresh()
+        const latest = await request<Snapshot>(owner, 'state')
+        if (latest.reverse_tunnel.state === 'connected') {
+          info = t($locale, 'qa.activated')
+        } else {
+          error = latest.reverse_tunnel.error || t($locale, 'qa.startFailed')
+          info = ''
+        }
       } else {
-        error = t($locale, 'qa.startTimeout')
-        info = ''
+        await request(owner, 'quick_tunnel', {
+          action: 'start',
+          provider: providerChoice,
+        })
+        let latest: Snapshot | null = null
+        for (let i = 0; i < 240; i++) {
+          await new Promise((resolve) => setTimeout(resolve, 500))
+          latest = await request<Snapshot>(owner, 'state')
+          if (['on', 'error', 'stopped'].includes(latest.quick_tunnel.state)) break
+        }
+        await refresh()
+        if (latest?.quick_tunnel.state === 'on') {
+          info = t($locale, 'qa.activated')
+        } else if (['error', 'stopped'].includes(latest?.quick_tunnel.state || '')) {
+          error = latest?.quick_tunnel.error || t($locale, 'qa.startFailed')
+          info = ''
+        } else {
+          error = t($locale, 'qa.startTimeout')
+          info = ''
+        }
       }
     } catch (e) {
       error = (e as Error).message
@@ -183,7 +293,11 @@
     info = ''
     result = null
     try {
-      await request(owner, 'quick_tunnel', { action: 'stop' })
+      if (usingRelay) {
+        await request(owner, 'tunnel_disconnect', { forget: false })
+      } else {
+        await request(owner, 'quick_tunnel', { action: 'stop' })
+      }
       info = t($locale, 'qa.deactivated')
       await refresh()
     } catch (e) {
@@ -202,9 +316,7 @@
     result = null
     const failures: string[] = []
     const ids = new Set<number>()
-    for (const item of snapshot.agents) {
-      if (item.name === 'AI web') ids.add(item.id)
-    }
+    for (const item of aiWebAgents) ids.add(item.id)
     if (agent) ids.add(agent.id)
     for (const id of ids) {
       try {
@@ -259,9 +371,7 @@
     }
     const ids = new Set<number>()
     if (agent) ids.add(agent.id)
-    for (const item of snapshot.agents) {
-      if (item.name === 'AI web') ids.add(item.id)
-    }
+    for (const item of aiWebAgents) ids.add(item.id)
     for (const id of ids) {
       await attempt(() => request(owner, 'revoke', { id }))
     }
@@ -269,6 +379,8 @@
     if (failures.length) {
       error = failures.join(' ')
     } else {
+      managedIds = managedIds.filter((id) => !ids.has(id))
+      storeManagedIds(managedIds)
       agent = null
       info = t($locale, 'qa.revoked')
     }
@@ -307,7 +419,7 @@
       error = t($locale, 'qa.needToken')
       return
     }
-    if (!activeEndpoint) {
+    if (!publicEndpoint) {
       error = t($locale, 'qa.needUrl')
       return
     }
@@ -317,10 +429,10 @@
     result = null
     try {
       const oauth = !!(
-        snapshot.oauth?.configured && snapshot.oauth.host === quickHost
+        snapshot.oauth?.configured && snapshot.oauth.host === activeHost
       )
       result = await request<EndpointCheck>(owner, 'endpoint_check', {
-        url: activeEndpoint,
+        url: publicEndpoint,
         token: agent.token,
         oauth,
       })
@@ -443,12 +555,12 @@
         <strong>{t($locale, 'qa.autoTitle')}</strong>
         <small>{t($locale, 'qa.autoBadge')}</small>
       </div>
-      <span class={['tag', quickStateClass(quick.state)]}>{quickStateLabel(quick.state)}</span>
+      <span class={['tag', quickStateClass(providerState)]}>{quickStateLabel(providerState)}</span>
     </div>
     <div class="quick-provider">
       <label>
         <span>{t($locale, 'qa.provider')}</span>
-        <select bind:value={providerChoice} disabled={busy || quickOn}>
+        <select bind:value={providerChoice} disabled={busy || accessOn}>
           {#each providers as item (item.id)}
             <option value={item.id} disabled={!item.available}>
               {providerLabel(item.id)}
@@ -456,22 +568,29 @@
           {/each}
         </select>
       </label>
-      {#if quickOn}
+      {#if accessOn}
         <small>{t($locale, 'qa.providerLocked')}</small>
       {:else if !providerAvailable}
-        <small class="quick-warn">{t($locale, 'qa.providerUnavailable')}</small>
+        <small class="quick-warn"
+          >{t(
+            $locale,
+            providerChoice === 'relay' ? 'qa.relayNeedsSetup' : 'qa.providerUnavailable',
+          )}</small
+        >
+      {:else if !snapshot.reverse_tunnel.configured}
+        <small>{t($locale, 'qa.relayNeedsSetup')}</small>
       {/if}
     </div>
     <p class="quick-note">{providerNote}</p>
-    {#if quick.error}
-      <p class="cw-error" role="alert">{quick.error}</p>
+    {#if providerError}
+      <p class="cw-error" role="alert">{providerError}</p>
     {/if}
 
-    {#if quick.state === 'on' && activeEndpoint}
+    {#if providerState === 'on' && publicEndpoint}
       <div class="cw-copyrow">
         <span class="cw-copy-label">{t($locale, 'qa.publicUrl')}</span>
-        <code>{activeEndpoint}</code>
-        <button type="button" onclick={() => copyText(activeEndpoint, 'qa.urlCopied')}>
+        <code>{publicEndpoint}</code>
+        <button type="button" onclick={() => copyText(publicEndpoint, 'qa.urlCopied')}>
           {t($locale, 'qa.copyUrl')}
         </button>
       </div>
@@ -496,7 +615,7 @@
     {/if}
 
     <div class="quick-actions">
-      {#if quickOn}
+      {#if accessOn}
         <button type="button" class="primary" disabled={busy} onclick={deactivate}>
           {busy ? t($locale, 'qa.busy') : t($locale, 'qa.deactivate')}
         </button>
@@ -510,11 +629,11 @@
           {busy ? t($locale, 'qa.starting') : t($locale, 'qa.activate')}
         </button>
       {/if}
-      {#if quick.state === 'on' && agent}
+      {#if providerState === 'on' && agent}
         <button type="button" disabled={busy} onclick={testEndpoint}>
           {t($locale, 'qa.test')}
         </button>
-      {:else if quick.state === 'on' && hasAiAgent && !agent}
+      {:else if providerState === 'on' && hasAiAgent && !agent}
         <button type="button" disabled={busy} onclick={rotateToken}>
           {t($locale, 'qa.rotateForTest')}
         </button>
@@ -531,7 +650,7 @@
       {/if}
     </div>
 
-    {#if quickStarting}
+    {#if accessStarting}
       <small class="quick-progress">{t($locale, 'qa.startingInfo')}</small>
     {/if}
 

@@ -417,17 +417,30 @@ pub(crate) fn allowed_response_header(name: &str) -> bool {
 }
 
 pub(crate) fn tunnel_http_allowed(method: &str, path: &str) -> bool {
-    matches!(
-        (method, path),
-        ("POST", "/mcp")
-            | ("GET", "/.well-known/oauth-protected-resource/mcp")
-            | ("GET", "/.well-known/oauth-protected-resource")
-    )
+    (method == "POST" && crate::mcp::valid_path(path))
+        || matches!(
+            (method, path),
+            ("GET", "/.well-known/oauth-protected-resource/mcp")
+                | ("GET", "/.well-known/oauth-protected-resource")
+        )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn allows_legacy_and_per_connection_mcp_paths() {
+        assert!(tunnel_http_allowed("POST", "/mcp"));
+        assert!(tunnel_http_allowed("POST", "/mcp/12"));
+        assert!(!tunnel_http_allowed("POST", "/mcp/12/extra"));
+        assert!(!tunnel_http_allowed("POST", "/mcp/abc"));
+        assert!(!tunnel_http_allowed("GET", "/mcp/12"));
+        assert!(tunnel_http_allowed(
+            "GET",
+            "/.well-known/oauth-protected-resource/mcp"
+        ));
+    }
 
     #[test]
     fn validates_tunnel_urls_and_hosts() {

@@ -11,6 +11,7 @@
   import ChannelSettings from './ChannelSettings.svelte'
   import HelpGuide from './HelpGuide.svelte'
   import { locale, LOCALES, setLocale, t, type MessageKey } from './i18n'
+  import { connectionEndpoint } from './endpoints'
   import { onMount } from 'svelte'
   import Activity from '@lucide/svelte/icons/activity'
   import Boxes from '@lucide/svelte/icons/boxes'
@@ -1060,6 +1061,21 @@
                     </button>
                   </span>
                 </div>
+                {#if snapshot}
+                  <div class="entry-meta">
+                    {t($locale, 'conn.endpoint')} · <code
+                      >{connectionEndpoint(snapshot.endpoint, a.id)}</code
+                    >
+                    <button
+                      type="button"
+                      class="link small"
+                      disabled={busy}
+                      onclick={() => copy(connectionEndpoint(snapshot!.endpoint, a.id))}
+                    >
+                      {t($locale, 'conn.copyEndpoint')}
+                    </button>
+                  </div>
+                {/if}
                 {#if a.scope}<div class="entry-meta">
                     {t($locale, 'conn.scope')} · {[...a.scope.tools, ...a.scope.jobs].join(', ')}
                   </div>{/if}

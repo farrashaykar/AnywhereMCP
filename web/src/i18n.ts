@@ -213,6 +213,7 @@ const en = {
   'conn.noActive': 'No active tokens. Add a connection to grant an agent access.',
   'conn.pageNote':
     'Read-only tokens cannot write or start jobs. Tool rules and approval windows apply to every connection.',
+  'conn.endpoint': 'Endpoint',
   'conn.scope': 'Scope',
   'conn.noLease': 'No lease · until revoked',
   'conn.readToolsOnly': 'Read tools only',
@@ -936,12 +937,17 @@ const en = {
   'qa.providerCloudflare': 'Cloudflare Quick Tunnel',
   'qa.providerLocalhostRun': 'localhost.run (SSH)',
   'qa.providerPinggy': 'Pinggy (SSH)',
+  'qa.providerRelay': 'Built-in reverse tunnel (own relay)',
+  'qa.relayNeedsSetup':
+    'Configure the Built-in reverse tunnel below to use your own relay.',
   'qa.autoNote':
     'Uses Cloudflare Quick Tunnel: no account or domain is required. The public URL is temporary and changes when the tunnel restarts. The token does not change until you revoke it.',
   'qa.noteLocalhostRun':
     'Uses localhost.run over OpenSSH: no account or download is required. Free addresses rotate and share bandwidth; the public URL changes when the tunnel restarts. The token does not change until you revoke it.',
   'qa.notePinggy':
     'Uses Pinggy over OpenSSH with an automatically generated local key: no account is required. Free tunnels expire after 60 minutes and get a new public URL when restarted. The token does not change until you revoke it.',
+  'qa.noteRelay':
+    'Uses your own AnywhereMCP relay with a stable HTTPS address. No Tailscale, Cloudflare, or OpenSSH client. The token does not change until you revoke it.',
   'qa.activate': 'Activate AI web access',
   'qa.deactivate': 'Turn public access off',
   'qa.activated': 'AI web access is active. Copy the URL and header to the AI web app.',
@@ -1180,6 +1186,7 @@ const id: Record<MessageKey, string> = {
   'conn.noActive': 'Tidak ada token aktif. Tambah koneksi untuk memberi akses agen.',
   'conn.pageNote':
     'Token hanya baca tidak bisa menulis atau memulai job. Aturan tool dan batas persetujuan berlaku untuk semua koneksi.',
+  'conn.endpoint': 'Endpoint',
   'conn.scope': 'Cakupan',
   'conn.noLease': 'Tanpa masa berlaku · sampai dicabut',
   'conn.readToolsOnly': 'Hanya tool baca',
@@ -1901,12 +1908,17 @@ const id: Record<MessageKey, string> = {
   'qa.providerCloudflare': 'Cloudflare Quick Tunnel',
   'qa.providerLocalhostRun': 'localhost.run (SSH)',
   'qa.providerPinggy': 'Pinggy (SSH)',
+  'qa.providerRelay': 'Reverse tunnel bawaan (relay sendiri)',
+  'qa.relayNeedsSetup':
+    'Atur Reverse tunnel bawaan di bawah untuk memakai relay sendiri.',
   'qa.autoNote':
     'Memakai Cloudflare Quick Tunnel: tidak butuh akun atau domain. URL publik bersifat sementara dan berubah saat tunnel dimulai ulang. Token tidak berubah sampai Anda mencabutnya.',
   'qa.noteLocalhostRun':
     'Memakai localhost.run lewat OpenSSH: tidak butuh akun atau unduhan. Alamat gratis berganti dan berbagi bandwidth; URL publik berubah saat tunnel dimulai ulang. Token tidak berubah sampai Anda mencabutnya.',
   'qa.notePinggy':
     'Memakai Pinggy lewat OpenSSH dengan kunci lokal yang dibuat otomatis: tidak butuh akun. Tunnel gratis kedaluwarsa setelah 60 menit dan mendapat URL publik baru saat dimulai ulang. Token tidak berubah sampai Anda mencabutnya.',
+  'qa.noteRelay':
+    'Memakai relay AnywhereMCP milik Anda dengan alamat HTTPS tetap. Tanpa Tailscale, Cloudflare, atau klien OpenSSH. Token tidak berubah sampai Anda mencabutnya.',
   'qa.activate': 'Aktifkan akses AI web',
   'qa.deactivate': 'Matikan akses publik',
   'qa.activated': 'Akses AI web aktif. Salin URL dan header ke aplikasi AI web.',

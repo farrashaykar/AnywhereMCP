@@ -125,6 +125,12 @@ class Console(unittest.TestCase):
         expect(
             p.get_by_role("heading", name="Connect an AI web app automatically")
         ).to_be_visible()
+        provider = p.get_by_label("Tunnel provider")
+        expect(provider.locator('option[value="relay"]')).to_have_count(1)
+        expect(provider.locator('option[value="relay"]')).to_be_disabled()
+        expect(
+            p.get_by_text("Configure the Built-in reverse tunnel below", exact=False)
+        ).to_be_visible()
         self.click("Activate AI web access")
         expect(p.get_by_role("status")).to_contain_text(
             "AI web access is active", timeout=15000
@@ -149,7 +155,7 @@ class Console(unittest.TestCase):
         )
         header = p.locator(".cw-copyrow code.cw-secret").inner_text()
         expect(p.locator(".cw-copyrow code").first).to_have_text(
-            "https://console-test.trycloudflare.com/mcp"
+            f"https://console-test.trycloudflare.com/mcp/{snapshot['agents'][0]['id']}"
         )
 
         p.get_by_label("Only one active AI connection at a time").check()

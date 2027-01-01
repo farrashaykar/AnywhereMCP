@@ -392,6 +392,35 @@ class Gateway(unittest.TestCase):
             self.assertTrue(self.call(token, tool, **args)["isError"])
         self.assertFalse(self.owner()["approvals"])
 
+    def test_unique_connection_endpoint_path_binds_token(self):
+        issued = self.owner(
+            "issue",
+            name="Path A",
+            minutes=60,
+            no_lease=False,
+            readonly=True,
+            scope={"tools": ["list_files"], "jobs": []},
+        )
+        other = self.issue("--read-only")
+        base = f"http://127.0.0.1:{self.mcp_port}"
+        headers = {"Authorization": "Bearer " + issued["token"]}
+        request = {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/list",
+        }
+        own = self.client.post(f"{base}/mcp/{issued['id']}", json=request, headers=headers)
+        self.assertEqual(own.status_code, 200)
+        self.assertEqual(
+            [tool["name"] for tool in own.json()["result"]["tools"]], ["list_files"]
+        )
+        legacy = self.client.post(f"{base}/mcp", json=request, headers=headers)
+        self.assertEqual(legacy.status_code, 200)
+        wrong = self.client.post(f"{base}/mcp/{other['id']}", json=request, headers=headers)
+        self.assertEqual(wrong.status_code, 404)
+        malformed = self.client.post(f"{base}/mcp/not-a-number", json=request, headers=headers)
+        self.assertEqual(malformed.status_code, 404)
+
     def test_connection_update_keeps_token_and_audits_changes(self):
         issued = self.owner(
             "issue",

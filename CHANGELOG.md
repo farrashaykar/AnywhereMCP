@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Add unique per-connection MCP paths `/mcp/{id}` for active connections while
+  keeping legacy `/mcp` compatible. The MCP guard binds a connection path to its
+  own token, active connection cards show and copy the unique endpoint, the
+  Quick Tunnel panel and endpoint check use it, and the built-in reverse tunnel
+  forwards it.
+- Add the **Built-in reverse tunnel (own relay)** option to the Connect AI web
+  Tunnel provider selector once configured, so activating AI web access can use
+  the stable own-relay endpoint instead of only third-party Quick Tunnels.
 - Add the additive `connection_update` owner operation and an **Edit** button
   on active connections to change name, access mode, lease and tool/job scope
   without changing the token; pending approvals expire when access or scope

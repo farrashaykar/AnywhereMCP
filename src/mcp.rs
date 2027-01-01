@@ -4,6 +4,18 @@ use serde_json::{Value, json};
 
 const PROTOCOLS: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
+pub(crate) fn path_agent(path: &str) -> Option<i64> {
+    let raw = path.strip_prefix("/mcp/")?;
+    if raw.is_empty() || raw.len() > 19 || !raw.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    raw.parse::<i64>().ok().filter(|id| *id > 0)
+}
+
+pub(crate) fn valid_path(path: &str) -> bool {
+    path == "/mcp" || path_agent(path).is_some()
+}
+
 pub fn tools(jobs: &harness::Jobs) -> Vec<Value> {
     let mut tools = Vec::new();
     let mut add = |name: &str, description: &str, fields: &[&str], required: &[&str]| {

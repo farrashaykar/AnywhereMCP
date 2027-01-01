@@ -162,6 +162,13 @@ still open. Sign-off is recorded here before the beta.
   `AI web` tokens. Cloudflare, localhost.run or Pinggy terminates TLS for the
   selected provider, so traffic is visible to that provider as documented in
   the panel; the owner API is never forwarded.
+- **Per-connection MCP paths.** Active connections get a unique
+  `/mcp/{id}` path that the MCP guard binds to the authenticated token's agent
+  id; a token cannot use another connection's path. The legacy `/mcp` path
+  remains available for existing clients. The path is an identifier, not a
+  secret: Bearer or OAuth authentication, scope and lease checks still apply.
+  The built-in relay forwards only `/mcp`, `/mcp/{digits}` and the two OAuth
+  metadata paths.
 - **Updates (if added later).** Update packages are downloaded over HTTPS,
   verified against signed release metadata and SHA-256 checksums, refuse
   downgrade, and stage atomically before launch. No silent update, telemetry or

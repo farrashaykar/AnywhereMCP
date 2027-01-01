@@ -302,17 +302,17 @@ async fn process_http(
         }
         Vec::new()
     };
-    let path_known = matches!(
-        head.target.as_str(),
-        "/mcp"
-            | "/.well-known/oauth-protected-resource/mcp"
-            | "/.well-known/oauth-protected-resource"
-    );
+    let mcp_path = crate::mcp::valid_path(head.target.as_str());
+    let path_known = mcp_path
+        || matches!(
+            head.target.as_str(),
+            "/.well-known/oauth-protected-resource/mcp" | "/.well-known/oauth-protected-resource"
+        );
     if !path_known {
         send_error(stream, 404, "Not found").await?;
         return Ok(false);
     }
-    let expected_method = if head.target == "/mcp" { "POST" } else { "GET" };
+    let expected_method = if mcp_path { "POST" } else { "GET" };
     if head.method != expected_method {
         send_allow(stream, expected_method).await?;
         return Ok(false);

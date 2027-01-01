@@ -8,10 +8,11 @@ connections directly.
 
 Open **Connections** in the desktop console and use the **Connect AI web**
 panel. The default path is one click: it creates a persistent read-only token
-and starts a temporary public Quick Tunnel automatically. Choose one of three
-providers in **Tunnel provider**: Cloudflare Quick Tunnel (default),
-localhost.run over OpenSSH, or Pinggy over OpenSSH. No account and no domain
-are required for any of them.
+and starts a temporary public Quick Tunnel automatically. Choose a provider in
+**Tunnel provider**: Cloudflare Quick Tunnel (default), localhost.run over
+OpenSSH, Pinggy over OpenSSH, or your **Built-in reverse tunnel (own relay)**
+once it is configured below. No account and no domain are required for the
+three Quick Tunnel providers.
 
 ## Default: automatic Quick Tunnel
 
@@ -26,10 +27,11 @@ are required for any of them.
    and Pinggy use the computer's OpenSSH client (`ssh`). Pinggy generates a
    dedicated private key under the state directory and adds it to a private
    `quick_known_hosts` file; localhost.run connects with `nokey@localhost.run`.
-5. The panel shows the public URL, for example
-   `https://random-words.trycloudflare.com/mcp`, and the
-   `Authorization: Bearer <token>` header. Copy both into the AI web app and
-   optionally choose **Test public endpoint**.
+5. The panel shows the public URL with a path unique to that connection, for
+   example `https://random-words.trycloudflare.com/mcp/13`, and the
+   `Authorization: Bearer <token>` header. The legacy `/mcp` path still accepts
+   any valid token, while `/mcp/{id}` requires that connection's own token.
+   Copy both into the AI web app and optionally choose **Test public endpoint**.
 6. Use **Turn public access off** to stop the tunnel without revoking the token.
    Use **Revoke access** to stop the tunnel, remove its hostname, clear OAuth and
    revoke the `AI web` token.

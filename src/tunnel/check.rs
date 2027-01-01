@@ -20,7 +20,7 @@ fn public_mcp_url(raw: &str) -> Result<Url> {
             && url.password().is_none()
             && url.query().is_none()
             && url.fragment().is_none()
-            && url.path() == "/mcp",
+            && crate::mcp::valid_path(url.path()),
         "Use https://your-host/mcp without credentials, query or fragment"
     );
     let Some(Host::Domain(host)) = url.host() else {
@@ -395,9 +395,13 @@ mod tests {
     fn public_url_requires_https_mcp_shape_and_public_hostname() {
         assert!(public_mcp_url("https://MCP.Example.org/mcp").is_ok());
         assert!(public_mcp_url("https://mcp.example.org:9443/mcp").is_ok());
+        assert!(public_mcp_url("https://mcp.example.org/mcp/12").is_ok());
         for bad in [
             "http://mcp.example.org/mcp",
             "https://mcp.example.org/other",
+            "https://mcp.example.org/mcp/abc",
+            "https://mcp.example.org/mcp/0",
+            "https://mcp.example.org/mcp/12/extra",
             "https://localhost/mcp",
             "https://127.0.0.1/mcp",
             "https://user:pass@mcp.example.org/mcp",

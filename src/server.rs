@@ -99,6 +99,10 @@ async fn metadata(State(app): State<App>, headers: HeaderMap) -> Response {
 }
 
 async fn guard_mcp(State(app): State<App>, mut req: Request, next: Next) -> Response {
+    let path = req.uri().path().to_owned();
+    if !crate::mcp::valid_path(&path) {
+        return closing(StatusCode::NOT_FOUND.into_response());
+    }
     let Ok(hosts) = app.db.lock().await.hosts(&app.config) else {
         return closing(StatusCode::SERVICE_UNAVAILABLE.into_response());
     };
@@ -128,23 +132,36 @@ async fn guard_mcp(State(app): State<App>, mut req: Request, next: Next) -> Resp
     } else {
         bearer(headers).to_owned()
     };
-    if app.db.lock().await.authenticate(&token).is_err() {
+    let agent = match app.db.lock().await.authenticate(&token) {
+        Ok(agent) => agent,
+        Err(_) => {
+            let _ = app
+                .db
+                .lock()
+                .await
+                .audit("Unknown", "mcp/auth", "unauthorized");
+            let challenge = oauth
+                .as_ref()
+                .map(|r| r.challenge())
+                .unwrap_or_else(|| "Bearer".into());
+            return closing(
+                (
+                    StatusCode::UNAUTHORIZED,
+                    [(header::WWW_AUTHENTICATE, challenge)],
+                )
+                    .into_response(),
+            );
+        }
+    };
+    if let Some(expected) = crate::mcp::path_agent(&path)
+        && expected != agent.id
+    {
         let _ = app
             .db
             .lock()
             .await
-            .audit("Unknown", "mcp/auth", "unauthorized");
-        let challenge = oauth
-            .as_ref()
-            .map(|r| r.challenge())
-            .unwrap_or_else(|| "Bearer".into());
-        return closing(
-            (
-                StatusCode::UNAUTHORIZED,
-                [(header::WWW_AUTHENTICATE, challenge)],
-            )
-                .into_response(),
-        );
+            .audit("Unknown", "mcp/path", "forbidden");
+        return closing(StatusCode::NOT_FOUND.into_response());
     }
     let Ok(_slot) = app.slots.try_acquire() else {
         let _ = app
@@ -436,6 +453,7 @@ pub async fn serve(cfg: Config, home: &FsPath, admin_key: String) -> Result<()> 
         .merge(
             Router::new()
                 .route("/mcp", post(endpoint))
+                .route("/mcp/{agent}", post(endpoint))
                 .route_layer(middleware::from_fn_with_state(app.clone(), guard_mcp)),
         )
         .layer(secure)
