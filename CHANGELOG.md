@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Make OAuth metadata and challenges path-aware for unique `/mcp/{id}`
+  endpoints: expose `/.well-known/oauth-protected-resource/mcp/{id}`, accept
+  the matching resource audience, and allow the metadata path through Quick
+  Tunnel, reverse relay, and endpoint checks.
 - Clean stale Quick Tunnel hostnames and persisted host state when the helper
   exits with an error, and pass the already verified MCP agent through the
   request extension so tools/list and tools/call avoid hashing and querying the

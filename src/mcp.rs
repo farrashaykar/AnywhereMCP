@@ -20,6 +20,18 @@ pub(crate) fn valid_path(path: &str) -> bool {
     path == "/mcp" || path_agent(path).is_some()
 }
 
+pub(crate) fn oauth_metadata_agent(path: &str) -> Option<i64> {
+    path.strip_prefix("/.well-known/oauth-protected-resource")
+        .and_then(path_agent)
+}
+
+pub(crate) fn valid_oauth_metadata_path(path: &str) -> bool {
+    matches!(
+        path,
+        "/.well-known/oauth-protected-resource" | "/.well-known/oauth-protected-resource/mcp"
+    ) || oauth_metadata_agent(path).is_some()
+}
+
 pub fn tools(jobs: &harness::Jobs) -> Vec<Value> {
     let mut tools = Vec::new();
     let mut add = |name: &str, description: &str, fields: &[&str], required: &[&str]| {
@@ -347,4 +359,37 @@ pub async fn rpc(app: &App, token: &str, agent: &Agent, req: Value) -> Option<Va
         _ => return error(-32601, "Method not found"),
     };
     Some(json!({"jsonrpc":"2.0","id":id,"result":result}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validates_unique_endpoint_and_metadata_paths() {
+        assert_eq!(path_agent("/mcp/12"), Some(12));
+        assert_eq!(path_agent("/mcp/0"), None);
+        assert!(valid_path("/mcp"));
+        assert!(valid_path("/mcp/12"));
+        assert!(!valid_path("/mcp/abc"));
+        assert!(valid_oauth_metadata_path(
+            "/.well-known/oauth-protected-resource"
+        ));
+        assert!(valid_oauth_metadata_path(
+            "/.well-known/oauth-protected-resource/mcp"
+        ));
+        assert_eq!(
+            oauth_metadata_agent("/.well-known/oauth-protected-resource/mcp/12"),
+            Some(12)
+        );
+        assert!(valid_oauth_metadata_path(
+            "/.well-known/oauth-protected-resource/mcp/12"
+        ));
+        assert!(!valid_oauth_metadata_path(
+            "/.well-known/oauth-protected-resource/mcp/abc"
+        ));
+        assert!(!valid_oauth_metadata_path(
+            "/.well-known/oauth-protected-resource/mcp/12/extra"
+        ));
+    }
 }

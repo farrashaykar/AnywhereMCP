@@ -208,14 +208,18 @@ AnywhereMCP can act as an OAuth resource server for one dedicated hostname,
 one subject and one registered client. Your authorization server handles
 authorization code flow, PKCE S256, exact redirect matching and revocation.
 Configure a public client with those requirements, a resource audience of
-`https://gateway.example.org/mcp` and a scope named `mcp`. Give the gateway
-a separate confidential client for token introspection. Dynamic client
-registration and issuing tokens are outside the gateway.
+`https://gateway.example.org/mcp` (or `https://gateway.example.org/mcp/{id}`
+for a unique endpoint) and a scope named `mcp`. Give the gateway a separate
+confidential client for token introspection. Dynamic client registration and
+issuing tokens are outside the gateway.
 
 Register the dedicated HTTPS route in **Connections**. In addition to
 `POST /mcp`, forward `GET /.well-known/oauth-protected-resource/mcp` and
-`GET /.well-known/oauth-protected-resource` to the MCP listener. Preserve
-Host. Keep both the proxy and the issuer free of Authorization header logs.
+`GET /.well-known/oauth-protected-resource` to the MCP listener. If you use a
+unique `/mcp/{id}` endpoint, forward `POST /mcp/{id}` and
+`GET /.well-known/oauth-protected-resource/mcp/{id}` plus the root metadata
+path instead. Preserve Host. Keep both the proxy and the issuer free of
+Authorization header logs.
 
 Set these variables in the protected environment of the gateway process.
 

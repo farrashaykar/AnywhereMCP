@@ -896,7 +896,7 @@ const en = {
   'cw.saveUrl': 'Save public URL',
   'cw.urlSaved': 'Public URL registered. You can test it now.',
   'cw.urlHelp':
-    'Use a public HTTPS URL that forwards /mcp to this gateway. Forward the two OAuth metadata paths too if your AI web uses OAuth.',
+    'Use a public HTTPS URL that forwards /mcp or /mcp/{id} to this gateway. Forward the matching OAuth metadata paths too if your AI web uses OAuth.',
   'cw.invalidUrl': 'Enter a public HTTPS URL ending in /mcp.',
   'cw.step3Title': 'Add it to your AI web app',
   'cw.step3Help':
@@ -1888,7 +1888,7 @@ const id: Record<MessageKey, string> = {
   'cw.saveUrl': 'Simpan URL publik',
   'cw.urlSaved': 'URL publik terdaftar. Anda bisa mengujinya sekarang.',
   'cw.urlHelp':
-    'Pakai URL HTTPS publik yang meneruskan /mcp ke gateway ini. Teruskan juga dua path metadata OAuth jika AI web memakai OAuth.',
+    'Pakai URL HTTPS publik yang meneruskan /mcp atau /mcp/{id} ke gateway ini. Teruskan juga path metadata OAuth yang cocok jika AI web memakai OAuth.',
   'cw.invalidUrl': 'Masukkan URL HTTPS publik yang berakhiran /mcp.',
   'cw.step3Title': 'Tambahkan ke aplikasi AI web',
   'cw.step3Help':
