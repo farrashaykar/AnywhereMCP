@@ -315,6 +315,13 @@ async fn operation(app: &App, op: &str, args: Value) -> Result<Value> {
         "tunnel_disconnect" => crate::tunnel::disconnect(app, args).await,
         "endpoint_check" => crate::tunnel::endpoint_check(app, args).await,
         "quick_tunnel" => crate::quick::control(app, args).await,
+        "update_check" => {
+            ensure!(
+                args.as_object().is_some_and(|object| object.is_empty()),
+                "This operation takes no settings"
+            );
+            crate::update::check().await
+        }
         "limits" => {
             let db = app.db.lock().await;
             if args

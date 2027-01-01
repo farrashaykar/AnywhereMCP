@@ -355,6 +355,42 @@ class Console(unittest.TestCase):
             p.get_by_text("Automatic update checks are not active yet", exact=False)
         ).to_be_visible()
 
+    def test_update_check_banner(self):
+        p = self.page
+        payload = {
+            "current": "2.0.0-beta.1",
+            "latest": "v2.0.0-beta.2",
+            "update_available": True,
+            "release_url": "https://github.com/farrashaykar/AnywhereMCP/releases/tag/v2.0.0-beta.2",
+            "release_name": "v2.0.0-beta.2",
+            "prerelease": True,
+            "checked_at": 1,
+        }
+        p.route(
+            "**/api/update_check",
+            lambda route: route.fulfill(
+                status=200,
+                content_type="application/json",
+                body=json.dumps(payload),
+            ),
+        )
+        self.click("Settings")
+        expect(p.get_by_text("Version and updates", exact=True)).to_be_visible()
+        self.click("Check for updates")
+        expect(p.get_by_role("status")).to_contain_text(
+            "AnywhereMCP v2.0.0-beta.2 is available."
+        )
+        expect(
+            p.get_by_text(
+                "https://github.com/farrashaykar/AnywhereMCP/releases/tag/v2.0.0-beta.2",
+                exact=False,
+            )
+        ).to_be_visible()
+        self.click("Overview")
+        expect(p.get_by_role("status")).to_contain_text(
+            "Update available: v2.0.0-beta.2. You are on 2.0.0-beta.1."
+        )
+
     def test_recovery(self):
         p = self.page
         self.click("Activity")

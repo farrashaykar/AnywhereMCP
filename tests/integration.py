@@ -495,7 +495,9 @@ class Gateway(unittest.TestCase):
         self.assertTrue(release["commit"])
         self.assertIsInstance(release["notes"], list)
         self.assertTrue(release["notes"])
-        self.assertEqual(release["update_check"]["status"], "not_configured")
+        self.assertEqual(release["update_check"]["status"], "manual")
+        with self.assertRaises(httpx.HTTPStatusError):
+            self.owner("update_check", extra=True)
 
     def test_connection_test_is_read_only(self):
         issued = self.issue("--read-only", "--tool", "list_files")

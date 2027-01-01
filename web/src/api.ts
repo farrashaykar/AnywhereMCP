@@ -148,6 +148,16 @@ export type Channels = Record<Channel, { configured: boolean; enabled: boolean }
   share_paths: boolean
   owner_chat: boolean
 }
+export type UpdateCheck = {
+  current: string
+  latest: string
+  update_available: boolean
+  release_url: string | null
+  release_name: string | null
+  prerelease: boolean
+  checked_at: number
+}
+
 export type Snapshot = {
   locked: boolean
   channels: Channels

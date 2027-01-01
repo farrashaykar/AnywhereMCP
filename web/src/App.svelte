@@ -64,6 +64,7 @@
     toolLabel,
     type Snapshot,
     type Policy,
+    type UpdateCheck,
   } from './api'
   const pages = [
     { label: 'Overview', icon: LayoutDashboard },
@@ -124,6 +125,9 @@
       storedAppearance === 'dark' || storedAppearance === 'light' ? storedAppearance : 'system',
     ),
     systemDark = $state(matchMedia('(prefers-color-scheme: dark)').matches)
+  let updateBusy = $state(false),
+    updateResult = $state<UpdateCheck | null>(null),
+    updateError = $state('')
   let snapshot: Snapshot | undefined = $state(),
     draft = $state<Policy>({
       rules: {},
@@ -365,6 +369,19 @@
       return false
     } finally {
       busy = false
+    }
+  }
+  async function checkUpdates() {
+    if (updateBusy) return
+    updateBusy = true
+    updateError = ''
+    try {
+      updateResult = await request<UpdateCheck>(key, 'update_check')
+    } catch (e) {
+      updateResult = null
+      updateError = (e as Error).message
+    } finally {
+      updateBusy = false
     }
   }
   async function copy(text: string) {
@@ -669,6 +686,19 @@
             </button>
           {/if}
         </div>
+        {#if updateResult?.update_available && page !== 'Settings'}
+          <div class="notice update-banner" role="status">
+            <span
+              >{t($locale, 'settings.updateBanner', {
+                version: updateResult.latest,
+                current: updateResult.current,
+              })}</span
+            >
+            <button type="button" class="link" onclick={() => navigate('Settings')}>
+              {t($locale, 'settings.openUpdates')}
+            </button>
+          </div>
+        {/if}
         {#if error || message}
           <div class={['notice', { warn: !!error }]} role="status">
             {error || message}<button
@@ -1417,6 +1447,47 @@
                         'settings.updateCheckUnavailable',
                       )}
                     </div>
+                  </div>
+                  <div class="entry">
+                    <div class="entry-head">
+                      <strong>{t($locale, 'settings.releaseCheck')}</strong>
+                      <span class="right entry-end">
+                        <button
+                          type="button"
+                          class="small"
+                          disabled={updateBusy}
+                          onclick={checkUpdates}
+                        >
+                          {updateBusy
+                            ? t($locale, 'settings.checkingUpdates')
+                            : t($locale, 'settings.checkUpdates')}
+                        </button>
+                      </span>
+                    </div>
+                    {#if updateError}
+                      <div class="entry-meta danger" role="alert">{updateError}</div>
+                    {/if}
+                    {#if updateResult}
+                      <div class="entry-meta" role="status">
+                        {updateResult.update_available
+                          ? t($locale, 'settings.updateAvailable', {
+                              version: updateResult.latest,
+                            })
+                          : t($locale, 'settings.upToDate', { version: updateResult.latest })}
+                      </div>
+                      {#if updateResult.update_available && updateResult.release_url}
+                        <div class="entry-meta">
+                          <code>{updateResult.release_url}</code>
+                          <button
+                            type="button"
+                            class="link small"
+                            onclick={() => copy(updateResult!.release_url || '')}
+                          >
+                            {t($locale, 'settings.copyReleaseLink')}
+                          </button>
+                        </div>
+                      {/if}
+                    {/if}
                   </div>
                   <div class="entry">
                     <div class="entry-head">
