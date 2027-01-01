@@ -1,6 +1,5 @@
 import concurrent.futures
 import json
-import os
 import sys
 import time
 import unittest
