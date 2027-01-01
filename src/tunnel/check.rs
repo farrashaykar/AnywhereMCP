@@ -255,11 +255,19 @@ async fn run_checks(client: &Client, url: &Url, token: &str, oauth: bool) -> Vec
     }
 
     if oauth {
-        for path in [
-            "/.well-known/oauth-protected-resource/mcp",
-            "/.well-known/oauth-protected-resource",
-        ] {
-            let metadata_url = check_url(url, path);
+        let metadata_paths = if url.path() == "/mcp" {
+            vec![
+                "/.well-known/oauth-protected-resource/mcp".to_owned(),
+                "/.well-known/oauth-protected-resource".to_owned(),
+            ]
+        } else {
+            vec![
+                format!("/.well-known/oauth-protected-resource{}", url.path()),
+                "/.well-known/oauth-protected-resource".to_owned(),
+            ]
+        };
+        for path in metadata_paths {
+            let metadata_url = check_url(url, &path);
             match client.get(metadata_url).send().await {
                 Ok(response) => {
                     let status = response.status();
@@ -439,9 +447,14 @@ mod tests {
         let token = "a".repeat(64);
         let app = Router::new()
             .route("/mcp", post(mcp))
+            .route("/mcp/12", post(mcp))
             .route(
                 "/.well-known/oauth-protected-resource/mcp",
                 get(|| async { Json(json!({"resource":"https://mcp.example.org/mcp"})) }),
+            )
+            .route(
+                "/.well-known/oauth-protected-resource/mcp/12",
+                get(|| async { Json(json!({"resource":"https://mcp.example.org/mcp/12"})) }),
             )
             .route(
                 "/.well-known/oauth-protected-resource",
@@ -461,6 +474,13 @@ mod tests {
         let oauth = run_checks(&client, &url, &token, true).await;
         assert_eq!(oauth.len(), 4, "{oauth:?}");
         assert!(oauth.iter().all(|item| item["ok"] == true), "{oauth:?}");
+        let unique = Url::parse(&format!("http://{address}/mcp/12")).unwrap();
+        let unique_oauth = run_checks(&client, &unique, &token, true).await;
+        assert_eq!(unique_oauth.len(), 4, "{unique_oauth:?}");
+        assert!(
+            unique_oauth.iter().all(|item| item["ok"] == true),
+            "{unique_oauth:?}"
+        );
         let checks = run_checks(&client, &url, &token, false).await;
         assert_eq!(checks.len(), 3, "{checks:?}");
         assert!(checks.iter().all(|item| item["ok"] == true), "{checks:?}");

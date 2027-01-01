@@ -2,7 +2,7 @@ use crate::{App, Config, Dir, Gateway, Mutex, harness, mcp, store::Store};
 use anyhow::{Result, ensure};
 use axum::{
     Extension, Json, Router,
-    extract::{DefaultBodyLimit, Path, Query, Request, State},
+    extract::{DefaultBodyLimit, OriginalUri, Path, Query, Request, State},
     http::{HeaderMap, StatusCode, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
@@ -15,6 +15,9 @@ use tokio::net::TcpListener;
 
 #[derive(Clone)]
 struct VerifiedToken(String);
+
+#[derive(Clone)]
+struct VerifiedAgent(crate::store::Agent);
 
 pub(crate) fn single_header(
     headers: &HeaderMap,
@@ -77,7 +80,17 @@ fn closing(mut response: Response) -> Response {
     response
 }
 
-async fn metadata(State(app): State<App>, headers: HeaderMap) -> Response {
+async fn metadata(
+    State(app): State<App>,
+    OriginalUri(uri): OriginalUri,
+    headers: HeaderMap,
+) -> Response {
+    if !crate::mcp::valid_oauth_metadata_path(uri.path()) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let resource_path = crate::mcp::oauth_metadata_agent(uri.path())
+        .map(|agent| format!("/mcp/{agent}"))
+        .unwrap_or_else(|| "/mcp".to_owned());
     let resource = app
         .oauth
         .read()
@@ -93,7 +106,7 @@ async fn metadata(State(app): State<App>, headers: HeaderMap) -> Response {
             .hosts(&app.config)
             .is_ok_and(|hosts| hosts.iter().any(|h| h == host(&headers)))
     {
-        return Json(resource.metadata()).into_response();
+        return Json(resource.metadata(&resource_path)).into_response();
     }
     StatusCode::NOT_FOUND.into_response()
 }
@@ -146,7 +159,7 @@ async fn guard_mcp(State(app): State<App>, mut req: Request, next: Next) -> Resp
                 .audit("Unknown", "mcp/auth", "unauthorized");
             let challenge = oauth
                 .as_ref()
-                .map(|r| r.challenge())
+                .map(|r| r.challenge(&path))
                 .unwrap_or_else(|| "Bearer".into());
             return closing(
                 (
@@ -176,15 +189,17 @@ async fn guard_mcp(State(app): State<App>, mut req: Request, next: Next) -> Resp
         return closing(StatusCode::TOO_MANY_REQUESTS.into_response());
     };
     req.extensions_mut().insert(VerifiedToken(token));
+    req.extensions_mut().insert(VerifiedAgent(agent));
     next.run(req).await
 }
 
 async fn endpoint(
     State(app): State<App>,
     Extension(VerifiedToken(token)): Extension<VerifiedToken>,
+    Extension(VerifiedAgent(agent)): Extension<VerifiedAgent>,
     Json(request): Json<Value>,
 ) -> Response {
-    match mcp::rpc(&app, &token, request).await {
+    match mcp::rpc(&app, &token, &agent, request).await {
         Some(v) => Json(v).into_response(),
         None => StatusCode::ACCEPTED.into_response(),
     }
@@ -315,6 +330,13 @@ async fn operation(app: &App, op: &str, args: Value) -> Result<Value> {
         "tunnel_disconnect" => crate::tunnel::disconnect(app, args).await,
         "endpoint_check" => crate::tunnel::endpoint_check(app, args).await,
         "quick_tunnel" => crate::quick::control(app, args).await,
+        "update_check" => {
+            ensure!(
+                args.as_object().is_some_and(|object| object.is_empty()),
+                "This operation takes no settings"
+            );
+            crate::update::check().await
+        }
         "limits" => {
             let db = app.db.lock().await;
             if args
@@ -453,6 +475,10 @@ pub async fn serve(cfg: Config, home: &FsPath, admin_key: String) -> Result<()> 
         .with_state(app.clone());
     let gateway = Router::new()
         .route("/.well-known/oauth-protected-resource/mcp", get(metadata))
+        .route(
+            "/.well-known/oauth-protected-resource/mcp/{agent}",
+            get(metadata),
+        )
         .route("/.well-known/oauth-protected-resource", get(metadata))
         .merge(
             Router::new()

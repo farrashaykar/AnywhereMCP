@@ -1599,6 +1599,12 @@ button.link.danger:hover:not(:disabled) {
   border-color: transparent;
   color: var(--danger);
 }
+.update-banner {
+  background: var(--amber-surface);
+  color: var(--amber-ink);
+  border: 1px solid color-mix(in srgb, var(--attention) 25%, transparent);
+  font-size: 12.5px;
+}
 .notice.amber {
   align-items: flex-start;
   padding: 11px 14px;
@@ -1798,6 +1804,14 @@ button.link.danger:hover:not(:disabled) {
 .rule-info small {
   color: var(--sub);
   font-size: 11.5px;
+}
+.connections-tabs {
+  margin: 2px 0 16px;
+}
+.connections-tabs button {
+  min-height: 34px;
+  padding: 6px 14px;
+  font-size: 12.5px;
 }
 .segmented {
   display: inline-flex;

@@ -303,11 +303,7 @@ async fn process_http(
         Vec::new()
     };
     let mcp_path = crate::mcp::valid_path(head.target.as_str());
-    let path_known = mcp_path
-        || matches!(
-            head.target.as_str(),
-            "/.well-known/oauth-protected-resource/mcp" | "/.well-known/oauth-protected-resource"
-        );
+    let path_known = mcp_path || crate::mcp::valid_oauth_metadata_path(head.target.as_str());
     if !path_known {
         send_error(stream, 404, "Not found").await?;
         return Ok(false);

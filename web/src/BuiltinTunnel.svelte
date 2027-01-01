@@ -109,46 +109,47 @@
       </button>
     </div>
   {:else}
-    <p class="tunnel-help">
-      {t($locale, 'bt.helpRun')} <code>anywheremcp tunnel serve</code> {t($locale, 'bt.helpRest')}
-      <code>docs/tunnel.md</code>.
-    </p>
-    <form class="tunnel-form" onsubmit={submit}>
-      <label>
-        {t($locale, 'bt.serverUrl')}
-        <input
-          type="url"
-          placeholder="wss://mcp.example.org/tunnel"
-          autocomplete="off"
-          required
-          bind:value={server}
-        />
-      </label>
-      <label>
-        {t($locale, 'bt.hostname')}
-        <input
-          type="text"
-          placeholder="mcp.example.org"
-          autocomplete="off"
-          required
-          bind:value={host}
-        />
-      </label>
-      <label>
-        {t($locale, 'bt.pairingCode')}
-        <input
-          type="password"
-          placeholder={t($locale, 'bt.pairingPlaceholder')}
-          autocomplete="new-password"
-          required
-          bind:value={code}
-        />
-        <small>{t($locale, 'bt.codeHelp')}</small>
-      </label>
-      <div class="tunnel-actions">
-        <button class="primary" disabled={busy || working}>{t($locale, 'bt.connect')}</button>
-      </div>
-    </form>
+    <p class="tunnel-help">{t($locale, 'bt.setupHelp')}</p>
+    <details class="tunnel-manual">
+      <summary>{t($locale, 'bt.manual')}</summary>
+      <p class="tunnel-help">{t($locale, 'bt.manualHelp')}</p>
+      <form class="tunnel-form" onsubmit={submit}>
+        <label>
+          {t($locale, 'bt.serverUrl')}
+          <input
+            type="url"
+            placeholder="wss://mcp.example.org/tunnel"
+            autocomplete="off"
+            required
+            bind:value={server}
+          />
+        </label>
+        <label>
+          {t($locale, 'bt.hostname')}
+          <input
+            type="text"
+            placeholder="mcp.example.org"
+            autocomplete="off"
+            required
+            bind:value={host}
+          />
+        </label>
+        <label>
+          {t($locale, 'bt.pairingCode')}
+          <input
+            type="password"
+            placeholder={t($locale, 'bt.pairingPlaceholder')}
+            autocomplete="new-password"
+            required
+            bind:value={code}
+          />
+          <small>{t($locale, 'bt.codeHelp')}</small>
+        </label>
+        <div class="tunnel-actions">
+          <button class="primary" disabled={busy || working}>{t($locale, 'bt.connect')}</button>
+        </div>
+      </form>
+    </details>
   {/if}
 </section>
 
@@ -173,6 +174,16 @@
   .tunnel-help {
     margin: 10px 0 0;
     font-size: 12.5px;
+  }
+  .tunnel-manual {
+    margin-top: 12px;
+    border-top: 1px solid var(--line);
+    padding-top: 10px;
+  }
+  .tunnel-manual > summary {
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 600;
   }
   .tunnel-form {
     margin-top: 10px;

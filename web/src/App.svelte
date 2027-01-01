@@ -64,7 +64,36 @@
     toolLabel,
     type Snapshot,
     type Policy,
+    type UpdateCheck,
   } from './api'
+  const UPDATE_CACHE_KEY = 'anywheremcp.updateCheck'
+  const UPDATE_INTERVAL_MS = 24 * 60 * 60 * 1000
+  function readUpdateCache(): { at: number; result: UpdateCheck } | null {
+    try {
+      const raw = localStorage.getItem(UPDATE_CACHE_KEY)
+      if (!raw) return null
+      const parsed = JSON.parse(raw)
+      if (
+        !parsed ||
+        typeof parsed.at !== 'number' ||
+        typeof parsed.result?.current !== 'string' ||
+        typeof parsed.result?.latest !== 'string' ||
+        typeof parsed.result?.update_available !== 'boolean'
+      ) {
+        return null
+      }
+      return parsed
+    } catch {
+      return null
+    }
+  }
+  function storeUpdateCache(result: UpdateCheck) {
+    try {
+      localStorage.setItem(UPDATE_CACHE_KEY, JSON.stringify({ at: Date.now(), result }))
+    } catch {
+      // Storage is optional; the check still works for this session.
+    }
+  }
   const pages = [
     { label: 'Overview', icon: LayoutDashboard },
     { label: 'Connections', icon: Monitor },
@@ -118,11 +147,15 @@
     ownerPort = $state<number | null>(null),
     approvalTab = $state<'queue' | 'channels'>('queue'),
     policyTab = $state<'rules' | 'concurrency'>('rules'),
+    connectionTab = $state<'ai' | 'advanced'>('ai'),
     lastSync = $state(0),
     appearance = $state<ThemePref>(
       storedAppearance === 'dark' || storedAppearance === 'light' ? storedAppearance : 'system',
     ),
     systemDark = $state(matchMedia('(prefers-color-scheme: dark)').matches)
+  let updateBusy = $state(false),
+    updateResult = $state<UpdateCheck | null>(null),
+    updateError = $state('')
   let snapshot: Snapshot | undefined = $state(),
     draft = $state<Policy>({
       rules: {},
@@ -258,6 +291,7 @@
     page = next
     if (next === 'Approvals') approvalTab = 'queue'
     if (next === 'Policies') policyTab = 'rules'
+    if (next === 'Connections') connectionTab = 'ai'
     error = message = ''
     resetPolicy()
     window.scrollTo(0, 0)
@@ -365,6 +399,37 @@
       busy = false
     }
   }
+  async function checkUpdates() {
+    if (updateBusy) return
+    updateBusy = true
+    updateError = ''
+    try {
+      updateResult = await request<UpdateCheck>(key, 'update_check')
+      storeUpdateCache(updateResult)
+    } catch (e) {
+      updateError = (e as Error).message
+    } finally {
+      updateBusy = false
+    }
+  }
+  let autoUpdateKey = ''
+  async function automaticUpdateCheck() {
+    const cached = readUpdateCache()
+    if (cached) updateResult = cached.result
+    if (cached && Date.now() - cached.at < UPDATE_INTERVAL_MS) return
+    try {
+      const result = await request<UpdateCheck>(key, 'update_check')
+      updateResult = result
+      storeUpdateCache(result)
+    } catch {
+      // Manual checks show errors; opening the console stays quiet offline.
+    }
+  }
+  $effect(() => {
+    if (!key || !snapshot || autoUpdateKey === key) return
+    autoUpdateKey = key
+    void automaticUpdateCheck()
+  })
   async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text)
@@ -667,6 +732,19 @@
             </button>
           {/if}
         </div>
+        {#if updateResult?.update_available && page !== 'Settings'}
+          <div class="notice update-banner" role="status">
+            <span
+              >{t($locale, 'settings.updateBanner', {
+                version: updateResult.latest,
+                current: updateResult.current,
+              })}</span
+            >
+            <button type="button" class="link" onclick={() => navigate('Settings')}>
+              {t($locale, 'settings.openUpdates')}
+            </button>
+          </div>
+        {/if}
         {#if error || message}
           <div class={['notice', { warn: !!error }]} role="status">
             {error || message}<button
@@ -954,81 +1032,105 @@
           </div>
         {/if}
         {#if page === 'Connections'}
-          <ConnectWeb owner={key} snapshot={snapshot} {refresh} />
-          <div class="section-head">
-            <h2>{t($locale, 'conn.gatewayEndpoint')}</h2>
+          <div
+            class="segmented connections-tabs"
+            role="group"
+            aria-label={t($locale, 'conn.tabs')}
+          >
+            <button
+              type="button"
+              aria-pressed={connectionTab === 'ai'}
+              onclick={() => (connectionTab = 'ai')}
+            >
+              {t($locale, 'conn.tabAi')}
+            </button>
+            <button
+              type="button"
+              aria-pressed={connectionTab === 'advanced'}
+              onclick={() => (connectionTab = 'advanced')}
+            >
+              {t($locale, 'conn.tabAdvanced')}
+            </button>
           </div>
-          <section class="gateway-endpoint">
-            <div class="endpoint-bar">
-              <div class="endpoint">
-                <code>{snapshot.endpoint}</code>
-              </div>
-              <button type="button" onclick={() => copy(snapshot!.endpoint)}>
-                <Copy size={15} />{t($locale, 'conn.copyEndpoint')}
-              </button>
+          {#if connectionTab === 'ai'}
+            <ConnectWeb owner={key} snapshot={snapshot} {refresh} />
+          {:else}
+            <p class="section-help">{t($locale, 'conn.advancedIntro')}</p>
+            <div class="section-head">
+              <h2>{t($locale, 'conn.gatewayEndpoint')}</h2>
             </div>
-            <small class="helper">{t($locale, 'conn.helper')}</small>
-            <BuiltinTunnel
-              reverse={snapshot.reverse_tunnel}
-              {busy}
-              connect={(args) =>
-                action('tunnel_connect', args, t($locale, 'msg.tunnelConnected'))}
-              reconnect={() =>
-                action('tunnel_connect', {}, t($locale, 'msg.tunnelReconnecting'))}
-              disconnect={(forget) =>
-                action(
-                  'tunnel_disconnect',
-                  { forget },
-                  t(
-                    $locale,
-                    forget ? 'msg.tunnelForgot' : 'msg.tunnelDisconnected',
-                  ),
-                )}
-            />
-            {#if snapshot.tunnels.length}
-              <div class="tunnel-list">
-                {#each snapshot.tunnels as host, i}
-                  <div class="tunnel-row">
-                    <div class="grow">
-                      <code>{host}</code>
-                      <small>
-                        Allowed tunnel hostname · {i + 1} of {snapshot.concurrency.limits.tunnels} slots
-                      </small>
-                    </div>
-                    <button
-                      type="button"
-                      class="link danger"
-                      disabled={busy}
-                      onclick={() =>
-                        action(
-                          'tunnel',
-                          { url: host, mode: 'remove' },
-                          t($locale, 'msg.tunnelRemoved'),
-                        )}
-                    >
-                      Forget URL
-                    </button>
-                  </div>
-                {/each}
+            <section class="gateway-endpoint">
+              <div class="endpoint-bar">
+                <div class="endpoint">
+                  <code>{snapshot.endpoint}</code>
+                </div>
+                <button type="button" onclick={() => copy(snapshot!.endpoint)}>
+                  <Copy size={15} />{t($locale, 'conn.copyEndpoint')}
+                </button>
               </div>
-            {/if}
-            {#key JSON.stringify(snapshot.tunnels)}
-              <Tunnel
-                local={snapshot.local_endpoint}
-                tunnels={snapshot.tunnels}
-                limit={snapshot.concurrency.limits.tunnels}
+              <small class="helper">{t($locale, 'conn.helper')}</small>
+              <BuiltinTunnel
+                reverse={snapshot.reverse_tunnel}
                 {busy}
-                save={(url, mode) =>
+                connect={(args) =>
+                  action('tunnel_connect', args, t($locale, 'msg.tunnelConnected'))}
+                reconnect={() =>
+                  action('tunnel_connect', {}, t($locale, 'msg.tunnelReconnecting'))}
+                disconnect={(forget) =>
                   action(
-                    'tunnel',
-                    { url, mode },
-                    t($locale, mode === 'remove' ? 'msg.tunnelRemoved' : 'msg.tunnelSaved'),
+                    'tunnel_disconnect',
+                    { forget },
+                    t(
+                      $locale,
+                      forget ? 'msg.tunnelForgot' : 'msg.tunnelDisconnected',
+                    ),
                   )}
               />
-            {/key}
-          </section>
+              {#if snapshot.tunnels.length}
+                <div class="tunnel-list">
+                  {#each snapshot.tunnels as host, i}
+                    <div class="tunnel-row">
+                      <div class="grow">
+                        <code>{host}</code>
+                        <small>
+                          Allowed tunnel hostname · {i + 1} of {snapshot.concurrency.limits.tunnels} slots
+                        </small>
+                      </div>
+                      <button
+                        type="button"
+                        class="link danger"
+                        disabled={busy}
+                        onclick={() =>
+                          action(
+                            'tunnel',
+                            { url: host, mode: 'remove' },
+                            t($locale, 'msg.tunnelRemoved'),
+                          )}
+                      >
+                        Forget URL
+                      </button>
+                    </div>
+                  {/each}
+                </div>
+              {/if}
+              {#key JSON.stringify(snapshot.tunnels)}
+                <Tunnel
+                  local={snapshot.local_endpoint}
+                  tunnels={snapshot.tunnels}
+                  limit={snapshot.concurrency.limits.tunnels}
+                  {busy}
+                  save={(url, mode) =>
+                    action(
+                      'tunnel',
+                      { url, mode },
+                      t($locale, mode === 'remove' ? 'msg.tunnelRemoved' : 'msg.tunnelSaved'),
+                    )}
+                />
+              {/key}
+            </section>
+          {/if}
         {/if}
-        {#if page === 'Connections'}
+        {#if page === 'Connections' && connectionTab === 'ai'}
           <div class="section-head">
             <h2>{t($locale, 'conn.active')}</h2>
             <small class="mono">{t($locale, 'conn.tokens', { count: snapshot.agents.length })}</small>
@@ -1391,6 +1493,47 @@
                         'settings.updateCheckUnavailable',
                       )}
                     </div>
+                  </div>
+                  <div class="entry">
+                    <div class="entry-head">
+                      <strong>{t($locale, 'settings.releaseCheck')}</strong>
+                      <span class="right entry-end">
+                        <button
+                          type="button"
+                          class="small"
+                          disabled={updateBusy}
+                          onclick={checkUpdates}
+                        >
+                          {updateBusy
+                            ? t($locale, 'settings.checkingUpdates')
+                            : t($locale, 'settings.checkUpdates')}
+                        </button>
+                      </span>
+                    </div>
+                    {#if updateError}
+                      <div class="entry-meta danger" role="alert">{updateError}</div>
+                    {/if}
+                    {#if updateResult}
+                      <div class="entry-meta" role="status">
+                        {updateResult.update_available
+                          ? t($locale, 'settings.updateAvailable', {
+                              version: updateResult.latest,
+                            })
+                          : t($locale, 'settings.upToDate', { version: updateResult.latest })}
+                      </div>
+                      {#if updateResult.update_available && updateResult.release_url}
+                        <div class="entry-meta">
+                          <code>{updateResult.release_url}</code>
+                          <button
+                            type="button"
+                            class="link small"
+                            onclick={() => copy(updateResult!.release_url || '')}
+                          >
+                            {t($locale, 'settings.copyReleaseLink')}
+                          </button>
+                        </div>
+                      {/if}
+                    {/if}
                   </div>
                   <div class="entry">
                     <div class="entry-head">

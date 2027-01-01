@@ -31,10 +31,12 @@ three Quick Tunnel providers.
    example `https://random-words.trycloudflare.com/mcp/13`, and the
    `Authorization: Bearer <token>` header. The legacy `/mcp` path still accepts
    any valid token, while `/mcp/{id}` requires that connection's own token.
-   OAuth clients should keep using `/mcp`. For the built-in reverse tunnel,
-   update the relay binary to this version so it forwards `/mcp/{id}`; older
-   relays still work with `/mcp`. Copy both into the AI web app and optionally
-   choose **Test public endpoint**.
+   OAuth clients can use `/mcp` or the same unique `/mcp/{id}` path; a reverse
+   proxy must also forward the matching
+   `/.well-known/oauth-protected-resource/mcp/{id}` metadata path. For the
+   built-in reverse tunnel, update the relay binary to this version so it
+   forwards `/mcp/{id}`; older relays still work with `/mcp`. Copy both into
+   the AI web app and optionally choose **Test public endpoint**.
 6. Use **Turn public access off** to stop the tunnel without revoking the token.
    Use **Revoke access** to stop the tunnel, remove its hostname, clear OAuth and
    revoke the `AI web` token.
@@ -112,8 +114,9 @@ through the installed Certbot deploy hook. Remove the service with
 Use a reverse proxy, Tailscale Serve, or a named Cloudflare Tunnel that already
 forwards `POST /mcp` to `http://127.0.0.1:8931`. Preserve the original `Host`
 and `Authorization` headers, never forward the owner port, and register the URL
-under **Connections** using the tunnel controls below the panel. Add the two
-OAuth metadata paths when the AI web client uses OAuth. Setup commands for
+under **Connections** using the tunnel controls below the panel. Add the OAuth
+metadata paths for the endpoint you use when the AI web client uses OAuth.
+Setup commands for
 Tailscale Serve and named Cloudflare Tunnel are in
 [Connect a client](access.md).
 
@@ -135,10 +138,12 @@ immediately without a restart.
 
 OAuth needs a stable hostname. Cloudflare Quick Tunnel URLs change on restart,
 so use OAuth with your own relay or a named tunnel, or re-save OAuth after the
-Quick Tunnel hostname changes. Forward both
-`/.well-known/oauth-protected-resource/mcp` and
-`/.well-known/oauth-protected-resource` to the MCP listener. Then run **Test
-public endpoint** to check the metadata routes. Manual `AMCP_OAUTH_*`
+Quick Tunnel hostname changes. Forward the metadata paths for the endpoint you
+use: `/.well-known/oauth-protected-resource/mcp` and
+`/.well-known/oauth-protected-resource` for `/mcp`, or
+`/.well-known/oauth-protected-resource/mcp/{id}` plus the root metadata path
+for `/mcp/{id}`. Then run **Test public endpoint** to check the metadata
+routes. Manual `AMCP_OAUTH_*`
 configuration is documented in [Connect a client](access.md).
 
 ## Troubleshooting

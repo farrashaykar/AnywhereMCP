@@ -81,10 +81,23 @@ class OAuth(unittest.TestCase):
         metadata = h.client.get(h.endpoint[:-4] + discovery, headers=headers).json()
         self.assertEqual(metadata["authorization_servers"], [issuer])
         self.assertEqual(metadata["resource"], url)
+        agent_id = grant["id"]
+        unique_path = f"/mcp/{agent_id}"
+        unique_discovery = f"/.well-known/oauth-protected-resource/mcp/{agent_id}"
+        unique_metadata = h.client.get(
+            h.endpoint[:-4] + unique_discovery, headers=headers
+        ).json()
+        self.assertEqual(unique_metadata["resource"], f"https://{host}{unique_path}")
+        self.assertEqual(
+            h.client.get(
+                h.endpoint[:-4] + unique_discovery[:-1] + "x", headers=headers
+            ).status_code,
+            404,
+        )
 
-        def request(token="external"):
+        def request(token="external", path="/mcp"):
             return h.client.post(
-                h.endpoint,
+                h.endpoint[:-4] + path,
                 headers={**headers, "Authorization": "Bearer " + token},
                 json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
             )
@@ -92,6 +105,9 @@ class OAuth(unittest.TestCase):
         unauthorized = request(grant["token"])
         self.assertEqual(unauthorized.status_code, 401)
         self.assertIn(discovery, unauthorized.headers["www-authenticate"])
+        unauthorized_unique = request(grant["token"], unique_path)
+        self.assertEqual(unauthorized_unique.status_code, 401)
+        self.assertIn(unique_discovery, unauthorized_unique.headers["www-authenticate"])
         self.assertEqual(request(h.admin).status_code, 401)
         self.assertFalse(seen)
         valid = {
@@ -117,10 +133,19 @@ class OAuth(unittest.TestCase):
         }.items():
             claims = {**valid, k: v}
             self.assertEqual(request().status_code, 401, k)
+        claims = {**valid, "aud": f"https://{host}/mcp/not-a-number"}
+        self.assertEqual(request().status_code, 401)
         claims = valid
         tools = request().json()["result"]["tools"]
         self.assertNotIn("write_file", [t["name"] for t in tools])
         self.assertIn("list_files", [t["name"] for t in tools])
+        self.assertEqual(request(path=unique_path).status_code, 200)
+        self.assertEqual(
+            request(path=f"/mcp/{agent_id + 1000}").status_code, 404
+        )
+        claims = {**valid, "aud": f"https://{host}{unique_path}"}
+        self.assertEqual(request(path=unique_path).status_code, 200)
+        claims = valid
         with concurrent.futures.ThreadPoolExecutor(8) as pool:
             slow = [pool.submit(request, "slow") for _ in range(8)]
             self.assertTrue(slow_arrived.wait(5), "slow introspection never arrived")

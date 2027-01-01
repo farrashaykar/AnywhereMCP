@@ -30,10 +30,12 @@ Tunnel.
    `https://random-words.trycloudflare.com/mcp/13`, dan header
    `Authorization: Bearer <token>`. Path lama `/mcp` tetap menerima token yang
    valid, sedangkan `/mcp/{id}` hanya menerima token koneksi itu sendiri. Klien
-   OAuth sebaiknya tetap memakai `/mcp`. Untuk reverse tunnel bawaan, perbarui
-   binary relay ke versi ini agar meneruskan `/mcp/{id}`; relay lama tetap
-   bekerja dengan `/mcp`. Salin keduanya ke aplikasi AI web dan opsional
-   jalankan **Tes endpoint publik**.
+   OAuth bisa memakai `/mcp` atau path unik `/mcp/{id}` yang sama; reverse
+   proxy juga harus meneruskan path metadata
+   `/.well-known/oauth-protected-resource/mcp/{id}` yang cocok. Untuk reverse
+   tunnel bawaan, perbarui binary relay ke versi ini agar meneruskan `/mcp/{id}`;
+   relay lama tetap bekerja dengan `/mcp`. Salin keduanya ke aplikasi AI web dan
+   opsional jalankan **Tes endpoint publik**.
 6. Pakai **Matikan akses publik** untuk menghentikan tunnel tanpa mencabut token.
    Pakai **Cabut akses** untuk mematikan tunnel, menghapus hostname, menghapus
    OAuth, dan mencabut token `AI web`.
@@ -112,8 +114,9 @@ lewat deploy hook Certbot yang dipasang installer. Hapus service dengan
 Pakai reverse proxy, Tailscale Serve, atau named Cloudflare Tunnel yang sudah
 meneruskan `POST /mcp` ke `http://127.0.0.1:8931`. Pertahankan header `Host`
 dan `Authorization` asli, jangan pernah meneruskan port pemilik, dan daftarkan
-URL di **Koneksi** lewat kontrol tunnel di bawah panel. Tambahkan dua path
-metadata OAuth bila klien AI web memakai OAuth. Perintah setup Tailscale Serve
+URL di **Koneksi** lewat kontrol tunnel di bawah panel. Tambahkan path metadata
+OAuth sesuai endpoint yang dipakai bila klien AI web memakai OAuth. Perintah
+setup Tailscale Serve
 dan named Cloudflare Tunnel ada di [Hubungkan klien](access.md).
 
 Tailscale Serve bersifat privat untuk perangkat di tailnet Anda. Server AI web
@@ -133,10 +136,12 @@ aditif `oauth_config`, dan langsung menerapkan resource server tanpa restart.
 
 OAuth membutuhkan hostname tetap. URL Cloudflare Quick Tunnel berubah saat
 restart, jadi pakai OAuth dengan relay sendiri atau named tunnel, atau simpan
-ulang OAuth setelah hostname Quick Tunnel berubah. Teruskan dua path
-`/.well-known/oauth-protected-resource/mcp` serta
-`/.well-known/oauth-protected-resource` ke listener MCP. Lalu jalankan **Tes
-endpoint publik**. Konfigurasi manual `AMCP_OAUTH_*` ada di
+ulang OAuth setelah hostname Quick Tunnel berubah. Teruskan path metadata
+sesuai endpoint yang dipakai: `/.well-known/oauth-protected-resource/mcp` serta
+`/.well-known/oauth-protected-resource` untuk `/mcp`, atau
+`/.well-known/oauth-protected-resource/mcp/{id}` plus path metadata root untuk
+`/mcp/{id}`. Lalu jalankan **Tes endpoint publik**. Konfigurasi manual
+`AMCP_OAUTH_*` ada di
 [Hubungkan klien](access.md).
 
 ## Pemecahan masalah

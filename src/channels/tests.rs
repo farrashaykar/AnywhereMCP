@@ -119,7 +119,12 @@ async fn two_providers_and_one_winning_decision() -> Result<()> {
         .await
         .admin("issue", &json!({"name":"Demo"}))?;
     let request = json!({"id":1,"jsonrpc":"2.0","method":"tools/call","params":{"name":"git_status","arguments":{}}});
-    let response = mcp::rpc(&app, token["token"].as_str().unwrap(), request)
+    let agent = app
+        .db
+        .lock()
+        .await
+        .authenticate(token["token"].as_str().unwrap())?;
+    let response = mcp::rpc(&app, token["token"].as_str().unwrap(), &agent, request)
         .await
         .unwrap();
     let id = &response["result"]["structuredContent"]["id"];

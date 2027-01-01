@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+- Cache Quick Tunnel provider availability for 30 seconds instead of scanning
+  `PATH` on every state poll.
+- Make OAuth metadata and challenges path-aware for unique `/mcp/{id}`
+  endpoints: expose `/.well-known/oauth-protected-resource/mcp/{id}`, accept
+  the matching resource audience, and allow the metadata path through Quick
+  Tunnel, reverse relay, and endpoint checks.
+- Clean stale Quick Tunnel hostnames and persisted host state when the helper
+  exits with an error, and pass the already verified MCP agent through the
+  request extension so tools/list and tools/call avoid hashing and querying the
+  token again at dispatch.
+- Add the additive **Check for updates** owner operation and Settings button
+  that compares semantic versions against public GitHub releases, shows whether
+  a newer release exists with a copyable release link, and displays a small
+  update banner on other console pages when one is found. The console also
+  checks silently on open at most once per day and caches the result locally;
+  nothing is downloaded or installed automatically.
+- Simplify Connections with two tabs: **Connect AI web** for the main setup and
+  active connections, and **Advanced network** for the local endpoint,
+  Built-in reverse tunnel and manual tunnel setup. Shorten provider copy, add
+  provider-specific badges, and state clearly that Cloudflare Quick Tunnel uses
+  no account while Tailscale requires one.
 - Make the disabled own-relay provider selectable so the console explains the
   setup requirement and opens the Built-in reverse tunnel installer section, and
   keep the saved relay pairing when Revoke access disconnects it instead of

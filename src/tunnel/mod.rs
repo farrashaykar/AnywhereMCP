@@ -418,11 +418,7 @@ pub(crate) fn allowed_response_header(name: &str) -> bool {
 
 pub(crate) fn tunnel_http_allowed(method: &str, path: &str) -> bool {
     (method == "POST" && crate::mcp::valid_path(path))
-        || matches!(
-            (method, path),
-            ("GET", "/.well-known/oauth-protected-resource/mcp")
-                | ("GET", "/.well-known/oauth-protected-resource")
-        )
+        || (method == "GET" && crate::mcp::valid_oauth_metadata_path(path))
 }
 
 #[cfg(test)]
@@ -439,6 +435,14 @@ mod tests {
         assert!(tunnel_http_allowed(
             "GET",
             "/.well-known/oauth-protected-resource/mcp"
+        ));
+        assert!(tunnel_http_allowed(
+            "GET",
+            "/.well-known/oauth-protected-resource/mcp/12"
+        ));
+        assert!(!tunnel_http_allowed(
+            "GET",
+            "/.well-known/oauth-protected-resource/mcp/abc"
         ));
     }
 

@@ -1,4 +1,8 @@
-use crate::{App, harness, store::Access, workspace};
+use crate::{
+    App, harness,
+    store::{Access, Agent},
+    workspace,
+};
 use anyhow::{Result, ensure};
 use serde_json::{Value, json};
 
@@ -14,6 +18,18 @@ pub(crate) fn path_agent(path: &str) -> Option<i64> {
 
 pub(crate) fn valid_path(path: &str) -> bool {
     path == "/mcp" || path_agent(path).is_some()
+}
+
+pub(crate) fn oauth_metadata_agent(path: &str) -> Option<i64> {
+    path.strip_prefix("/.well-known/oauth-protected-resource")
+        .and_then(path_agent)
+}
+
+pub(crate) fn valid_oauth_metadata_path(path: &str) -> bool {
+    matches!(
+        path,
+        "/.well-known/oauth-protected-resource" | "/.well-known/oauth-protected-resource/mcp"
+    ) || oauth_metadata_agent(path).is_some()
 }
 
 pub fn tools(jobs: &harness::Jobs) -> Vec<Value> {
@@ -206,25 +222,38 @@ pub(crate) fn validate(app: &App, tool: &str, args: &Value) -> Result<()> {
 }
 
 pub(crate) async fn call(app: &App, token: &str, name: &str, args: Value) -> Result<Value> {
+    let agent = {
+        let db = app.db.lock().await;
+        db.authenticate(token).inspect_err(|_| {
+            let _ = db.audit("Unknown", name, "unauthorized");
+        })?
+    };
+    call_agent(app, token, &agent, name, args).await
+}
+
+pub(crate) async fn call_agent(
+    app: &App,
+    token: &str,
+    agent: &Agent,
+    name: &str,
+    args: Value,
+) -> Result<Value> {
     let mut stop = app.stop.subscribe();
     tokio::select! {
         biased;
         _=stop.changed()=>Err(anyhow::anyhow!("Emergency stop")),
-        reply=dispatch(app,token,name,args)=>reply,
+        reply=dispatch(app,token,agent,name,args)=>reply,
     }
 }
-async fn dispatch(app: &App, token: &str, name: &str, args: Value) -> Result<Value> {
+async fn dispatch(app: &App, token: &str, agent: &Agent, name: &str, args: Value) -> Result<Value> {
     validate(app, name, &args)?;
     let (actor, tool, params, run, _permit) = {
         let db = app.db.lock().await;
-        let agent = db.authenticate(token).inspect_err(|_| {
-            let _ = db.audit("Unknown", name, "unauthorized");
-        })?;
         let actor = format!("{} #{}", agent.name, agent.id);
         let mut permit = app.sessions.reserve(&db, agent.id).inspect_err(|_| {
             let _ = db.audit(&actor, name, "busy");
         })?;
-        match db.check(&agent, name, &args) {
+        match db.check(agent, name, &args) {
             Ok(Access::Reply(v)) => {
                 db.audit(&actor, name, v["status"].as_str().unwrap_or("pending"))?;
                 if v["status"] == "approval_required" {
@@ -284,7 +313,7 @@ async fn dispatch(app: &App, token: &str, name: &str, args: Value) -> Result<Val
     outcome
 }
 
-pub async fn rpc(app: &App, token: &str, req: Value) -> Option<Value> {
+pub async fn rpc(app: &App, token: &str, agent: &Agent, req: Value) -> Option<Value> {
     let id = &req["id"];
     let error = |code: i32, message: &str| {
         Some(json!({"jsonrpc":"2.0","id":id,"error":{"code":code,"message":message}}))
@@ -307,7 +336,7 @@ pub async fn rpc(app: &App, token: &str, req: Value) -> Option<Value> {
         "ping" => json!({}),
         "tools/list" => {
             let db = app.db.lock().await;
-            let Ok(scope) = db.authenticate(token).and_then(|agent| db.scope(agent.id)) else {
+            let Ok(scope) = db.scope(agent.id) else {
                 return error(-32603, "Access expired");
             };
             match scope {
@@ -320,7 +349,7 @@ pub async fn rpc(app: &App, token: &str, req: Value) -> Option<Value> {
                 return error(-32602, "Missing tool name");
             };
             let args = params.get("arguments").cloned().unwrap_or(json!({}));
-            match call(app, token, tool, args).await {
+            match call_agent(app, token, agent, tool, args).await {
                 Ok(value) => {
                     json!({"content":[{"type":"text","text":value.to_string()}],"structuredContent":value,"isError":false})
                 }
@@ -330,4 +359,37 @@ pub async fn rpc(app: &App, token: &str, req: Value) -> Option<Value> {
         _ => return error(-32601, "Method not found"),
     };
     Some(json!({"jsonrpc":"2.0","id":id,"result":result}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validates_unique_endpoint_and_metadata_paths() {
+        assert_eq!(path_agent("/mcp/12"), Some(12));
+        assert_eq!(path_agent("/mcp/0"), None);
+        assert!(valid_path("/mcp"));
+        assert!(valid_path("/mcp/12"));
+        assert!(!valid_path("/mcp/abc"));
+        assert!(valid_oauth_metadata_path(
+            "/.well-known/oauth-protected-resource"
+        ));
+        assert!(valid_oauth_metadata_path(
+            "/.well-known/oauth-protected-resource/mcp"
+        ));
+        assert_eq!(
+            oauth_metadata_agent("/.well-known/oauth-protected-resource/mcp/12"),
+            Some(12)
+        );
+        assert!(valid_oauth_metadata_path(
+            "/.well-known/oauth-protected-resource/mcp/12"
+        ));
+        assert!(!valid_oauth_metadata_path(
+            "/.well-known/oauth-protected-resource/mcp/abc"
+        ));
+        assert!(!valid_oauth_metadata_path(
+            "/.well-known/oauth-protected-resource/mcp/12/extra"
+        ));
+    }
 }

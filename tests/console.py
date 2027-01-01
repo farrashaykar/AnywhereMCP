@@ -42,6 +42,24 @@ class Console(unittest.TestCase):
         p.on("pageerror", lambda e: self.errors.append(str(e)))
         p.on("dialog", lambda dialog: dialog.accept())
         p.set_default_timeout(6000)
+        p.route(
+            "**/api/update_check",
+            lambda route: route.fulfill(
+                status=200,
+                content_type="application/json",
+                body=json.dumps(
+                    {
+                        "current": "2.0.0-beta.1",
+                        "latest": "v1.0.2",
+                        "update_available": False,
+                        "release_url": "https://github.com/farrashaykar/AnywhereMCP/releases/tag/v1.0.2",
+                        "release_name": "v1.0.2",
+                        "prerelease": False,
+                        "checked_at": 1,
+                    }
+                ),
+            ),
+        )
         p.goto(self.ui.base)
         p.evaluate("document.fonts.ready")
         self.shot("signin")
@@ -98,7 +116,9 @@ class Console(unittest.TestCase):
         self.click("Release slot")
         expect(p.get_by_text("Idle slot released.", exact=False)).to_be_visible()
         self.click("Connections")
+        self.click("Advanced network")
         expect(p.get_by_text("Built-in reverse tunnel", exact=True)).to_be_visible()
+        p.get_by_text("Enter server details manually", exact=True).click()
         expect(p.get_by_label("Server URL")).to_be_visible()
         for i in [1, 2]:
             p.get_by_text(
@@ -130,7 +150,7 @@ class Console(unittest.TestCase):
         expect(provider.locator('option[value="relay"]')).to_be_enabled()
         provider.select_option("relay")
         expect(
-            p.get_by_text("Configure the Built-in reverse tunnel below", exact=False)
+            p.get_by_text("Set up the Built-in reverse tunnel below first.", exact=False)
         ).to_be_visible()
         expect(p.get_by_label("Public relay hostname")).to_be_visible()
         expect(
@@ -291,6 +311,7 @@ class Console(unittest.TestCase):
     def test_onboard_tunnel_and_limited_connection(self):
         p = self.page
         self.click("Connections")
+        self.click("Advanced network")
         p.get_by_text("Connect through a tunnel").click()
         guide = p.get_by_label("Setup guide")
         guide.select_option("tailscale")
@@ -349,8 +370,44 @@ class Console(unittest.TestCase):
         expect(p.get_by_text("What's new", exact=True)).to_be_visible()
         expect(p.locator(".release-notes li").first).to_be_visible()
         expect(
-            p.get_by_text("Automatic update checks are not active yet", exact=False)
+            p.get_by_text("The console checks for updates on open", exact=False)
         ).to_be_visible()
+
+    def test_update_check_banner(self):
+        p = self.page
+        payload = {
+            "current": "2.0.0-beta.1",
+            "latest": "v2.0.0-beta.2",
+            "update_available": True,
+            "release_url": "https://github.com/farrashaykar/AnywhereMCP/releases/tag/v2.0.0-beta.2",
+            "release_name": "v2.0.0-beta.2",
+            "prerelease": True,
+            "checked_at": 1,
+        }
+        p.route(
+            "**/api/update_check",
+            lambda route: route.fulfill(
+                status=200,
+                content_type="application/json",
+                body=json.dumps(payload),
+            ),
+        )
+        self.click("Settings")
+        expect(p.get_by_text("Version and updates", exact=True)).to_be_visible()
+        self.click("Check for updates")
+        expect(p.get_by_role("status")).to_contain_text(
+            "AnywhereMCP v2.0.0-beta.2 is available."
+        )
+        expect(
+            p.get_by_text(
+                "https://github.com/farrashaykar/AnywhereMCP/releases/tag/v2.0.0-beta.2",
+                exact=False,
+            )
+        ).to_be_visible()
+        self.click("Overview")
+        expect(p.get_by_role("status")).to_contain_text(
+            "Update available: v2.0.0-beta.2. You are on 2.0.0-beta.1."
+        )
 
     def test_recovery(self):
         p = self.page

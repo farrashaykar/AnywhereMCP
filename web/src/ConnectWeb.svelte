@@ -85,6 +85,12 @@
     pinggy: 'qa.notePinggy',
     relay: 'qa.noteRelay',
   }
+  const providerBadges: Record<string, MessageKey> = {
+    cloudflare: 'qa.autoBadge',
+    localhostrun: 'qa.autoBadge',
+    pinggy: 'qa.autoBadge',
+    relay: 'qa.relayBadge',
+  }
   let providers = $derived([
     ...(snapshot.quick_tunnel.providers?.length
       ? snapshot.quick_tunnel.providers
@@ -98,6 +104,7 @@
   let providerInfo = $derived(providers.find((item) => item.id === providerChoice))
   let providerAvailable = $derived(providerInfo?.available ?? true)
   let providerNote = $derived(t($locale, providerNotes[providerChoice] ?? 'qa.autoNote'))
+  let providerBadge = $derived(t($locale, providerBadges[providerChoice] ?? 'qa.autoBadge'))
   let usingRelay = $derived(providerChoice === 'relay')
   let quickStarting = $derived(quick.state === 'starting')
   let quickOn = $derived(quick.state === 'on' || quick.state === 'starting')
@@ -563,7 +570,7 @@
     <div class="quick-head">
       <div>
         <strong>{t($locale, 'qa.autoTitle')}</strong>
-        <small>{t($locale, 'qa.autoBadge')}</small>
+        <small>{providerBadge}</small>
       </div>
       <span class={['tag', quickStateClass(providerState)]}>{quickStateLabel(providerState)}</span>
     </div>
@@ -587,11 +594,12 @@
             providerChoice === 'relay' ? 'qa.relayNeedsSetup' : 'qa.providerUnavailable',
           )}</small
         >
-      {:else if !snapshot.reverse_tunnel.configured}
-        <small>{t($locale, 'qa.relayNeedsSetup')}</small>
       {/if}
     </div>
     <p class="quick-note">{providerNote}</p>
+    {#if providerChoice === 'relay' && !snapshot.reverse_tunnel.configured}
+      <p class="quick-note">{t($locale, 'qa.relaySetupHelp')}</p>
+    {/if}
     {#if providerError}
       <p class="cw-error" role="alert">{providerError}</p>
     {/if}

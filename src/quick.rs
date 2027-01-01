@@ -14,7 +14,7 @@ use std::{
     path::{Path, PathBuf},
     process::Stdio,
     sync::{Mutex, MutexGuard},
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tokio::{
     io::{AsyncBufReadExt, BufReader},
@@ -102,6 +102,7 @@ struct State {
 
 pub struct QuickTunnel {
     state: Mutex<State>,
+    provider_cache: Mutex<Option<(Instant, Vec<Value>)>>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -147,12 +148,19 @@ impl QuickTunnel {
                 cancel: None,
                 generation: 0,
             }),
+            provider_cache: Mutex::new(None),
         })
     }
 
-    pub fn status(&self) -> Value {
-        let state = lock(&self.state);
-        let enabled = state.config.as_ref().is_some_and(|item| item.enabled);
+    fn providers(&self) -> Vec<Value> {
+        const CACHE_TTL: Duration = Duration::from_secs(30);
+        let now = Instant::now();
+        let mut cache = lock(&self.provider_cache);
+        if let Some((at, providers)) = cache.as_ref()
+            && now.duration_since(*at) < CACHE_TTL
+        {
+            return providers.clone();
+        }
         let providers: Vec<Value> = Provider::ALL
             .iter()
             .map(|provider| {
@@ -164,6 +172,14 @@ impl QuickTunnel {
                 })
             })
             .collect();
+        *cache = Some((now, providers.clone()));
+        providers
+    }
+
+    pub fn status(&self) -> Value {
+        let state = lock(&self.state);
+        let enabled = state.config.as_ref().is_some_and(|item| item.enabled);
+        let providers = self.providers();
         json!({
             "configured": state.config.is_some(),
             "enabled": enabled,
@@ -241,15 +257,23 @@ impl QuickTunnel {
         Ok(true)
     }
 
-    fn set_error(&self, generation: u64, error: String) {
+    fn fail(&self, generation: u64, home: &Path, error: String) -> (bool, Option<String>) {
         let mut state = lock(&self.state);
         if state.generation != generation {
-            return;
+            return (false, None);
         }
         state.phase = "error".into();
         state.endpoint = None;
         state.host = None;
         state.error = Some(error);
+        let Some(stale) = state.config.as_ref().and_then(|item| item.host.clone()) else {
+            return (true, None);
+        };
+        if let Some(config) = state.config.as_mut() {
+            config.host = None;
+            let _ = save_config(home, config);
+        }
+        (true, Some(stale))
     }
 }
 
@@ -775,8 +799,13 @@ fn push_tail(tail: &mut VecDeque<String>, line: &str) {
 async fn run(app: App, config: QuickConfig, mut cancel: watch::Receiver<bool>, generation: u64) {
     match run_inner(&app, &config, &mut cancel, generation).await {
         Err(error) if !*cancel.borrow() => {
-            app.quick.set_error(generation, error.to_string());
-            let _ = app.db.lock().await.audit("Owner", "quick_tunnel", "failed");
+            let (current, stale) = app.quick.fail(generation, &app.home, error.to_string());
+            if let Some(host) = stale {
+                let _ = remove_host(&app, &host).await;
+            }
+            if current {
+                let _ = app.db.lock().await.audit("Owner", "quick_tunnel", "failed");
+            }
         }
         _ => {}
     }

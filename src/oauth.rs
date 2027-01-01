@@ -91,14 +91,19 @@ impl Resource {
             "client_id": &self.client_id,
         })
     }
-    pub fn challenge(&self) -> String {
+    pub fn challenge(&self, path: &str) -> String {
+        let metadata_path = if path == "/mcp" {
+            "/.well-known/oauth-protected-resource/mcp".to_owned()
+        } else {
+            format!("/.well-known/oauth-protected-resource{path}")
+        };
         format!(
-            "Bearer resource_metadata=\"https://{}/.well-known/oauth-protected-resource/mcp\", scope=\"mcp\"",
-            self.host
+            "Bearer resource_metadata=\"https://{}{}\", scope=\"mcp\"",
+            self.host, metadata_path
         )
     }
-    pub fn metadata(&self) -> Value {
-        json!({"resource":format!("https://{}/mcp",self.host),"authorization_servers":[self.issuer],"scopes_supported":["mcp"],"bearer_methods_supported":["header"]})
+    pub fn metadata(&self, path: &str) -> Value {
+        json!({"resource":format!("https://{}{}", self.host, path),"authorization_servers":[self.issuer],"scopes_supported":["mcp"],"bearer_methods_supported":["header"]})
     }
     pub async fn authenticate(&self, token: &str) -> Result<&str> {
         // Never forward a local agent or owner credential to the issuer.
@@ -115,7 +120,24 @@ impl Resource {
             .send()
             .await?;
         let data = remote::read_json(&mut response).await?;
-        let audience = format!("https://{}/mcp", self.host);
+        let base = format!("https://{}/mcp", self.host);
+        let audience_match = |value: &Value| {
+            let matches_one = |text: &str| {
+                if text == base {
+                    return true;
+                }
+                text.strip_prefix(&base).is_some_and(|suffix| {
+                    crate::mcp::path_agent(&format!("/mcp{suffix}")).is_some()
+                })
+            };
+            match value {
+                Value::String(text) => matches_one(text),
+                Value::Array(items) => items
+                    .iter()
+                    .any(|item| item.as_str().is_some_and(matches_one)),
+                _ => false,
+            }
+        };
         let current = now();
         ensure!(
             data["active"] == true
@@ -125,10 +147,7 @@ impl Resource {
                 && data["token_type"]
                     .as_str()
                     .is_some_and(|t| t.eq_ignore_ascii_case("bearer"))
-                && (data["aud"] == audience
-                    || data["aud"]
-                        .as_array()
-                        .is_some_and(|v| v.iter().any(|a| a == &audience)))
+                && audience_match(&data["aud"])
                 && data["scope"]
                     .as_str()
                     .is_some_and(|s| s.split_ascii_whitespace().any(|part| part == "mcp"))

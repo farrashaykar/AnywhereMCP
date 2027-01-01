@@ -27,7 +27,7 @@ change. **This is not a sign-off.** The final review and approval remain open.
 In scope:
 
 - `src/tunnel/mod.rs`, `src/tunnel/server.rs`, `src/tunnel/client.rs`,
-  `src/tunnel/ws.rs`, `src/tunnel/check.rs`, `src/quick.rs`, `src/oauth.rs` (`oauth_config`)
+  `src/tunnel/ws.rs`, `src/tunnel/check.rs`, `src/quick.rs`, `src/update.rs`, `src/oauth.rs` (`oauth_config`)
 - `packaging/install-relay.sh` and the Connect AI web panel in
   `web/src/ConnectWeb.svelte`
 - Tunnel CLI wiring in `src/main.rs` (`tunnel serve`, `tunnel connect`,
@@ -91,7 +91,7 @@ Out of scope:
 
 | Control | Implementation | Evidence |
 | --- | --- | --- |
-| Owner API isolation | Relay path allowlist accepts only `POST /mcp` and the two OAuth metadata `GET` paths; `/api/*` returns 404 | `tests/tunnel.py` public `/api/state` check; `docs/tunnel.md` |
+| Owner API isolation | Relay path allowlist accepts only `POST /mcp` or `/mcp/{id}` and the matching OAuth metadata `GET` paths; `/api/*` returns 404 | `tests/tunnel.py` public `/api/state` check; `docs/tunnel.md` |
 | Agent authentication | Relay forwards Authorization to the loopback MCP listener and does not replace token, scope or policy checks | `tests/tunnel.py` unauthenticated 401 and read/write permission calls |
 | TLS verification | Gateway requires `wss://`, verifies system roots by default and supports `AMCP_TUNNEL_CA`; it checks the WebSocket accept hash and expected host in the welcome message | `src/tunnel/client.rs`, `tests/tunnel.py` with a test CA |
 | One-time pairing | Pairing digest is consumed under a mutex before pairing completes; replay fails with 401 and does not overwrite the active route | `tests/tunnel.py` second gateway replay refusal |

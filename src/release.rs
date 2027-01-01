@@ -42,7 +42,7 @@ pub fn info() -> Value {
         "commit": option_env!("GITHUB_SHA").unwrap_or("local"),
         "notes": latest_notes(include_str!("../CHANGELOG.md")),
         "update_check": {
-            "status": "not_configured",
+            "status": "on_open",
             "available": null,
         }
     })

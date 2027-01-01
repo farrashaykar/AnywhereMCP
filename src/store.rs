@@ -41,6 +41,7 @@ fn connection_label(raw: &str) -> Result<&str> {
 
 pub struct Store(pub(crate) Connection);
 
+#[derive(Clone)]
 pub struct Agent {
     pub id: i64,
     pub name: String,

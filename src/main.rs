@@ -20,6 +20,7 @@ mod secret;
 mod server;
 mod store;
 mod tunnel;
+mod update;
 mod workflows;
 mod workspace;
 
