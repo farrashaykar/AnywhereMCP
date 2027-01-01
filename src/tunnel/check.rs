@@ -345,7 +345,7 @@ pub async fn endpoint_check(app: &App, args: Value) -> Result<Value> {
     };
     let mut checks = run_checks(&client, &url, token, oauth).await;
     if quick_host {
-        for _ in 0..6 {
+        for _ in 0..15 {
             let transient = checks.first().is_none_or(|item| item["ok"] != true)
                 || checks
                     .iter()
