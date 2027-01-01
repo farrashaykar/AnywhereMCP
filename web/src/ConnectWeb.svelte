@@ -55,6 +55,8 @@
   let host = $state('')
   let email = $state('')
   let invite = $state('')
+  let advancedOpen = $state(false)
+  let relaySetupOpen = $state(false)
   let oauthIssuer = $state(untrack(() => snapshot.oauth?.issuer ?? ''))
   let oauthIntrospection = $state('')
   let oauthUser = $state('')
@@ -141,7 +143,7 @@
     quick.configured ||
       quickOn ||
       hasAiAgent ||
-      snapshot.reverse_tunnel.configured ||
+      ['connected', 'connecting', 'reconnecting'].includes(relay.state) ||
       snapshot.tunnels.length > 0 ||
       !!snapshot.oauth?.configured,
   )
@@ -196,6 +198,14 @@
 
   function providerLabel(id: string) {
     return t($locale, providerLabels[id] ?? 'qa.providerCloudflare')
+  }
+
+  function providerChanged(event: Event) {
+    const next = (event.currentTarget as HTMLSelectElement).value
+    if (next === 'relay' && !snapshot.reverse_tunnel.configured) {
+      advancedOpen = true
+      relaySetupOpen = true
+    }
   }
 
   async function copyText(text: string, message: MessageKey) {
@@ -357,13 +367,13 @@
     }
     const reverse = snapshot.reverse_tunnel
     if (reverse.configured) {
-      await attempt(() => request(owner, 'tunnel_disconnect', { forget: true }))
+      // Keep the paired relay credential so the owner can reconnect without reinstalling.
+      await attempt(() => request(owner, 'tunnel_disconnect', { forget: false }))
     }
     for (const url of snapshot.tunnels) {
       try {
         const savedHost = new URL(url).hostname
         if (quickHost && savedHost === quickHost) continue
-        if (reverse.configured && reverse.host && savedHost === reverse.host) continue
       } catch {
         // Remove malformed saved URLs through the owner operation below.
       }
@@ -560,9 +570,9 @@
     <div class="quick-provider">
       <label>
         <span>{t($locale, 'qa.provider')}</span>
-        <select bind:value={providerChoice} disabled={busy || accessOn}>
+        <select bind:value={providerChoice} disabled={busy || accessOn} onchange={providerChanged}>
           {#each providers as item (item.id)}
-            <option value={item.id} disabled={!item.available}>
+            <option value={item.id}>
               {providerLabel(item.id)}
             </option>
           {/each}
@@ -687,11 +697,11 @@
   {#if info}<p class="cw-ok" role="status">{info}</p>{/if}
   {#if copied}<p class="cw-copied" aria-live="polite">{copied}</p>{/if}
 
-  <details class="cw-advanced">
+  <details class="cw-advanced" bind:open={advancedOpen}>
     <summary>{t($locale, 'qa.advanced')}</summary>
     <p class="section-help">{t($locale, 'qa.advancedHelp')}</p>
 
-    <details class="cw-sub">
+    <details class="cw-sub" bind:open={relaySetupOpen}>
       <summary>{t($locale, 'qa.vpsTitle')}</summary>
       <p>{t($locale, 'cw.vpsHelp')}</p>
       <div class="fields two">

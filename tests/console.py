@@ -127,10 +127,17 @@ class Console(unittest.TestCase):
         ).to_be_visible()
         provider = p.get_by_label("Tunnel provider")
         expect(provider.locator('option[value="relay"]')).to_have_count(1)
-        expect(provider.locator('option[value="relay"]')).to_be_disabled()
+        expect(provider.locator('option[value="relay"]')).to_be_enabled()
+        provider.select_option("relay")
         expect(
             p.get_by_text("Configure the Built-in reverse tunnel below", exact=False)
         ).to_be_visible()
+        expect(p.get_by_label("Public relay hostname")).to_be_visible()
+        expect(
+            p.get_by_role("button", name="Activate AI web access", exact=True)
+        ).to_be_disabled()
+        provider.select_option("cloudflare")
+        p.get_by_text("Advanced options", exact=True).click()
         self.click("Activate AI web access")
         expect(p.get_by_role("status")).to_contain_text(
             "AI web access is active", timeout=15000

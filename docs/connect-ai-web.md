@@ -159,5 +159,6 @@ configuration is documented in [Connect a client](access.md).
 
 Choose **Revoke access** when finished. It stops the tunnel, removes public
 URLs, clears OAuth for the managed access, removes the dedicated SSH key and
-known-hosts files, and revokes the `AI web` token. The red **Kill switch** also
-cuts the Quick Tunnel and revokes every token.
+known-hosts files, and revokes the `AI web` token. The saved Built-in reverse
+tunnel pairing is kept so you can reconnect without reinstalling the relay. The
+red **Kill switch** also cuts the Quick Tunnel and revokes every token.

@@ -157,5 +157,6 @@ endpoint publik**. Konfigurasi manual `AMCP_OAUTH_*` ada di
 
 Pilih **Cabut akses** setelah selesai. Tombol itu menghentikan tunnel, menghapus
 URL publik, menghapus OAuth untuk akses terkelola, menghapus kunci SSH khusus
-dan file known-hosts, lalu mencabut token `AI web`. **Kill switch** merah juga
-memutus Quick Tunnel dan mencabut semua token.
+dan file known-hosts, lalu mencabut token `AI web`. Pasangan relay Reverse
+tunnel bawaan tetap disimpan agar Anda bisa menyambung lagi tanpa memasang relay
+ulang. **Kill switch** merah juga memutus Quick Tunnel dan mencabut semua token.

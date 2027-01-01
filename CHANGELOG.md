@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Make the disabled own-relay provider selectable so the console explains the
+  setup requirement and opens the Built-in reverse tunnel installer section, and
+  keep the saved relay pairing when Revoke access disconnects it instead of
+  deleting the credentials.
 - Add unique per-connection MCP paths `/mcp/{id}` for active connections while
   keeping legacy `/mcp` compatible. The MCP guard binds a connection path to its
   own token, active connection cards show and copy the unique endpoint, the
