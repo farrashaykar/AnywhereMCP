@@ -98,6 +98,7 @@ class Console(unittest.TestCase):
         self.click("Release slot")
         expect(p.get_by_text("Idle slot released.", exact=False)).to_be_visible()
         self.click("Connections")
+        self.click("Advanced network")
         expect(p.get_by_text("Built-in reverse tunnel", exact=True)).to_be_visible()
         p.get_by_text("Enter server details manually", exact=True).click()
         expect(p.get_by_label("Server URL")).to_be_visible()
@@ -292,6 +293,7 @@ class Console(unittest.TestCase):
     def test_onboard_tunnel_and_limited_connection(self):
         p = self.page
         self.click("Connections")
+        self.click("Advanced network")
         p.get_by_text("Connect through a tunnel").click()
         guide = p.get_by_label("Setup guide")
         guide.select_option("tailscale")
@@ -306,6 +308,7 @@ class Console(unittest.TestCase):
         p.get_by_label("Limit this connection", exact=False).check()
         p.get_by_label("memory_search", exact=True).check()
         self.click("Create token")
+        self.click("Connect AI web")
         expect(p.get_by_text("Scope · memory_search", exact=True)).to_be_visible()
         self.assertEqual(
             self.host.owner()["agents"][0]["scope"]["tools"], ["memory_search"]

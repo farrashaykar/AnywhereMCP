@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Simplify Connections with two tabs: **Connect AI web** for the main setup and
+  active connections, and **Advanced network** for the local endpoint,
+  Built-in reverse tunnel and manual tunnel setup. Shorten provider copy, add
+  provider-specific badges, and state clearly that Cloudflare Quick Tunnel uses
+  no account while Tailscale requires one.
 - Make the disabled own-relay provider selectable so the console explains the
   setup requirement and opens the Built-in reverse tunnel installer section, and
   keep the saved relay pairing when Revoke access disconnects it instead of

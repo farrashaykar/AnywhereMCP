@@ -208,6 +208,11 @@ const en = {
   'conn.copyEndpoint': 'Copy endpoint',
   'conn.helper':
     'Loopback only. Remote clients use an HTTPS tunnel you operate; only the MCP listener is forwarded, never the owner API.',
+  'conn.tabs': 'Connection setup',
+  'conn.tabAi': 'Connect AI web',
+  'conn.tabAdvanced': 'Advanced network',
+  'conn.advancedIntro':
+    'Manual endpoints and self-hosted relay. For the simple AI web setup, return to the Connect AI web tab.',
   'conn.active': 'Active connections',
   'conn.tokens': '{count} tokens',
   'conn.noActive': 'No active tokens. Add a connection to grant an agent access.',
@@ -403,10 +408,10 @@ const en = {
   'bt.forget': 'Forget',
   'bt.forgetConfirm': 'Stop the tunnel, delete the saved credential and unregister the hostname?',
   'bt.setupHelp':
-    'This tunnel needs a VPS or public computer with a domain and TLS. Run the installer in the Connect AI web panel under Advanced options; it prints one invite containing the server URL, public hostname and pairing code. You do not create those values by hand. If you do not have a VPS or domain, use Cloudflare Quick Tunnel, localhost.run or Pinggy above.',
+    'This tunnel needs a VPS or public computer with a domain and TLS. Run the installer in the Connect AI web tab under Advanced options; it prints one invite with the server URL, hostname, and pairing code. No VPS or domain? Use Cloudflare Quick Tunnel instead.',
   'bt.manual': 'Enter server details manually',
   'bt.manualHelp':
-    'Only for advanced users who already have the server URL, public hostname and one-time pairing code from tunnel serve.',
+    'Only if you already have the server URL, public hostname, and one-time pairing code.',
   'bt.helpRun': 'Run',
   'bt.helpRest':
     'on a VPS with a TLS certificate, then enter the server address and its one-time pairing code. See',
@@ -425,7 +430,7 @@ const en = {
   'tunnel.tailscale': 'Tailscale Serve',
   'tunnel.cloudflare': 'Cloudflare Tunnel',
   'tunnel.tailscaleHelp':
-    'Sign in to Tailscale on both devices. On a dedicated node, run the command below and copy the HTTPS name it prints. Allow access only from devices you trust.',
+    'Tailscale needs an account. Sign in to Tailscale on both devices. On a dedicated node, run the command below and copy the HTTPS name it prints. Allow access only from devices you trust.',
   'tunnel.tailscaleNote':
     'Check routes with tailscale serve status. Remove the route in Tailscale when finished.',
   'tunnel.cloudflareHelp':
@@ -927,9 +932,10 @@ const en = {
   'qa.kicker': 'Connect AI web',
   'qa.title': 'Connect an AI web app automatically',
   'qa.intro':
-    'One click creates a safe read-only token and a temporary public HTTPS address for this computer. The token stays the same after restart until you revoke it.',
+    'Choose a provider and activate. The panel creates a read-only connection token and shows the public URL and header to copy into your AI web app.',
   'qa.autoTitle': 'Automatic Quick Tunnel',
-  'qa.autoBadge': 'No account, no domain',
+  'qa.autoBadge': 'Free, no account',
+  'qa.relayBadge': 'Needs a VPS and domain',
   'qa.off': 'Off',
   'qa.starting': 'Starting',
   'qa.on': 'Active',
@@ -943,18 +949,17 @@ const en = {
   'qa.providerLocalhostRun': 'localhost.run (SSH)',
   'qa.providerPinggy': 'Pinggy (SSH)',
   'qa.providerRelay': 'Built-in reverse tunnel (own relay)',
-  'qa.relayNeedsSetup':
-    'Configure the Built-in reverse tunnel below to use your own relay.',
+  'qa.relayNeedsSetup': 'Set up the Built-in reverse tunnel below first.',
   'qa.relaySetupHelp':
-    'Own relay needs a VPS or public computer with a domain pointing to it. You do not create the server URL, public hostname or pairing code yourself: the installer on that server prints them inside one invite. If you do not have a VPS or domain, choose Cloudflare Quick Tunnel, localhost.run or Pinggy instead.',
+    'Own relay needs a VPS and a domain pointing to it. You do not create the server URL, hostname, or pairing code: the installer prints them in one invite. No VPS or domain? Choose Cloudflare Quick Tunnel above.',
   'qa.autoNote':
-    'Uses Cloudflare Quick Tunnel: no account or domain is required. The public URL is temporary and changes when the tunnel restarts. The token does not change until you revoke it.',
+    'Uses Cloudflare Quick Tunnel. No account and no domain needed; Tailscale is not used here. The public URL is temporary and changes when the tunnel restarts. The token stays the same until you revoke it.',
   'qa.noteLocalhostRun':
     'Uses localhost.run over OpenSSH: no account or download is required. Free addresses rotate and share bandwidth; the public URL changes when the tunnel restarts. The token does not change until you revoke it.',
   'qa.notePinggy':
     'Uses Pinggy over OpenSSH with an automatically generated local key: no account is required. Free tunnels expire after 60 minutes and get a new public URL when restarted. The token does not change until you revoke it.',
   'qa.noteRelay':
-    'Uses your own AnywhereMCP relay with a stable HTTPS address. No Tailscale, Cloudflare, or OpenSSH client. The token does not change until you revoke it.',
+    'Uses your own AnywhereMCP relay with a stable HTTPS address. Needs a VPS and domain; no Tailscale, Cloudflare, or OpenSSH client. The token stays the same until you revoke it.',
   'qa.activate': 'Activate AI web access',
   'qa.deactivate': 'Turn public access off',
   'qa.activated': 'AI web access is active. Copy the URL and header to the AI web app.',
@@ -1188,6 +1193,11 @@ const id: Record<MessageKey, string> = {
   'conn.copyEndpoint': 'Salin endpoint',
   'conn.helper':
     'Hanya loopback. Klien jarak jauh memakai tunnel HTTPS yang Anda kelola; hanya listener MCP yang diteruskan, owner API tidak pernah.',
+  'conn.tabs': 'Pengaturan koneksi',
+  'conn.tabAi': 'Hubungkan AI web',
+  'conn.tabAdvanced': 'Jaringan lanjutan',
+  'conn.advancedIntro':
+    'Endpoint manual dan relay sendiri. Untuk pengaturan AI web simpel, kembali ke tab Hubungkan AI web.',
   'conn.active': 'Koneksi aktif',
   'conn.tokens': '{count} token',
   'conn.noActive': 'Tidak ada token aktif. Tambah koneksi untuk memberi akses agen.',
@@ -1383,10 +1393,10 @@ const id: Record<MessageKey, string> = {
   'bt.forget': 'Hapus',
   'bt.forgetConfirm': 'Hentikan tunnel, hapus kredensial tersimpan dan lepas hostname?',
   'bt.setupHelp':
-    'Tunnel ini butuh VPS atau komputer IP publik dengan domain dan TLS. Jalankan installer di panel Hubungkan AI web bagian Opsi lanjutan; installer mencetak satu undangan berisi server URL, public hostname, dan pairing code. Anda tidak perlu membuat nilai itu sendiri. Jika belum punya VPS atau domain, pakai Cloudflare Quick Tunnel, localhost.run, atau Pinggy di atas.',
+    'Tunnel ini butuh VPS atau komputer IP publik dengan domain dan TLS. Jalankan installer di tab Hubungkan AI web bagian Opsi lanjutan; installer mencetak satu undangan berisi server URL, hostname, dan pairing code. Belum punya VPS atau domain? Pakai Cloudflare Quick Tunnel.',
   'bt.manual': 'Isi detail server secara manual',
   'bt.manualHelp':
-    'Hanya untuk pengguna lanjutan yang sudah punya server URL, public hostname, dan kode pairing sekali pakai dari tunnel serve.',
+    'Hanya jika Anda sudah punya server URL, public hostname, dan kode pairing sekali pakai.',
   'bt.helpRun': 'Jalankan',
   'bt.helpRest':
     'di VPS dengan sertifikat TLS, lalu masukkan alamat server dan kode pairing sekali pakainya. Lihat',
@@ -1405,7 +1415,7 @@ const id: Record<MessageKey, string> = {
   'tunnel.tailscale': 'Tailscale Serve',
   'tunnel.cloudflare': 'Cloudflare Tunnel',
   'tunnel.tailscaleHelp':
-    'Masuk ke Tailscale di kedua perangkat. Di node khusus, jalankan perintah di bawah dan salin nama HTTPS yang muncul. Izinkan akses hanya dari perangkat tepercaya.',
+    'Tailscale butuh akun. Masuk ke Tailscale di kedua perangkat. Di node khusus, jalankan perintah di bawah dan salin nama HTTPS yang muncul. Izinkan akses hanya dari perangkat tepercaya.',
   'tunnel.tailscaleNote':
     'Cek rute dengan tailscale serve status. Hapus rute di Tailscale setelah selesai.',
   'tunnel.cloudflareHelp':
@@ -1905,9 +1915,10 @@ const id: Record<MessageKey, string> = {
   'qa.kicker': 'Hubungkan AI web',
   'qa.title': 'Hubungkan aplikasi AI web secara otomatis',
   'qa.intro':
-    'Satu klik membuat token read-only yang aman dan alamat HTTPS publik sementara untuk komputer ini. Token tetap sama setelah restart sampai Anda mencabutnya.',
+    'Pilih provider lalu aktifkan. Panel membuat token koneksi read-only dan menampilkan URL publik serta header untuk disalin ke aplikasi AI web Anda.',
   'qa.autoTitle': 'Quick Tunnel otomatis',
-  'qa.autoBadge': 'Tanpa akun, tanpa domain',
+  'qa.autoBadge': 'Gratis, tanpa akun',
+  'qa.relayBadge': 'Butuh VPS dan domain',
   'qa.off': 'Mati',
   'qa.starting': 'Menyiapkan',
   'qa.on': 'Aktif',
@@ -1921,18 +1932,17 @@ const id: Record<MessageKey, string> = {
   'qa.providerLocalhostRun': 'localhost.run (SSH)',
   'qa.providerPinggy': 'Pinggy (SSH)',
   'qa.providerRelay': 'Reverse tunnel bawaan (relay sendiri)',
-  'qa.relayNeedsSetup':
-    'Atur Reverse tunnel bawaan di bawah untuk memakai relay sendiri.',
+  'qa.relayNeedsSetup': 'Atur Reverse tunnel bawaan di bawah dulu.',
   'qa.relaySetupHelp':
-    'Relay sendiri butuh VPS atau komputer IP publik dengan domain yang mengarah ke sana. Anda tidak membuat server URL, public hostname, atau pairing code sendiri: installer di server itu yang membuatnya di dalam satu undangan. Jika belum punya VPS atau domain, pilih Cloudflare Quick Tunnel, localhost.run, atau Pinggy.',
+    'Relay sendiri butuh VPS dan domain yang mengarah ke sana. Anda tidak membuat server URL, hostname, atau pairing code: installer mencetaknya dalam satu undangan. Belum punya VPS atau domain? Pilih Cloudflare Quick Tunnel di atas.',
   'qa.autoNote':
-    'Memakai Cloudflare Quick Tunnel: tidak butuh akun atau domain. URL publik bersifat sementara dan berubah saat tunnel dimulai ulang. Token tidak berubah sampai Anda mencabutnya.',
+    'Memakai Cloudflare Quick Tunnel. Tanpa akun dan tanpa domain; Tailscale tidak dipakai di sini. URL publik sementara dan berubah saat tunnel dimulai ulang. Token tetap sama sampai Anda mencabutnya.',
   'qa.noteLocalhostRun':
     'Memakai localhost.run lewat OpenSSH: tidak butuh akun atau unduhan. Alamat gratis berganti dan berbagi bandwidth; URL publik berubah saat tunnel dimulai ulang. Token tidak berubah sampai Anda mencabutnya.',
   'qa.notePinggy':
     'Memakai Pinggy lewat OpenSSH dengan kunci lokal yang dibuat otomatis: tidak butuh akun. Tunnel gratis kedaluwarsa setelah 60 menit dan mendapat URL publik baru saat dimulai ulang. Token tidak berubah sampai Anda mencabutnya.',
   'qa.noteRelay':
-    'Memakai relay AnywhereMCP milik Anda dengan alamat HTTPS tetap. Tanpa Tailscale, Cloudflare, atau klien OpenSSH. Token tidak berubah sampai Anda mencabutnya.',
+    'Memakai relay AnywhereMCP milik Anda dengan alamat HTTPS tetap. Butuh VPS dan domain; tanpa Tailscale, Cloudflare, atau klien OpenSSH. Token tetap sama sampai Anda mencabutnya.',
   'qa.activate': 'Aktifkan akses AI web',
   'qa.deactivate': 'Matikan akses publik',
   'qa.activated': 'Akses AI web aktif. Salin URL dan header ke aplikasi AI web.',
