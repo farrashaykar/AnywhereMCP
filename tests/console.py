@@ -132,7 +132,7 @@ class Console(unittest.TestCase):
         expect(provider.locator('option[value="relay"]')).to_be_enabled()
         provider.select_option("relay")
         expect(
-            p.get_by_text("Configure the Built-in reverse tunnel below", exact=False)
+            p.get_by_text("Set up the Built-in reverse tunnel below first.", exact=False)
         ).to_be_visible()
         expect(p.get_by_label("Public relay hostname")).to_be_visible()
         expect(
@@ -308,7 +308,6 @@ class Console(unittest.TestCase):
         p.get_by_label("Limit this connection", exact=False).check()
         p.get_by_label("memory_search", exact=True).check()
         self.click("Create token")
-        self.click("Connect AI web")
         expect(p.get_by_text("Scope · memory_search", exact=True)).to_be_visible()
         self.assertEqual(
             self.host.owner()["agents"][0]["scope"]["tools"], ["memory_search"]
