@@ -99,6 +99,7 @@ class Console(unittest.TestCase):
         expect(p.get_by_text("Idle slot released.", exact=False)).to_be_visible()
         self.click("Connections")
         expect(p.get_by_text("Built-in reverse tunnel", exact=True)).to_be_visible()
+        p.get_by_text("Enter server details manually", exact=True).click()
         expect(p.get_by_label("Server URL")).to_be_visible()
         for i in [1, 2]:
             p.get_by_text(

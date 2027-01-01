@@ -402,6 +402,11 @@ const en = {
   'bt.disconnect': 'Disconnect',
   'bt.forget': 'Forget',
   'bt.forgetConfirm': 'Stop the tunnel, delete the saved credential and unregister the hostname?',
+  'bt.setupHelp':
+    'This tunnel needs a VPS or public computer with a domain and TLS. Run the installer in the Connect AI web panel under Advanced options; it prints one invite containing the server URL, public hostname and pairing code. You do not create those values by hand. If you do not have a VPS or domain, use Cloudflare Quick Tunnel, localhost.run or Pinggy above.',
+  'bt.manual': 'Enter server details manually',
+  'bt.manualHelp':
+    'Only for advanced users who already have the server URL, public hostname and one-time pairing code from tunnel serve.',
   'bt.helpRun': 'Run',
   'bt.helpRest':
     'on a VPS with a TLS certificate, then enter the server address and its one-time pairing code. See',
@@ -940,6 +945,8 @@ const en = {
   'qa.providerRelay': 'Built-in reverse tunnel (own relay)',
   'qa.relayNeedsSetup':
     'Configure the Built-in reverse tunnel below to use your own relay.',
+  'qa.relaySetupHelp':
+    'Own relay needs a VPS or public computer with a domain pointing to it. You do not create the server URL, public hostname or pairing code yourself: the installer on that server prints them inside one invite. If you do not have a VPS or domain, choose Cloudflare Quick Tunnel, localhost.run or Pinggy instead.',
   'qa.autoNote':
     'Uses Cloudflare Quick Tunnel: no account or domain is required. The public URL is temporary and changes when the tunnel restarts. The token does not change until you revoke it.',
   'qa.noteLocalhostRun':
@@ -1375,6 +1382,11 @@ const id: Record<MessageKey, string> = {
   'bt.disconnect': 'Putuskan',
   'bt.forget': 'Hapus',
   'bt.forgetConfirm': 'Hentikan tunnel, hapus kredensial tersimpan dan lepas hostname?',
+  'bt.setupHelp':
+    'Tunnel ini butuh VPS atau komputer IP publik dengan domain dan TLS. Jalankan installer di panel Hubungkan AI web bagian Opsi lanjutan; installer mencetak satu undangan berisi server URL, public hostname, dan pairing code. Anda tidak perlu membuat nilai itu sendiri. Jika belum punya VPS atau domain, pakai Cloudflare Quick Tunnel, localhost.run, atau Pinggy di atas.',
+  'bt.manual': 'Isi detail server secara manual',
+  'bt.manualHelp':
+    'Hanya untuk pengguna lanjutan yang sudah punya server URL, public hostname, dan kode pairing sekali pakai dari tunnel serve.',
   'bt.helpRun': 'Jalankan',
   'bt.helpRest':
     'di VPS dengan sertifikat TLS, lalu masukkan alamat server dan kode pairing sekali pakainya. Lihat',
@@ -1911,6 +1923,8 @@ const id: Record<MessageKey, string> = {
   'qa.providerRelay': 'Reverse tunnel bawaan (relay sendiri)',
   'qa.relayNeedsSetup':
     'Atur Reverse tunnel bawaan di bawah untuk memakai relay sendiri.',
+  'qa.relaySetupHelp':
+    'Relay sendiri butuh VPS atau komputer IP publik dengan domain yang mengarah ke sana. Anda tidak membuat server URL, public hostname, atau pairing code sendiri: installer di server itu yang membuatnya di dalam satu undangan. Jika belum punya VPS atau domain, pilih Cloudflare Quick Tunnel, localhost.run, atau Pinggy.',
   'qa.autoNote':
     'Memakai Cloudflare Quick Tunnel: tidak butuh akun atau domain. URL publik bersifat sementara dan berubah saat tunnel dimulai ulang. Token tidak berubah sampai Anda mencabutnya.',
   'qa.noteLocalhostRun':

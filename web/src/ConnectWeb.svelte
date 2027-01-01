@@ -592,6 +592,9 @@
       {/if}
     </div>
     <p class="quick-note">{providerNote}</p>
+    {#if providerChoice === 'relay' && !snapshot.reverse_tunnel.configured}
+      <p class="quick-note">{t($locale, 'qa.relaySetupHelp')}</p>
+    {/if}
     {#if providerError}
       <p class="cw-error" role="alert">{providerError}</p>
     {/if}
