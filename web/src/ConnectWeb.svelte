@@ -594,8 +594,6 @@
             providerChoice === 'relay' ? 'qa.relayNeedsSetup' : 'qa.providerUnavailable',
           )}</small
         >
-      {:else if !snapshot.reverse_tunnel.configured}
-        <small>{t($locale, 'qa.relayNeedsSetup')}</small>
       {/if}
     </div>
     <p class="quick-note">{providerNote}</p>
