@@ -43,6 +43,7 @@ const OWNER_OPERATIONS: &[&str] = &[
     "workflow_stop",
     "job_save",
     "issue",
+    "connection_update",
     "tunnel",
     "tunnel_connect",
     "tunnel_disconnect",
@@ -758,6 +759,7 @@ mod tests {
         for op in [
             "state",
             "issue",
+            "connection_update",
             "connection_test",
             "workflow_save",
             "job_save",

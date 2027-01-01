@@ -51,10 +51,7 @@ impl Scope {
     }
 }
 
-pub fn issue(db: &mut Store, args: &Value, jobs: &Jobs) -> Result<Value> {
-    let Some(scope) = args.get("scope").filter(|s| !s.is_null()) else {
-        return db.admin("issue", args);
-    };
+fn normalize_scope(scope: &Value, jobs: &Jobs) -> Result<Scope> {
     let mut scope: Scope = serde_json::from_value(scope.clone())?;
     let policy = Policy::default();
     ensure!(
@@ -80,9 +77,36 @@ pub fn issue(db: &mut Store, args: &Value, jobs: &Jobs) -> Result<Value> {
     scope.tools.dedup();
     scope.jobs.sort();
     scope.jobs.dedup();
+    Ok(scope)
+}
+
+pub fn issue(db: &mut Store, args: &Value, jobs: &Jobs) -> Result<Value> {
+    let Some(scope) = args.get("scope").filter(|s| !s.is_null()) else {
+        return db.admin("issue", args);
+    };
     let mut args = args.clone();
-    args["scope"] = json!(scope);
+    args["scope"] = json!(normalize_scope(scope, jobs)?);
     db.admin("issue", &args)
+}
+
+pub fn update(db: &mut Store, args: &Value, jobs: &Jobs) -> Result<Value> {
+    let object = args.as_object().context("Expected connection settings")?;
+    ensure!(
+        object.get("id").is_some_and(Value::is_i64),
+        "Choose a connection"
+    );
+    ensure!(
+        object.keys().all(|key| matches!(
+            key.as_str(),
+            "id" | "name" | "readonly" | "no_lease" | "minutes" | "scope"
+        )),
+        "Unknown connection setting"
+    );
+    let mut args = args.clone();
+    if let Some(scope) = args.get("scope").filter(|value| !value.is_null()) {
+        args["scope"] = json!(normalize_scope(scope, jobs)?);
+    }
+    db.admin("connection_update", &args)
 }
 
 pub fn test(db: &Store, args: &Value) -> Result<Value> {

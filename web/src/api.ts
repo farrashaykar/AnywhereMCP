@@ -153,6 +153,12 @@ export type Snapshot = {
   channels: Channels
   workspace: string
   version: string
+  release: {
+    version: string
+    commit: string
+    notes: string[]
+    update_check: { status: string; available: boolean | null }
+  }
   ai: ModelStatus
   endpoint: string
   local_endpoint: string

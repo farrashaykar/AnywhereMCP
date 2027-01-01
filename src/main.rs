@@ -14,6 +14,7 @@ mod mcp;
 mod oauth;
 mod policy;
 mod quick;
+mod release;
 mod remote;
 mod secret;
 mod server;

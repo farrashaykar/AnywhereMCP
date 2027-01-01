@@ -25,6 +25,20 @@ pub fn now() -> i64 {
         .as_secs() as i64
 }
 
+fn connection_label(raw: &str) -> Result<&str> {
+    let name = raw.trim();
+    ensure!(
+        !name.is_empty()
+            && name.len() <= 48
+            && name
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || " _-.".contains(c))
+            && !name.eq_ignore_ascii_case("Owner"),
+        "Use a short display name"
+    );
+    Ok(name)
+}
+
 pub struct Store(pub(crate) Connection);
 
 pub struct Agent {
@@ -217,16 +231,7 @@ impl Store {
         let mut reply = json!({"ok":true});
         match op {
             "issue" => {
-                let name = args["name"].as_str().unwrap_or_default().trim();
-                ensure!(
-                    !name.is_empty()
-                        && name.len() <= 48
-                        && name
-                            .chars()
-                            .all(|c| c.is_ascii_alphanumeric() || " _-.".contains(c))
-                        && !name.eq_ignore_ascii_case("Owner"),
-                    "Use a short display name"
-                );
+                let name = connection_label(args["name"].as_str().unwrap_or_default())?;
                 let p = self.policy()?;
                 ensure!(!p.paused, "Gateway paused");
                 ensure!(
@@ -263,6 +268,88 @@ impl Store {
                     )?;
                 }
                 reply = json!({"token":token,"id":id,"expires":expires});
+            }
+            "connection_update" => {
+                let id = args["id"].as_i64().unwrap_or(-1);
+                let current: Option<(String, bool, Option<i64>)> = tx
+                    .query_row(
+                        "SELECT label,readonly,expires FROM agents
+                         WHERE id=? AND revoked=0 AND (expires IS NULL OR expires>?)",
+                        params![id, now()],
+                        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                    )
+                    .optional()?;
+                let Some((current_name, current_readonly, current_expires)) = current else {
+                    bail!("Connection not found or no longer active");
+                };
+                let name = if args.get("name").is_some() {
+                    connection_label(args["name"].as_str().unwrap_or_default())?.to_owned()
+                } else {
+                    current_name
+                };
+                let readonly = if args.get("readonly").is_some() {
+                    args["readonly"]
+                        .as_bool()
+                        .ok_or_else(|| anyhow::anyhow!("Expected boolean setting"))?
+                } else {
+                    current_readonly
+                };
+                let expires = if args.get("minutes").is_some() || args.get("no_lease").is_some() {
+                    ensure!(
+                        args.get("minutes")
+                            .is_none_or(|value| value.is_null() || value.is_i64()),
+                        "Invalid duration"
+                    );
+                    ensure!(
+                        args.get("no_lease")
+                            .is_none_or(|value| value.is_null() || value.is_boolean()),
+                        "Expected boolean setting"
+                    );
+                    let p = self.policy()?;
+                    let minutes = args.get("minutes").cloned().unwrap_or(Value::Null);
+                    let ttl = minutes.as_i64().unwrap_or(p.lease_minutes.into());
+                    ensure!(ttl > 0 && ttl <= 1440, "Lease exceeds policy");
+                    let unlimited = args
+                        .get("no_lease")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(minutes.is_null() && p.no_lease);
+                    ensure!(
+                        !unlimited || minutes.is_null(),
+                        "Choose a timed lease or no lease"
+                    );
+                    (!unlimited).then(|| now() + ttl * 60)
+                } else {
+                    current_expires
+                };
+                tx.execute(
+                    "UPDATE agents SET label=?,readonly=?,expires=? WHERE id=?",
+                    params![name.as_str(), readonly, expires, id],
+                )?;
+                let security_changed = args.get("scope").is_some() || readonly != current_readonly;
+                if let Some(scope) = args.get("scope") {
+                    if scope.is_null() {
+                        tx.execute("DELETE FROM scopes WHERE agent=?", [id])?;
+                    } else {
+                        tx.execute(
+                            "INSERT OR REPLACE INTO scopes VALUES (?,?)",
+                            params![id, scope.to_string()],
+                        )?;
+                    }
+                }
+                if security_changed {
+                    tx.execute(
+                        "UPDATE approvals SET state='expired',args='{}'
+                         WHERE agent=? AND state IN ('pending','approved')",
+                        [id],
+                    )?;
+                }
+                reply = json!({
+                    "ok": true,
+                    "id": id,
+                    "name": name,
+                    "readonly": readonly,
+                    "expires": expires
+                });
             }
             "revoke" => {
                 let id = args["id"].as_i64().unwrap_or(-1);

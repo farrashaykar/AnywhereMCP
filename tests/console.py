@@ -297,6 +297,48 @@ class Console(unittest.TestCase):
             self.host.owner()["agents"][0]["scope"]["tools"], ["memory_search"]
         )
 
+    def test_edit_connection_and_update_info(self):
+        p = self.page
+        h = self.host
+        issued = h.owner(
+            "issue",
+            name="Editable",
+            minutes=60,
+            no_lease=False,
+            readonly=True,
+            scope={"tools": ["list_files"], "jobs": []},
+        )
+        self.click("Refresh")
+        self.click("Connections")
+        row = p.locator("article.entry", has_text="Editable")
+        expect(row).to_be_visible()
+        row.get_by_role("button", name="Edit", exact=True).click()
+        dialog = p.get_by_role("dialog")
+        expect(dialog).to_contain_text("Edit connection")
+        p.get_by_label("Agent name").fill("Renamed")
+        p.get_by_label("Access").select_option(label="Follow tool rules")
+        p.get_by_label("Limit this connection", exact=False).uncheck()
+        self.click("Save changes")
+        expect(p.get_by_role("status")).to_contain_text("Connection updated")
+        expect(p.locator("article.entry", has_text="Renamed")).to_be_visible()
+        agent = next(
+            item for item in h.owner()["agents"] if item["id"] == issued["id"]
+        )
+        self.assertEqual(agent["name"], "Renamed")
+        self.assertFalse(agent["readonly"])
+        self.assertIsNone(agent["scope"])
+        self.assertFalse(h.call(issued["token"], "list_files")["isError"])
+
+        self.click("Settings")
+        expect(
+            p.get_by_role("heading", name="Version and updates")
+        ).to_be_visible()
+        expect(p.get_by_text("What's new", exact=True)).to_be_visible()
+        expect(p.locator(".release-notes li").first).to_be_visible()
+        expect(
+            p.get_by_text("Automatic update checks are not active yet", exact=False)
+        ).to_be_visible()
+
     def test_recovery(self):
         p = self.page
         self.click("Activity")

@@ -392,6 +392,81 @@ class Gateway(unittest.TestCase):
             self.assertTrue(self.call(token, tool, **args)["isError"])
         self.assertFalse(self.owner()["approvals"])
 
+    def test_connection_update_keeps_token_and_audits_changes(self):
+        issued = self.owner(
+            "issue",
+            name="Before",
+            minutes=60,
+            no_lease=False,
+            readonly=True,
+            scope={"tools": ["list_files"], "jobs": []},
+        )
+        agent_id = issued["id"]
+        token = issued["token"]
+        updated = self.owner(
+            "connection_update",
+            id=agent_id,
+            name="After",
+            readonly=False,
+            no_lease=True,
+            minutes=None,
+            scope={"tools": ["read_file", "list_files"], "jobs": []},
+        )
+        self.assertEqual(
+            updated,
+            {
+                "ok": True,
+                "id": agent_id,
+                "name": "After",
+                "readonly": False,
+                "expires": None,
+            },
+        )
+        agent = next(item for item in self.owner()["agents"] if item["id"] == agent_id)
+        self.assertEqual(agent["name"], "After")
+        self.assertFalse(agent["readonly"])
+        self.assertIsNone(agent["expires"])
+        self.assertEqual(agent["scope"]["tools"], ["list_files", "read_file"])
+        self.assertFalse(self.call(token, "read_file", path="readme.md")["isError"])
+
+        updated = self.owner(
+            "connection_update",
+            id=agent_id,
+            minutes=5,
+            no_lease=False,
+            readonly=True,
+            scope=None,
+        )
+        self.assertIsInstance(updated["expires"], int)
+        agent = next(item for item in self.owner()["agents"] if item["id"] == agent_id)
+        self.assertTrue(agent["readonly"])
+        self.assertIsNone(agent["scope"])
+        self.assertFalse(self.call(token, "list_files")["isError"])
+
+        for args in (
+            {"id": agent_id, "name": "Owner"},
+            {"id": agent_id, "scope": {"tools": [], "jobs": []}},
+            {"id": agent_id, "readonly": "yes"},
+            {"id": agent_id, "minutes": 9999},
+            {"id": agent_id, "extra": True},
+            {"id": 999999, "name": "Missing"},
+        ):
+            with self.assertRaises(httpx.HTTPStatusError):
+                self.owner("connection_update", **args)
+
+        self.owner("revoke", id=agent_id)
+        with self.assertRaises(httpx.HTTPStatusError):
+            self.owner("connection_update", id=agent_id, name="Gone")
+
+    def test_snapshot_release_metadata(self):
+        state = self.owner()
+        release = state["release"]
+        self.assertEqual(release["version"], state["version"])
+        self.assertTrue(release["commit"])
+        self.assertIsInstance(release["notes"], list)
+        self.assertTrue(release["notes"])
+        self.assertEqual(release["update_check"]["status"], "not_configured")
+
     def test_connection_test_is_read_only(self):
         issued = self.issue("--read-only", "--tool", "list_files")
         result = self.owner("connection_test", token=issued["token"])

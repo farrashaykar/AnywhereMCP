@@ -134,6 +134,7 @@
     base = $state('')
   let dark = $derived(appearance === 'dark' || (appearance === 'system' && systemDark))
   let issuing = $state(false),
+    editing = $state<number | null>(null),
     helpOpen = $state(false),
     name = $state(''),
     readonly = $state(true),
@@ -190,7 +191,8 @@
       helpOpen = false
       return
     }
-    if (issuing) issuing = false
+    if (editing !== null) editing = null
+    else if (issuing) issuing = false
     else if (issued) {
       issued = ''
       revealTest = null
@@ -309,6 +311,7 @@
   function newConnection() {
     if (!snapshot) return
     helpOpen = false
+    editing = null
     revealTest = null
     navigate('Connections')
     const p = snapshot.policy
@@ -320,6 +323,24 @@
     unlimited = p.no_lease
     duration = p.lease_minutes
     issuing = true
+  }
+  function editConnection(agent: NonNullable<Snapshot>['agents'][number]) {
+    if (!snapshot) return
+    helpOpen = false
+    issuing = false
+    issued = ''
+    revealTest = null
+    navigate('Connections')
+    editing = agent.id
+    name = agent.name
+    readonly = Boolean(agent.readonly)
+    unlimited = agent.expires === null
+    duration = agent.expires
+      ? Math.max(1, Math.min(1440, Math.ceil((agent.expires * 1000 - Date.now()) / 60000)))
+      : snapshot.policy.lease_minutes
+    limited = agent.scope !== null
+    grants = [...(agent.scope?.tools ?? [])]
+    jobs = [...(agent.scope?.jobs ?? [])]
   }
   async function action(op: string, args: unknown, success: string): Promise<boolean> {
     if (busy) return false
@@ -382,7 +403,7 @@
 
 <svelte:window
   onkeydown={(event) => {
-    if (event.key === 'Escape' && (issuing || issued || helpOpen)) closeDrawer()
+    if (event.key === 'Escape' && (issuing || issued || helpOpen || editing !== null)) closeDrawer()
   }}
 />
 
@@ -1022,6 +1043,13 @@
                   <span class="right entry-end">
                     <span class="tag approved">{t($locale, 'conn.activeTag')}</span>
                     <button
+                      class="small"
+                      disabled={busy}
+                      onclick={() => editConnection(a)}
+                    >
+                      {t($locale, 'action.edit')}
+                    </button>
+                    <button
                       disabled={busy}
                       class="danger small"
                       onclick={() =>
@@ -1328,6 +1356,43 @@
                 {/if}
               </div>
             </section>
+            {#if snapshot.release}
+              <div class="section-head">
+                <h2>{t($locale, 'settings.versionUpdates')}</h2>
+              </div>
+              <section class="settings-panel">
+                <div class="ledger">
+                  <div class="entry">
+                    <div class="entry-head">
+                      <strong>{t($locale, 'settings.currentVersion')}</strong>
+                      <span class="tag approved">v{snapshot.version}</span>
+                    </div>
+                    <div class="entry-meta">
+                      {t($locale, 'settings.build')} · {snapshot.release.commit === 'local'
+                        ? t($locale, 'settings.localBuild')
+                        : snapshot.release.commit.slice(0, 8)} · {t(
+                        $locale,
+                        'settings.updateCheckUnavailable',
+                      )}
+                    </div>
+                  </div>
+                  <div class="entry">
+                    <div class="entry-head">
+                      <strong>{t($locale, 'settings.whatsNew')}</strong>
+                    </div>
+                    {#if snapshot.release.notes.length}
+                      <ul class="release-notes">
+                        {#each snapshot.release.notes as note}
+                          <li>{note}</li>
+                        {/each}
+                      </ul>
+                    {:else}
+                      <div class="entry-meta">{t($locale, 'settings.noReleaseNotes')}</div>
+                    {/if}
+                  </div>
+                </div>
+              </section>
+            {/if}
             <div class="section-head"><h2>{t($locale, 'settings.appearance')}</h2></div>
             <section class="settings-panel">
               <div class="ledger">
@@ -1460,24 +1525,52 @@
       </main>
     </div>
   </div>
-  {#if issuing || issued}
+  {#if issuing || issued || editing !== null}
     <button class="drawer-backdrop" type="button" aria-label="Close dialog" onclick={closeDrawer}></button>
     <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
-      {#if issuing}
+      {#if issuing || editing !== null}
         <div class="drawer-head">
           <div>
             <small class="kicker">{t($locale, 'page.connections')}</small>
-            <h2 id="drawer-title">{t($locale, 'conn.newTitle')}</h2>
+            <h2 id="drawer-title">
+              {t($locale, editing !== null ? 'conn.editTitle' : 'conn.newTitle')}
+            </h2>
           </div>
-          <button class="icon" type="button" aria-label="Close" onclick={() => (issuing = false)}>
+          <button
+            class="icon"
+            type="button"
+            aria-label="Close"
+            onclick={() => {
+              if (editing !== null) editing = null
+              else issuing = false
+            }}
+          >
             <X size={18} />
           </button>
         </div>
-        <p class="drawer-help">{t($locale, 'conn.newHelp')}</p>
+        <p class="drawer-help">
+          {t($locale, editing !== null ? 'conn.editHelp' : 'conn.newHelp')}
+        </p>
         <form
           bind:this={formEl}
-          onsubmit={preventDefault(() =>
-            action(
+          onsubmit={preventDefault(async () => {
+            if (editing !== null) {
+              const ok = await action(
+                'connection_update',
+                {
+                  id: editing,
+                  name,
+                  readonly,
+                  no_lease: unlimited,
+                  minutes: unlimited ? null : duration,
+                  scope: limited ? { tools: grants, jobs } : null,
+                },
+                t($locale, 'msg.connectionUpdated'),
+              )
+              if (ok) editing = null
+              return ok
+            }
+            return action(
               'issue',
               {
                 name,
@@ -1487,8 +1580,8 @@
                 scope: limited ? { tools: grants, jobs } : null,
               },
               t($locale, 'msg.connectionCreated'),
-            ),
-          )}
+            )
+          })}
         >
           <label>
             {t($locale, 'conn.agentName')}<input
@@ -1553,13 +1646,23 @@
               {/each}
             </div>
           {/if}
-          <div class="notice amber drawer-note">{t($locale, 'conn.tokenNotice')}</div>
+          {#if editing !== null}
+            <div class="notice drawer-note">{t($locale, 'conn.editNotice')}</div>
+          {:else}
+            <div class="notice amber drawer-note">{t($locale, 'conn.tokenNotice')}</div>
+          {/if}
           <div class="drawer-actions">
-            <button type="button" onclick={() => (issuing = false)}>
+            <button
+              type="button"
+              onclick={() => {
+                if (editing !== null) editing = null
+                else issuing = false
+              }}
+            >
               {t($locale, 'action.cancel')}
             </button>
             <button class="primary" disabled={busy || (limited && !grants.length && !jobs.length)}>
-              {t($locale, 'action.createToken')}
+              {t($locale, editing !== null ? 'action.saveChanges' : 'action.createToken')}
             </button>
           </div>
         </form>

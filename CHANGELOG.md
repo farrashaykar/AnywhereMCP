@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Add the additive `connection_update` owner operation and an **Edit** button
+  on active connections to change name, access mode, lease and tool/job scope
+  without changing the token; pending approvals expire when access or scope
+  changes and every edit is audited.
+- Add **Version and updates** in Settings with the current version, build
+  commit, compiled Unreleased release notes and an honest update-check status.
+  Snapshot `release` exposes `{version, commit, notes, update_check}`.
 - Clarify the **Built-in reverse tunnel** as the AnywhereMCP-owned relay on your
   own VPS or public computer, with no OpenSSH, Tailscale or Cloudflare needed,
   and keep it under Advanced options alongside the Quick Tunnel provider
